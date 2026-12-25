@@ -45,7 +45,7 @@ The chosen translation of each recurring term in the app. Use these every time, 
 | folder | qovluq | klasör | папка | A folder on disk. Do not say "work area". |
 | project | layihə | proje | проект | Instructions, files, memory and chats kept together. Not the folder: that is its *code folder*. |
 | code folder | kod qovluğu | kod klasörü | папка с кодом | One setting of a project; a project can have none. |
-| archive (a project) | arxivləşdir | arşivle | архивировать | Leaves the sidebar, nothing is deleted. |
+| archive (a project) | arxivlə | arşivle | в архив | Leaves the sidebar, nothing is deleted. |
 | changes | dəyişikliklər | değişiklikler | изменения | File edits made in a chat (the diff panel). |
 | undo (a turn's changes) | geri qaytar | geri al | отменить | Puts back the files a turn changed (`/undo`). "Undo changes": *Dəyişiklikləri geri qaytar* / *Değişiklikleri geri al* / *Отменить изменения*. "Put back N files" (done): *N fayl geri qaytarıldı* / *N dosya geri yüklendi* / *Восстановлено N файлов*. A turn is *sorğu* / *istek* / *запрос* in this wording. |
 | approval | təsdiq | onay | подтверждение | The request to allow a tool call. "Needs approval": *Təsdiq gözləyir* / *Onay bekliyor* / *Ждёт подтверждения*. |
