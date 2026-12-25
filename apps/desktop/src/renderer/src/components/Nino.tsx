@@ -11,7 +11,7 @@ interface Props {
   mood?: NinoMood
   /** Moves while on screen. Off, or while the app holds still, she is a still picture that changes with the mood. */
   move?: boolean
-  /** Her whole head and hair without a circle, for the start screen. */
+  /** Her whole head and hair without a circle: first run and the welcome page only, never the main window. */
   whole?: boolean
 }
 
@@ -30,7 +30,7 @@ export function Nino({ size, mood = 'idle', move, whole }: Props) {
           <i>z</i>
         </span>
       ) : (
-        <span className="nino-party">
+        <span className="nino-party" style={{ '--r': `${-size / 2}px` } as React.CSSProperties}>
           {Array.from({ length: 14 }, (_, i) => (
             <i key={i} style={{ '--a': `${(i * 360) / 14}deg`, '--d': 1 + ((i * 7) % 5) / 10 } as React.CSSProperties} />
           ))}

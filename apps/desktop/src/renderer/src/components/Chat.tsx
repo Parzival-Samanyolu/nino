@@ -331,7 +331,7 @@ function EmptyChat({ app, project }: { app: AppState; project?: string }) {
   const listening = useListening()
   return (
     <div className="empty">
-      {show && <Nino whole size={200} move={move} mood={listening ? 'listening' : away ? 'sleepy' : 'idle'} />}
+      {show && <Nino size={64} move={move} mood={listening ? 'listening' : away ? 'sleepy' : 'idle'} />}
       <h2>{project ? t('shell.empty.inProject', { name: project }) : t('chat.empty.title')}</h2>
       {app.workspace && !app.ownFolder && <p className="muted">{rich(t('shell.empty.folder'), { folder: <code>{tilde(app.workspace, app.home)}</code> })}</p>}
       <ul className="tips">

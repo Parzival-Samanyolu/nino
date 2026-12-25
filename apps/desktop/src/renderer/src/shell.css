@@ -904,10 +904,12 @@
 }
 
 .empty {
-  margin-top: 7vh;
+  margin-top: 14vh;
 }
-.empty .nino-whole {
-  margin-bottom: 10px;
+.empty > .nino-spot,
+.empty > .nino {
+  width: fit-content;
+  margin: 0 auto 14px;
 }
 .chat-inner:has(> .empty) {
   padding-left: 24px;
@@ -1783,14 +1785,10 @@ input.editable {
   font-style: normal;
 }
 .nino-party {
-  --r: -19px;
   position: absolute;
   left: 50%;
   top: 50%;
   pointer-events: none;
-}
-.nino-spot.whole > .nino-party {
-  --r: -96px;
 }
 .nino-party > i {
   position: absolute;
