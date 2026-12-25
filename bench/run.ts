@@ -87,7 +87,7 @@ const keys = new KeyStore(detectSecretBackend(dataDir))
 // message in the app renews it). With the app closed the bench renews it; the app reads it at launch.
 const appOpen = (() => {
   try {
-    return execFileSync('pgrep', ['-f', 'Xari Bulbul'], { stdio: 'pipe' }).toString().trim() !== ''
+    return execFileSync('pgrep', ['-f', 'Nino'], { stdio: 'pipe' }).toString().trim() !== ''
   } catch {
     return false
   }

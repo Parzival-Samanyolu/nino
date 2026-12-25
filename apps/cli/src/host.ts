@@ -89,7 +89,7 @@ export interface Host {
   readonly usage: Usage
   /** Where API keys come from: the OS keychain, or a plain file when there is none. */
   readonly secretStorage: 'keychain' | 'libsecret' | 'file'
-  /** The interface language: the desktop's `appearance.language`, else XARI_LANG, else the system locale. */
+  /** The interface language: the desktop's `appearance.language`, else NINO_LANG, else the system locale. */
   readonly lang: Lang
   /** Messages in `lang`. */
   readonly t: T
@@ -133,7 +133,7 @@ const EMPTY: LoadedExtensions = { tools: [], commands: [], skills: [], errors: [
 function desktopRunning(): boolean {
   if (process.platform === 'win32') return false
   try {
-    return execFileSync('pgrep', ['-f', 'Xari Bulbul'], { stdio: 'pipe' }).toString().trim() !== ''
+    return execFileSync('pgrep', ['-f', 'Nino'], { stdio: 'pipe' }).toString().trim() !== ''
   } catch {
     return false
   }

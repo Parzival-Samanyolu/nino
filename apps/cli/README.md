@@ -1,6 +1,6 @@
-# xari: Nino in the terminal
+# nino: Nino in the terminal
 
-![xari in a terminal: a prompt, a proposed edit, the approval box and the applied diff](../../docs/media/xari-cli.gif)
+![nino in a terminal: a prompt, a proposed edit, the approval box and the applied diff](../../docs/media/nino-cli.gif)
 
 The desktop app's agent, in a terminal. It runs the same engine (`@harness/core`) with the same tools,
 MCP servers, memory, skills and permission modes, and it uses the **same data folder**, so a chat
@@ -10,22 +10,22 @@ started here shows up in the desktop app and the other way round.
 
 ### On a Linux server (one command)
 
-Works on Ubuntu, Debian, Fedora and Oracle Linux, x64 or arm64. It adds swap on small servers, installs Node 22, builds `xari` into `/opt/xari`, links `/usr/local/bin/xari` and asks which model service to use (Synapse or OpenRouter) and for its key.
+Works on Ubuntu, Debian, Fedora and Oracle Linux, x64 or arm64. It adds swap on small servers, installs Node 22, builds `nino` into `/opt/nino`, links `/usr/local/bin/nino` and asks which model service to use (Synapse or OpenRouter) and for its key.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Parzival-Samanyolu/xari-bulbul/main/apps/cli/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Parzival-Samanyolu/nino/main/apps/cli/install.sh | sudo bash
 ```
 
 Run it again to update; existing swap, settings and keys are left alone. Options are environment variables:
 
 | Variable | Meaning |
 |---|---|
-| `XARI_REF` | Branch or tag to install. Default `main`. |
-| `XARI_SRC` | Build a local checkout instead of cloning (for a private repo or a fork). |
-| `XARI_SWAP_GB` | Total swap to reach. Default `4`; `0` skips swap. |
-| `XARI_SKIP_KEY` | `1` skips the key question. |
+| `NINO_REF` | Branch or tag to install. Default `main`. |
+| `NINO_SRC` | Build a local checkout instead of cloning (for a private repo or a fork). |
+| `NINO_SWAP_GB` | Total swap to reach. Default `4`; `0` skips swap. |
+| `NINO_SKIP_KEY` | `1` skips the key question. |
 
-Example: `curl -fsSL <url> | sudo XARI_REF=v5.8.1 XARI_SKIP_KEY=1 bash`.
+Example: `curl -fsSL <url> | sudo NINO_REF=v5.8.1 NINO_SKIP_KEY=1 bash`.
 
 ### From source
 
@@ -33,11 +33,11 @@ Needs Node 22 or newer and pnpm.
 
 ```bash
 pnpm install
-pnpm build:cli                      # writes apps/cli/dist/xari.mjs (one bundled file)
-node apps/cli/dist/xari.mjs --help
+pnpm build:cli                      # writes apps/cli/dist/nino.mjs (one bundled file)
+node apps/cli/dist/nino.mjs --help
 
 # or link the command:
-cd apps/cli && npm link             # then: nino --help (xari works too)
+cd apps/cli && npm link             # then: nino --help (nino works too)
 # or run from source without building:
 pnpm cli -- -p "hello"
 ```
@@ -45,17 +45,17 @@ pnpm cli -- -p "hello"
 ## Usage
 
 ```bash
-xari                                 # interactive chat in the current folder
-xari "fix the failing test"          # interactive, with a first message
-xari -p "explain this repo"          # one turn, print the answer, exit
-cat error.log | xari -p "what broke?"        # stdin and prompt are combined
-git diff | xari -p "review" --mode plan
-xari -p "list TODOs" --output-format json    # one JSON result object
-xari -p "refactor utils" --output-format stream-json   # one JSON event per line, then the result
-xari -c                              # continue the latest chat in this folder
-xari -r <id>                         # resume a chat by id (or the start of it)
-xari --model groq/openai/gpt-oss-120b
-xari --cwd ~/code/app --mode auto -p "run the tests and fix failures"
+nino                                 # interactive chat in the current folder
+nino "fix the failing test"          # interactive, with a first message
+nino -p "explain this repo"          # one turn, print the answer, exit
+cat error.log | nino -p "what broke?"        # stdin and prompt are combined
+git diff | nino -p "review" --mode plan
+nino -p "list TODOs" --output-format json    # one JSON result object
+nino -p "refactor utils" --output-format stream-json   # one JSON event per line, then the result
+nino -c                              # continue the latest chat in this folder
+nino -r <id>                         # resume a chat by id (or the start of it)
+nino --model groq/openai/gpt-oss-120b
+nino --cwd ~/code/app --mode auto -p "run the tests and fix failures"
 ```
 
 | Flag | Meaning |
@@ -78,7 +78,7 @@ Exit codes: `0` done, `1` error, `2` usage, `3` budget, `4` step limit, `130` in
 
 ## The interactive chat
 
-Run `xari` in a project folder. What's finished scrolls up like normal terminal output, so your
+Run `nino` in a project folder. What's finished scrolls up like normal terminal output, so your
 terminal's own scrolling, search and copy work; only the bottom is live: the reply being written,
 running tools, approvals and the prompt.
 
@@ -105,8 +105,8 @@ Colours follow `NO_COLOR`. The theme picks light or dark from your terminal (`CO
 
 The terminal speaks English, Azerbaijani, Turkish and Russian, with the desktop app's wording. It uses
 the language chosen in the desktop app (Settings › General › Language, `appearance.language` in
-`settings.json`). When that is "System", `XARI_LANG` (`en`, `az`, `tr` or `ru`) decides, then the system
-locale (`LC_ALL`, `LC_MESSAGES`, `LANG`), else English. For example: `XARI_LANG=az xari --help`.
+`settings.json`). When that is "System", `NINO_LANG` (`en`, `az`, `tr` or `ru`) decides, then the system
+locale (`LC_ALL`, `LC_MESSAGES`, `LANG`), else English. For example: `NINO_LANG=az nino --help`.
 Flags, commands and everything sent to the model stay English. Messages are in `src/i18n/`.
 
 The UI is built with [Ink](https://github.com/vadimdemedes/ink). Markdown, syntax-highlighted code,
@@ -116,8 +116,8 @@ the wiring to Nino's engine are Nino's own (`src/ui/App.tsx`, `src/ui/store.ts`)
 
 ## Where things live
 
-The data folder is the desktop app's: `~/Library/Application Support/Xarı Bülbül` (macOS),
-`%APPDATA%\Xarı Bülbül` (Windows), `~/.config/Xarı Bülbül` (Linux). Set `HARNESS_DATA_DIR` to use another one.
+The data folder is the desktop app's: `~/Library/Application Support/Nino` (macOS),
+`%APPDATA%\Nino` (Windows), `~/.config/Nino` (Linux). Set `HARNESS_DATA_DIR` to use another one.
 It holds `settings.json`, `sessions/`, `memory/` and `usage.jsonl`. Settings are only read, never written.
 
 Extensions (`~/.harness`, `<project>/.harness`), skills and installed plugins load as in the desktop app.
@@ -140,7 +140,7 @@ Not in the terminal yet: mail, notes, automations, gateways, local model managem
 
 ## GitHub Action
 
-Run `xari` in CI to review pull requests or fix tests: see [the GitHub Action](../../docs/github-action/README.md).
+Run `nino` in CI to review pull requests or fix tests: see [the GitHub Action](../../docs/github-action/README.md).
 
 ## Development
 

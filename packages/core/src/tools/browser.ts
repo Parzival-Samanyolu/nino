@@ -180,7 +180,7 @@ export async function launchBrowser(o: BrowserOptions, signal?: AbortSignal): Pr
   const exe = findBrowser(o.path)
   if (!exe) throw new Error(o.path ? `No browser at ${o.path}.` : 'No Chrome, Edge, Brave or Chromium found. Set its path in Settings › Agent › Browser.')
   const keep = !!o.profileDir && !profilesInUse.has(path.resolve(o.profileDir))
-  const dir = keep ? path.resolve(o.profileDir!) : fs.mkdtempSync(path.join(os.tmpdir(), 'xari-browser-'))
+  const dir = keep ? path.resolve(o.profileDir!) : fs.mkdtempSync(path.join(os.tmpdir(), 'nino-browser-'))
   if (keep) {
     fs.mkdirSync(dir, { recursive: true })
     // A crashed run leaves its port file behind; reading it would connect to nothing.

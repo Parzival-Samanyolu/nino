@@ -1,5 +1,5 @@
 # Example: fix failing tests on demand and open a pull request with the result.
-# Copy to .github/workflows/xari-fix-tests.yml in YOUR repository (it lives under docs/ here so it never runs).
+# Copy to .github/workflows/nino-fix-tests.yml in YOUR repository (it lives under docs/ here so it never runs).
 name: Nino fix tests
 
 on:
@@ -25,7 +25,7 @@ jobs:
 
       - run: npm ci
 
-      - uses: Parzival-Samanyolu/xari-bulbul/.github/actions/xari@main # pin a tag or commit in real use
+      - uses: Parzival-Samanyolu/nino/.github/actions/nino@main # pin a tag or commit in real use
         with:
           api-key: ${{ secrets.OPENROUTER_API_KEY }}
           model: anthropic/claude-sonnet-4.5
@@ -41,7 +41,7 @@ jobs:
       # Edits are left in the working tree; this turns them into a pull request.
       - uses: peter-evans/create-pull-request@v7
         with:
-          branch: xari/fix-tests
+          branch: nino/fix-tests
           commit-message: 'fix: make the tests pass (Nino)'
           title: 'Fix failing tests (Nino)'
           body: |

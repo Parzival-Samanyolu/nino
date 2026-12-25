@@ -3,7 +3,7 @@
 // every file, so an install gets exactly the reviewed bytes. Changing a pin means shipping a new app.
 
 /** This repo on GitHub, where `plugins/<id>/` is downloaded from. */
-export const PLUGIN_REPO = 'Parzival-Samanyolu/xari-bulbul'
+export const PLUGIN_REPO = 'Parzival-Samanyolu/nino'
 
 export interface PluginFile {
   /** Relative to the plugin folder, with `/` separators. */

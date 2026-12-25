@@ -335,8 +335,8 @@ export function VersionPage({ app, save, update }: PageProps) {
         <Toggle label={t('settings.data.autoUpdate')} value={app.settings.app.autoUpdate} onChange={(v) => save((s) => ((s.app.autoUpdate = v), s))} />
       </Row>
       <Row label={t('settings.data.sourceCode')} search="Source code" hint={t('settings.data.sourceCodeHint')}>
-        <button className="link small" onClick={() => api.app.openExternal('https://github.com/Parzival-Samanyolu/xari-bulbul')}>
-          github.com/Parzival-Samanyolu/xari-bulbul ↗
+        <button className="link small" onClick={() => api.app.openExternal('https://github.com/Parzival-Samanyolu/nino')}>
+          github.com/Parzival-Samanyolu/nino ↗
         </button>
       </Row>
     </Section>

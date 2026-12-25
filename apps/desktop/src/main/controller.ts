@@ -120,6 +120,11 @@ import {
   type InstalledSkill,
   activePlugins,
   detectPlugins,
+  detectSecretBackend,
+  findXariProfile,
+  importXariProfile,
+  XARI_KEYCHAIN_SERVICE,
+  type ImportReport,
   installPlugin,
   mergePluginServers,
   pluginDir,
@@ -181,6 +186,8 @@ import { isMediaFile, MediaStudio } from './media'
 const MAX_ATTACHMENTS = 10
 
 /** MCP bearer tokens live next to API keys, under their own prefix. */
+/** The window needs only how many chats there are, not where. */
+const pickChats = (p: { chats: number } | null) => p && { chats: p.chats }
 const mcpSecretId = (serverId: string) => `mcp:${serverId}`
 
 /** Built-in slash commands; the composer shows their descriptions from `chat.slash.*` in the interface language. */
@@ -438,6 +445,23 @@ export class AppController {
    * `app.onboarded`) that shows the app was used (a saved key, chats, folders, a custom provider
    * or a layout choice) counts as onboarded, so existing users never see it.
    */
+  /** Xarı's profile, while this one is new and has no chats to mix it with. */
+  private xariProfile() {
+    if (this.settings.app.onboarded || this.store.list().length) return null
+    return findXariProfile()
+  }
+
+  importXari(): ImportReport {
+    const from = this.xariProfile()
+    if (!from) throw new AppError('main.error.noXari')
+    const report = importXariProfile(from.dir, this.dataDir, {
+      from: detectSecretBackend(from.dir, { service: XARI_KEYCHAIN_SERVICE }),
+      to: { kind: 'keychain', get: (id) => this.secrets.get(id), set: (id, v) => this.secrets.set(id, v), delete: (id) => this.secrets.set(id, null) },
+    })
+    log.info('app', 'Brought in a Xarı profile', { chats: report.chats, keys: report.keys, missingKeys: report.missingKeys.length })
+    return report
+  }
+
   private markExistingInstallOnboarded() {
     if (this.settings.app.onboarded) return
     let raw: { app?: Record<string, unknown> } | null = null
@@ -2796,6 +2820,7 @@ export class AppController {
     for (const id of Object.values(SEARCH_KEY_ID)) keys[id] = this.secrets.has(id)
     return {
       version: this.version,
+      xari: pickChats(this.xariProfile()),
       platform: process.platform,
       systemLanguages: systemLanguages(),
       home: os.homedir(),

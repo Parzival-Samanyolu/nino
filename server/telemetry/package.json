@@ -2,7 +2,7 @@
   "name": "xb-telemetry",
   "version": "1.0.0",
   "private": true,
-  "description": "Anonymous share-info collector for Xari Bulbul (Node 22 + node:sqlite, zero dependencies)",
+  "description": "Anonymous share-info collector for Nino (Node 22 + node:sqlite, zero dependencies)",
   "type": "module",
   "engines": {
     "node": ">=22.5.0"

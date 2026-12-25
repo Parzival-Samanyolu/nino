@@ -3,6 +3,7 @@ import type en from '../en/main'
 
 export default {
   'main.menu.about': 'Nino hakkında',
+  'main.error.noXari': 'Getirilecek bir Xarı profili yok ya da burada zaten sohbetler var.',
   'main.menu.settings': 'Ayarlar…',
   'main.menu.services': 'Hizmetler',
   'main.menu.hide': "Nino'yu gizle",

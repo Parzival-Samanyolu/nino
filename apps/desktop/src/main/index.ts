@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
-import { LocalApi, LocalApiError, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl } from '@harness/core'
+import { applyImport, LocalApi, LocalApiError, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl } from '@harness/core'
 import { IPC_EVENT, type RendererError, type TrackEvent, type UiEvent } from '../shared/ipc'
 import { encodeAppError } from '../shared/app-error'
 import { EDITION } from '../shared/edition'
@@ -18,10 +18,10 @@ let win: BrowserWindow | null = null
 
 // Media files (pictures, audio, video the agent or the Media tab made) are shown from this scheme,
 // so a video can stream instead of crossing IPC. Main decides which files it serves.
-protocol.registerSchemesAsPrivileged([{ scheme: 'xari-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
+protocol.registerSchemesAsPrivileged([{ scheme: 'nino-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
 
 function serveMedia() {
-  protocol.handle('xari-media', (req) => {
+  protocol.handle('nino-media', (req) => {
     let file = ''
     try {
       const u = new URL(req.url)
@@ -303,6 +303,11 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
 function registerIpc() {
   const c = controller
   handle('getState', () => c.state())
+  handle('importXari', () => c.importXari())
+  handle('restart', () => {
+    app.relaunch()
+    app.exit(0)
+  })
   handle('settings.set', (s) => settingsChanged(c.setSettingsFromWindow(s)))
   handle('settings.reset', () => settingsChanged(c.resetSettings()))
   handle('settings.export', async () => {
@@ -528,13 +533,12 @@ function registerIpc() {
   handle('monitor.sample', () => sampleResources(c.knownProcesses()))
 }
 
-// Electron names its encrypted storage after the app when it starts, so the old name stays until
-// the app is ready; from then on menus, dialogs and notifications say EDITION.name. userData is set explicitly to <appData>/<dataDirName> (what the old name
-// gave: Electron's default is appData + app name), so renaming the app never moves anyone's data.
-app.setName(EDITION.storageName)
+// Electron names its encrypted storage after the app when it starts, so this name must never change.
+// userData is set explicitly to <appData>/<dataDirName>, so it doesn't follow the name.
+app.setName(EDITION.name)
 app.setPath('userData', path.join(app.getPath('appData'), EDITION.dataDirName))
 // Windows attributes notifications and taskbar grouping to this id (the installer's appId).
-if (process.platform === 'win32') app.setAppUserModelId('dev.xaribulbul.app')
+if (process.platform === 'win32') app.setAppUserModelId('io.github.parzival-samanyolu.nino')
 // Separate profile for development/testing: HARNESS_DATA_DIR=/tmp/harness pnpm dev. Set before the
 // single-instance lock, which is per profile, so a test copy can run next to the installed app.
 if (process.env.HARNESS_DATA_DIR) app.setPath('userData', path.resolve(process.env.HARNESS_DATA_DIR))
@@ -588,6 +592,7 @@ app.whenReady().then(async () => {
     ready: () => !!controller?.getSettings().app.onboarded,
     scrub: defaultScrubContext(app.getAppPath()),
   })
+  if (applyImport(app.getPath('userData'))) log.info('app', 'Settings brought in from Xarı are in place')
   controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings() })
   languageChanged(controller.getSettings().appearance.language)
   telemetry.event('app.start', { packaged: app.isPackaged })

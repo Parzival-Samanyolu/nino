@@ -27,12 +27,12 @@ export default {
   'error.takesNoValue': '{flag} değer almaz',
   'error.oneOf': '{flag} şunlardan biri olmalı: {choices} (verilen: “{value}”)',
   'error.positiveNumber': '{flag} pozitif bir tam sayı olmalı (verilen: “{value}”)',
-  'error.unknownOption': 'bilinmeyen seçenek: “{option}”. Liste için “xari --help” çalıştırın.',
+  'error.unknownOption': 'bilinmeyen seçenek: “{option}”. Liste için “nino --help” çalıştırın.',
   'error.continueOrResume': '--continue veya --resume seçeneklerinden yalnızca birini kullanın',
   'error.formatNeedsPrint': '--output-format yalnızca -p/--print ile çalışır',
   'error.notAFolder': '--cwd “{path}” bir klasör değil',
   'error.needsPrompt': '-p bir prompt gerektirir: argüman olarak veya stdin üzerinden',
-  'error.noTerminal': 'sohbet edilecek bir terminal yok. Tek bir yanıt için -p "prompt" kullanın veya xari’yi bir terminalde çalıştırın.',
+  'error.noTerminal': 'sohbet edilecek bir terminal yok. Tek bir yanıt için -p "prompt" kullanın veya nino’yi bir terminalde çalıştırın.',
   'error.noChat': '“{id}” kimlikli sohbet yok',
 
   // host.ts

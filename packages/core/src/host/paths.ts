@@ -5,7 +5,7 @@ import type { SessionMeta, SessionStore } from '../sessions/store.js'
 import { parseSettings, type Settings } from '../settings/schema.js'
 
 /** The app name Electron uses for its userData folder; desktop and terminal share it. */
-export const APP_DIR_NAME = 'Xarı Bülbül'
+export const APP_DIR_NAME = 'Nino'
 
 /**
  * Where settings, sessions, usage and memory live. Same folder as the desktop app's userData,

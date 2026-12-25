@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseSettings } from '@harness/core'
-import { MARKER, buildArgs, buildSettings, commentBody, envKeyName, extractResult, outputEntry } from '../../../.github/actions/xari/lib.mjs'
+import { MARKER, buildArgs, buildSettings, commentBody, envKeyName, extractResult, outputEntry } from '../../../.github/actions/nino/lib.mjs'
 import { parseArgs } from '../src/args.js'
 
 describe('GitHub Action helpers', () => {

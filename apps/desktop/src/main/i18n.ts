@@ -48,7 +48,7 @@ export class AppError extends Error {
   }
 }
 
-const REPO_URL = 'https://github.com/Parzival-Samanyolu/xari-bulbul'
+const REPO_URL = 'https://github.com/Parzival-Samanyolu/nino'
 
 /**
  * macOS: the app menu with translated labels. Roles keep the system behaviour and shortcuts

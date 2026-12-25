@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Installs the `xari` terminal app on a Linux server (Ubuntu/Debian/Fedora/Oracle Linux, x64 or arm64):
-#   curl -fsSL https://raw.githubusercontent.com/Parzival-Samanyolu/xari-bulbul/main/apps/cli/install.sh | sudo bash
+# Installs the `nino` terminal app on a Linux server (Ubuntu/Debian/Fedora/Oracle Linux, x64 or arm64):
+#   curl -fsSL https://raw.githubusercontent.com/Parzival-Samanyolu/nino/main/apps/cli/install.sh | sudo bash
 # It downloads the CLI that GitHub Actions built (.github/workflows/cli.yml) and builds it here only when
-# there is none. Options (environment): XARI_REF=<branch> (default main), XARI_SRC=<local checkout to
-# build instead of downloading>, XARI_SWAP_GB=<total swap to reach, default 4; 0 skips>, XARI_SKIP_KEY=1 (don't ask for a key).
+# there is none. Options (environment): NINO_REF=<branch> (default main), NINO_SRC=<local checkout to
+# build instead of downloading>, NINO_SWAP_GB=<total swap to reach, default 4; 0 skips>, NINO_SKIP_KEY=1 (don't ask for a key).
 # Safe to run again: it updates the app and leaves existing swap, settings and keys alone.
 set -euo pipefail
 
-REPO=https://github.com/Parzival-Samanyolu/xari-bulbul.git
-REF=${XARI_REF:-main}
-SWAP_GB=${XARI_SWAP_GB:-4}
+REPO=https://github.com/Parzival-Samanyolu/nino.git
+REF=${NINO_REF:-main}
+SWAP_GB=${NINO_SWAP_GB:-4}
 NODE_VERSION=22.12.0
-PREFIX=/opt/xari
+PREFIX=/opt/nino
 say() { printf '\033[35m✿\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m!\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[31m✕\033[0m %s\n' "$*" >&2; exit 1; }
@@ -32,7 +32,7 @@ add_swap() {
   want_kb=$(( SWAP_GB * 1024 * 1024 ))
   if (( have_kb + 65536 >= want_kb )); then say "Swap: $(( have_kb / 1024 )) MB, enough"; return 0; fi
   need_mb=$(( (want_kb - have_kb) / 1024 ))
-  local file=/swapfile-xari
+  local file=/swapfile-nino
   if [[ -f $file ]]; then warn "$file already exists; leaving swap as it is"; return 0; fi
   local free_mb; free_mb=$(df -Pm / | awk 'NR==2 {print $4}')
   if (( free_mb < need_mb + 1024 )); then warn "Only ${free_mb} MB free on disk; skipping the extra swap"; return 0; fi
@@ -43,8 +43,8 @@ add_swap() {
   swapon "$file"
   grep -q "^$file " /etc/fstab || echo "$file none swap sw 0 0" >> /etc/fstab
   # Prefer RAM; use swap only when memory is really short, so the machine stays responsive.
-  echo 'vm.swappiness=10' > /etc/sysctl.d/90-xari-swap.conf
-  sysctl -q -p /etc/sysctl.d/90-xari-swap.conf || true
+  echo 'vm.swappiness=10' > /etc/sysctl.d/90-nino-swap.conf
+  sysctl -q -p /etc/sysctl.d/90-nino-swap.conf || true
 }
 
 # ---------------------------------------------------------------- packages
@@ -60,7 +60,7 @@ install_packages() {
   else die "Install git, curl, tar and xz, then run this again."; fi
 }
 
-# Node 22 from nodejs.org (the distribution's Node is often too old), in /opt/xari/node.
+# Node 22 from nodejs.org (the distribution's Node is often too old), in /opt/nino/node.
 install_node() {
   local v; v=$(command -v node >/dev/null && node -p 'process.versions.node.split(".")[0]' || echo 0)
   if (( v >= 22 )); then NODE=$(command -v node); say "Node $(node -v) found"; return 0; fi
@@ -78,8 +78,8 @@ install_node() {
 # ---------------------------------------------------------------- build
 build_cli() {
   local src
-  if [[ -n ${XARI_SRC:-} ]]; then
-    src=$XARI_SRC
+  if [[ -n ${NINO_SRC:-} ]]; then
+    src=$NINO_SRC
   else
     src=$PREFIX/src
     if [[ -d $src/.git ]]; then
@@ -88,10 +88,10 @@ build_cli() {
     else
       say "Downloading the source ($REF)"
       rm -rf "$src"
-      git clone -q --depth 1 --branch "$REF" "$REPO" "$src" || die "Could not download $REPO ($REF). If the repo is private, clone it yourself and run with XARI_SRC=/path/to/it."
+      git clone -q --depth 1 --branch "$REF" "$REPO" "$src" || die "Could not download $REPO ($REF). If the repo is private, clone it yourself and run with NINO_SRC=/path/to/it."
     fi
   fi
-  say "Building xari (a minute or two on a small server)"
+  say "Building nino (a minute or two on a small server)"
   cd "$src"
   # pnpm comes with Node (corepack); only the CLI and the engine are installed, not the desktop app.
   export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_OPTIONS=--max-old-space-size=1024
@@ -101,7 +101,7 @@ build_cli() {
   $pnpm install -s --frozen-lockfile --filter "@harness/cli..." --config.node-linker=hoisted
   $pnpm -s build:cli
   install -d "$PREFIX/bin"
-  install -m 755 apps/cli/dist/xari.mjs "$PREFIX/bin/xari.mjs"
+  install -m 755 apps/cli/dist/nino.mjs "$PREFIX/bin/nino.mjs"
   link_cli
 }
 
@@ -109,46 +109,46 @@ build_cli() {
 # .github/workflows/cli.yml publishes the bundled CLI for main (cli-latest) and for each branch
 # (cli-<branch>). Downloading needs no build tools and little memory; building here is the fallback.
 download_cli() {
-  [[ -z ${XARI_SRC:-} ]] || return 1
+  [[ -z ${NINO_SRC:-} ]] || return 1
   local tag=cli-latest
   [[ $REF == main ]] || tag="cli-$(echo "$REF" | tr '/' '-' | tr -cd 'A-Za-z0-9._-')"
-  local base="https://github.com/Parzival-Samanyolu/xari-bulbul/releases/download/$tag" tmp
+  local base="https://github.com/Parzival-Samanyolu/nino/releases/download/$tag" tmp
   tmp=$(mktemp -d)
   say "Downloading the built CLI ($tag)"
-  if ! curl -fsSL -o "$tmp/xari.mjs" "$base/xari.mjs" || ! curl -fsSL -o "$tmp/xari.mjs.sha256" "$base/xari.mjs.sha256"; then
+  if ! curl -fsSL -o "$tmp/nino.mjs" "$base/nino.mjs" || ! curl -fsSL -o "$tmp/nino.mjs.sha256" "$base/nino.mjs.sha256"; then
     warn "No built CLI for $REF yet; building it here instead."
     rm -rf "$tmp"
     return 1
   fi
-  (cd "$tmp" && sha256sum -c --quiet xari.mjs.sha256) || die "The downloaded file doesn't match its checksum; not installing it."
+  (cd "$tmp" && sha256sum -c --quiet nino.mjs.sha256) || die "The downloaded file doesn't match its checksum; not installing it."
   install -d "$PREFIX/bin"
-  install -m 755 "$tmp/xari.mjs" "$PREFIX/bin/xari.mjs"
+  install -m 755 "$tmp/nino.mjs" "$PREFIX/bin/nino.mjs"
   rm -rf "$tmp"
   link_cli
 }
 
 # The command: the bundled app on this Node, whatever Node is first on PATH.
 link_cli() {
-  cat > /usr/local/bin/xari <<EOF
+  cat > /usr/local/bin/nino <<EOF
 #!/bin/sh
-exec "$NODE" "$PREFIX/bin/xari.mjs" "\$@"
+exec "$NODE" "$PREFIX/bin/nino.mjs" "\$@"
 EOF
-  chmod 755 /usr/local/bin/xari
-  # The app is called Nino now; `xari` keeps working.
-  ln -sf /usr/local/bin/xari /usr/local/bin/nino
-  say "Installed: $(xari --version) → /usr/local/bin/xari"
+  chmod 755 /usr/local/bin/nino
+  # The app is called Nino now; `nino` keeps working.
+  ln -sf /usr/local/bin/nino /usr/local/bin/nino
+  say "Installed: $(nino --version) → /usr/local/bin/nino"
 }
 
 # ---------------------------------------------------------------- settings and key
 # Same folder the desktop app uses: settings, chats and (on servers without a keyring) keys.
-DATA_DIR="$USER_HOME/.config/Xarı Bülbül"
+DATA_DIR="$USER_HOME/.config/Nino"
 
 set_up_key() {
-  [[ ${XARI_SKIP_KEY:-} == 1 ]] && return 0
+  [[ ${NINO_SKIP_KEY:-} == 1 ]] && return 0
   [[ -r /dev/tty ]] || { warn "No terminal to ask for a key; set SYNAPSE_API_KEY or OPENROUTER_API_KEY later."; return 0; }
   if [[ -f "$DATA_DIR/xb-secrets.json" ]]; then say "A key is already saved for $USER_NAME"; return 0; fi
   echo
-  echo "Which model service should xari use?"
+  echo "Which model service should nino use?"
   echo "  1) Synapse (your own server; key from the Synapse website)"
   echo "  2) OpenRouter (key from openrouter.ai/keys)"
   echo "  3) Skip for now"
@@ -184,5 +184,5 @@ install_node
 download_cli || build_cli
 set_up_key
 echo
-say "Done. Start it in a project folder:  cd ~/my-project && xari"
-say "One-off answers:  xari -p \"explain this repo\"   ·   Update later: run this installer again."
+say "Done. Start it in a project folder:  cd ~/my-project && nino"
+say "One-off answers:  nino -p \"explain this repo\"   ·   Update later: run this installer again."

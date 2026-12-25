@@ -11,6 +11,7 @@ import type {
   DirListing,
   FileChange,
   FilePreview,
+  ImportReport,
   IMessageStatus,
   WhatsAppStatus,
   LocalWhisperStatus,
@@ -34,6 +35,7 @@ import type {
 } from '@harness/core'
 
 export type {
+  ImportReport,
   UndoneTurn,
   IMessageStatus,
   WhatsAppStatus,
@@ -423,6 +425,8 @@ export interface AppState {
   settings: Settings
   /** Share info can't send in this build or session (XB_TELEMETRY=0 or an empty XB_TELEMETRY_URL). */
   shareInfoOff: boolean
+  /** A Xarı profile on this computer that can be copied in: only while this profile is new and empty. */
+  xari: { chats: number } | null
   keys: Record<string, boolean>
   /** Enabled and either has a key or doesn't need one. */
   ready: Record<string, boolean>
@@ -627,6 +631,9 @@ export interface MediaCreateRequest {
 
 export interface HarnessApi {
   getState(): Promise<AppState>
+  /** Copies the Xarı profile in; `restart` then opens the app with it. */
+  importXari(): Promise<ImportReport>
+  restart(): Promise<void>
   settings: {
     set(settings: Settings): Promise<AppState>
     /** Defaults for everything; keys, chats and this machine's folders stay. */
@@ -950,5 +957,5 @@ export interface UsageStatsView {
 
 /** The URL the page shows a media file at: served by main, only from open folders and the Media tab's gallery. */
 export function mediaUrl(file: string): string {
-  return `xari-media://file/${encodeURIComponent(file)}`
+  return `nino-media://file/${encodeURIComponent(file)}`
 }

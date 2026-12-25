@@ -74,7 +74,7 @@ export function localApiDescriptorPath(dataDir: string): string {
  * folder; when that path is too long for a socket it moves to a private folder in /tmp.
  */
 export function localApiEndpoint(dataDir: string, platform: NodeJS.Platform = process.platform, uid = process.getuid?.() ?? 0): { transport: LocalApiDescriptor['transport']; path: string; dir?: string } {
-  if (platform === 'win32') return { transport: 'named-pipe', path: `\\\\.\\pipe\\xari-bulbul-api-${short(path.resolve(dataDir), 16)}` }
+  if (platform === 'win32') return { transport: 'named-pipe', path: `\\\\.\\pipe\\nino-api-${short(path.resolve(dataDir), 16)}` }
   let dir = path.join(dataDir, 'api')
   if (Buffer.byteLength(path.join(dir, 'local.sock')) > MAX_SOCKET_PATH) dir = path.join('/tmp', `xb-${uid}-${short(path.resolve(dataDir), 10)}`)
   return { transport: 'unix-socket', path: path.join(dir, 'local.sock'), dir }

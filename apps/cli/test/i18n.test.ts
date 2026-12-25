@@ -50,18 +50,18 @@ describe('CLI catalogue', () => {
 
 describe('cliLanguage', () => {
   it('takes the desktop setting first', () => {
-    expect(cliLanguage('tr', { XARI_LANG: 'ru', LANG: 'az_AZ.UTF-8' }, 'en-US')).toBe('tr')
+    expect(cliLanguage('tr', { NINO_LANG: 'ru', LANG: 'az_AZ.UTF-8' }, 'en-US')).toBe('tr')
   })
 
-  it('with `system`, takes XARI_LANG, then the locale, then Intl', () => {
-    expect(cliLanguage('system', { XARI_LANG: 'ru', LANG: 'az_AZ.UTF-8' }, 'en-US')).toBe('ru')
+  it('with `system`, takes NINO_LANG, then the locale, then Intl', () => {
+    expect(cliLanguage('system', { NINO_LANG: 'ru', LANG: 'az_AZ.UTF-8' }, 'en-US')).toBe('ru')
     expect(cliLanguage('system', { LANG: 'az_AZ.UTF-8' }, 'en-US')).toBe('az')
     expect(cliLanguage('system', { LC_ALL: 'tr_TR.UTF-8', LANG: 'az_AZ.UTF-8' }, 'en-US')).toBe('tr')
     expect(cliLanguage(undefined, {}, 'ru-RU')).toBe('ru')
   })
 
   it('skips what it does not support and falls back to English', () => {
-    expect(cliLanguage('system', { XARI_LANG: 'fr', LANG: 'C.UTF-8' }, 'tr-TR')).toBe('tr')
+    expect(cliLanguage('system', { NINO_LANG: 'fr', LANG: 'C.UTF-8' }, 'tr-TR')).toBe('tr')
     expect(cliLanguage('system', { LANG: 'de_DE.UTF-8' }, 'de-DE')).toBe('en')
   })
 })
@@ -74,7 +74,7 @@ describe('translated text', () => {
     expect(help).toContain('--output-format <f>')
     expect(usage()).toContain('Usage:')
     const r = parseArgs(['--bogus'], tFor('ru'))
-    expect(r.ok === false && r.error).toBe('неизвестный параметр «--bogus». Список: «xari --help».')
+    expect(r.ok === false && r.error).toBe('неизвестный параметр «--bogus». Список: «nino --help».')
   })
 
   it('names modes, tools and times in the language', () => {

@@ -56,7 +56,7 @@ export function ProfilePage({ app, save }: PageProps) {
   )
 }
 
-const SERVER_CODE = 'https://github.com/Parzival-Samanyolu/xari-bulbul/tree/main/server/telemetry'
+const SERVER_CODE = 'https://github.com/Parzival-Samanyolu/nino/tree/main/server/telemetry'
 
 export function PrivacyPage({ app, save }: PageProps) {
   const { t } = useT()

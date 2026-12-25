@@ -18,14 +18,14 @@ export const CATALOGS: Record<Lang, Catalog> = { en, az, tr, ru }
 
 /**
  * The interface language: the desktop's `appearance.language` when it names one, else
- * `XARI_LANG`, else the system locale (LC_ALL, LC_MESSAGES, LANG, then Intl's default).
+ * `NINO_LANG`, else the system locale (LC_ALL, LC_MESSAGES, LANG, then Intl's default).
  * Unsupported values are skipped; English when nothing matches.
  */
 export function cliLanguage(setting: string | undefined, env: NodeJS.ProcessEnv, intlLocale: string = defaultLocale()): Lang {
   if (setting && setting !== 'system') return resolveLang(setting, [])
   // POSIX order: the first of LC_ALL, LC_MESSAGES and LANG that is set is the one in effect.
   const posix = env.LC_ALL || env.LC_MESSAGES || env.LANG
-  const locales = [env.XARI_LANG, posix, intlLocale].filter((s): s is string => !!s)
+  const locales = [env.NINO_LANG, posix, intlLocale].filter((s): s is string => !!s)
   return resolveLang('system', locales)
 }
 

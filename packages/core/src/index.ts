@@ -33,6 +33,7 @@ export { loadAttachment, imageFromData, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_TEXT_B
 export * from './providers/catalog.js'
 export * from './host/paths.js'
 export * from './host/keychain.js'
+export { applyImport, findXariProfile, importXariProfile, XARI_KEYCHAIN_SERVICE, type ImportReport, type XariProfile } from './host/import-profile.js'
 export { assembleTools } from './host/tools.js'
 export { redactSecrets } from './host/redact.js'
 export { LocalApi, LocalApiError, localApiDescriptorPath, localApiEndpoint, scrubLocalApiEnv, LOCAL_API_FILE, type LocalApiDescriptor, type LocalApiHandlers, type LocalApiOptions } from './host/local-api.js'

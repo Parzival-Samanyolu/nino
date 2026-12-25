@@ -1,15 +1,15 @@
-// Records xari-desktop.gif (coding) or xari-bots.gif (a bot chat): the Electron app under xvfb against
+// Records nino-desktop.gif (coding) or nino-bots.gif (a bot chat): the Electron app under xvfb against
 // the scripted mock model. Build the app first: pnpm --filter @harness/desktop build
 // Needs: xvfb (run via `xvfb-run -a`), ffmpeg, playwright, the electron binary from node_modules.
-// Usage: NODE_PATH=$(npm root -g) xvfb-run -a node docs/media/scripts/record-desktop.cjs <xari|bots> [outFile]
+// Usage: NODE_PATH=$(npm root -g) xvfb-run -a node docs/media/scripts/record-desktop.cjs <nino|bots> [outFile]
 const fs = require('fs')
 const path = require('path')
 const { _electron } = require('playwright')
 const { sleep, startMock, assemble } = require('./lib.cjs')
 
 const root = path.resolve(__dirname, '../../..')
-const edition = process.argv[2] === 'bots' ? 'bots' : 'xari'
-const out = path.resolve(process.argv[3] || path.join(__dirname, '..', edition === 'bots' ? 'xari-bots.gif' : 'xari-desktop.gif'))
+const edition = process.argv[2] === 'bots' ? 'bots' : 'nino'
+const out = path.resolve(process.argv[3] || path.join(__dirname, '..', edition === 'bots' ? 'nino-bots.gif' : 'nino-desktop.gif'))
 const work = `/tmp/demo-desk-${edition}`
 const proj = path.join(work, 'shop-api')
 const data = path.join(work, 'data')
@@ -84,7 +84,7 @@ module.exports = app
     await win.keyboard.type(text, { delay: 55 })
   }
 
-  if (edition === 'xari') {
+  if (edition === 'nino') {
     await sleep(1500)
     await type('add input validation to POST /orders')
     await sleep(500)

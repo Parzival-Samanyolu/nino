@@ -25,9 +25,9 @@ const MODES: PermissionMode[] = ['ask', 'acceptEdits', 'plan', 'auto']
 const FORMATS: OutputFormat[] = ['text', 'json', 'stream-json']
 
 const USAGE_ROWS: [string, MessageKey][] = [
-  ['xari [options] [prompt...]', 'help.usage.interactive'],
-  ['xari -p "prompt" [options]', 'help.usage.print'],
-  ['cat file | xari -p "explain"', 'help.usage.stdin'],
+  ['nino [options] [prompt...]', 'help.usage.interactive'],
+  ['nino -p "prompt" [options]', 'help.usage.print'],
+  ['cat file | nino -p "explain"', 'help.usage.stdin'],
 ]
 
 const OPTION_ROWS: [string, MessageKey][] = [
@@ -47,7 +47,7 @@ const OPTION_ROWS: [string, MessageKey][] = [
 export function usage(t: T = tEn): string {
   const rows = (list: [string, MessageKey][], width: number) => list.map(([left, key]) => `  ${left.padEnd(width)}${t(key)}`)
   return [
-    `xari: ${t('help.tagline')}`,
+    `nino: ${t('help.tagline')}`,
     '',
     t('help.usage'),
     ...rows(USAGE_ROWS, 34),
@@ -174,7 +174,7 @@ export function parseArgs(argv: string[], t: T = tEn): ParseResult {
 
   if (args.continue && args.resume) return fail(t('error.continueOrResume'))
   if (formatGiven && args.print === undefined) return fail(t('error.formatNeedsPrint'))
-  // Words after -p belong to the prompt too, so `xari -p fix the bug` works unquoted.
+  // Words after -p belong to the prompt too, so `nino -p fix the bug` works unquoted.
   if (args.print !== undefined) args.print = [args.print, ...words].filter(Boolean).join(' ')
   else args.prompt = words.join(' ')
   return { ok: true, args }

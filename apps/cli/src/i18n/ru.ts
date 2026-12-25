@@ -27,12 +27,12 @@ export default {
   'error.takesNoValue': '{flag} не принимает значения',
   'error.oneOf': '{flag} должен быть одним из: {choices} (получено «{value}»)',
   'error.positiveNumber': '{flag} должен быть целым положительным числом (получено «{value}»)',
-  'error.unknownOption': 'неизвестный параметр «{option}». Список: «xari --help».',
+  'error.unknownOption': 'неизвестный параметр «{option}». Список: «nino --help».',
   'error.continueOrResume': 'используйте либо --continue, либо --resume, но не оба',
   'error.formatNeedsPrint': '--output-format работает только с -p/--print',
   'error.notAFolder': '--cwd «{path}» не является папкой',
   'error.needsPrompt': 'для -p нужен промпт: аргументом или через stdin',
-  'error.noTerminal': 'нет терминала для чата. Для одного ответа используйте -p "prompt" или запустите xari в терминале.',
+  'error.noTerminal': 'нет терминала для чата. Для одного ответа используйте -p "prompt" или запустите nino в терминале.',
   'error.noChat': 'нет чата с id «{id}»',
 
   // host.ts

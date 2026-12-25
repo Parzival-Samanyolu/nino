@@ -150,7 +150,7 @@ export class McpManager {
     let client: Client | undefined
     try {
       const transport = await this.transport(entry)
-      client = new Client({ name: 'xari-bulbul', version: this.o.clientVersion ?? '0.0.0' })
+      client = new Client({ name: 'nino', version: this.o.clientVersion ?? '0.0.0' })
       client.onclose = () => {
         if (!this.current(entry) || entry.state !== 'ready') return
         entry.state = 'error'

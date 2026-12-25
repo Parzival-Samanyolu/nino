@@ -1,15 +1,15 @@
 {
   "name": "@harness/desktop",
-  "productName": "Xari Bulbul",
-  "desktopName": "xari-bulbul.desktop",
+  "productName": "Nino",
+  "desktopName": "nino.desktop",
   "version": "1.0.0",
   "description": "Nino, a desktop AI coding agent",
   "author": "Nino contributors",
   "license": "MIT",
-  "homepage": "https://github.com/Parzival-Samanyolu/xari-bulbul",
+  "homepage": "https://github.com/Parzival-Samanyolu/nino",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Parzival-Samanyolu/xari-bulbul.git"
+    "url": "git+https://github.com/Parzival-Samanyolu/nino.git"
   },
   "private": true,
   "main": "./out/main/index.js",

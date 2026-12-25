@@ -1,5 +1,5 @@
 [Unit]
-Description=Xari Bulbul share-info collector
+Description=Nino share-info collector
 After=network.target
 
 [Service]

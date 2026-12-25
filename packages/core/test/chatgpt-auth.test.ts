@@ -63,7 +63,7 @@ async function setup(token: Fake['token'], opts: { now?: () => number } = {}) {
   const secrets = memorySecrets()
   const { jwks, sign } = await keys()
   const net = fakeFetch({ token })
-  const auth = new ChatGptAuth({ dataDir: dir, secrets, appName: 'Xari Bulbul', issuer: ISSUER, fetch: net.fetch, jwks, port: 0, now: opts.now })
+  const auth = new ChatGptAuth({ dataDir: dir, secrets, appName: 'Nino', issuer: ISSUER, fetch: net.fetch, jwks, port: 0, now: opts.now })
   return { dir, secrets, sign, net, auth }
 }
 
@@ -89,7 +89,7 @@ describe('ChatGptAuth', () => {
     const q = b.opened[0]!.searchParams
     expect(b.opened[0]!.origin + b.opened[0]!.pathname).toBe(`${ISSUER}/api/accounts/authorize`)
     expect(q.get('client_id')).toBe('dynamic_agent_client')
-    expect(q.get('agent_name_hint')).toBe('Xari Bulbul')
+    expect(q.get('agent_name_hint')).toBe('Nino')
     expect(q.get('ext_agent_host_id')).toMatch(/^urn:uuid:[0-9a-f-]{36}$/)
     expect(q.get('scope')).toBe(PLAN)
     expect(q.get('code_challenge_method')).toBe('S256')

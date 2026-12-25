@@ -6,8 +6,8 @@
   "private": true,
   "type": "module",
   "bin": {
-    "nino": "dist/xari.mjs",
-    "xari": "dist/xari.mjs"
+    "nino": "dist/nino.mjs",
+    "nino": "dist/nino.mjs"
   },
   "files": [
     "dist",

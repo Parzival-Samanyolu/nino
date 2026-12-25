@@ -47,10 +47,10 @@ function fakeExec(kind: 'mac' | 'linux') {
 
 describe('data dir and settings', () => {
   it('follows Electron userData per platform, and HARNESS_DATA_DIR wins', () => {
-    expect(resolveDataDir({}, 'darwin', '/Users/a')).toBe(path.join('/Users/a', 'Library', 'Application Support', 'Xarı Bülbül'))
-    expect(resolveDataDir({}, 'linux', '/home/a')).toBe(path.join('/home/a', '.config', 'Xarı Bülbül'))
-    expect(resolveDataDir({ XDG_CONFIG_HOME: '/x' }, 'linux', '/home/a')).toBe(path.join('/x', 'Xarı Bülbül'))
-    expect(resolveDataDir({ APPDATA: 'C:\\Users\\a\\AppData\\Roaming' }, 'win32', 'C:\\Users\\a')).toBe(path.join('C:\\Users\\a\\AppData\\Roaming', 'Xarı Bülbül'))
+    expect(resolveDataDir({}, 'darwin', '/Users/a')).toBe(path.join('/Users/a', 'Library', 'Application Support', 'Nino'))
+    expect(resolveDataDir({}, 'linux', '/home/a')).toBe(path.join('/home/a', '.config', 'Nino'))
+    expect(resolveDataDir({ XDG_CONFIG_HOME: '/x' }, 'linux', '/home/a')).toBe(path.join('/x', 'Nino'))
+    expect(resolveDataDir({ APPDATA: 'C:\\Users\\a\\AppData\\Roaming' }, 'win32', 'C:\\Users\\a')).toBe(path.join('C:\\Users\\a\\AppData\\Roaming', 'Nino'))
     expect(resolveDataDir({ HARNESS_DATA_DIR: '/tmp/p' }, 'darwin', '/Users/a')).toBe(path.resolve('/tmp/p'))
   })
 
@@ -100,7 +100,7 @@ describe('keychain', () => {
   it('falls back to argv for values the interactive parser cannot quote', () => {
     const f = fakeExec('mac')
     new MacKeychain(f.exec).set('x', 'a"b')
-    expect(f.store.get('xari-bulbul/x')).toBe('a"b')
+    expect(f.store.get('nino/x')).toBe('a"b')
   })
 
   it('never sends a value longer than the interactive line buffer through stdin', () => {
@@ -108,7 +108,7 @@ describe('keychain', () => {
     const long = 'a'.repeat(5000)
     new MacKeychain(f.exec).set('x', long)
     expect(f.calls.at(-1)!.args[0]).toBe('add-generic-password')
-    expect(f.store.get('xari-bulbul/x')).toBe(long)
+    expect(f.store.get('nino/x')).toBe(long)
     new MacKeychain(f.exec).set('y', 'a'.repeat(2500))
     expect(f.calls.at(-1)!.args[0]).toBe('-i')
   })
@@ -148,8 +148,8 @@ describe('keychain', () => {
   })
 
   it('gives separate profiles their own keychain service', () => {
-    expect(keychainService('/default', '/default')).toBe('xari-bulbul')
-    expect(keychainService('/tmp/dev', '/default')).toMatch(/^xari-bulbul-[0-9a-f]{8}$/)
+    expect(keychainService('/default', '/default')).toBe('nino')
+    expect(keychainService('/tmp/dev', '/default')).toMatch(/^nino-[0-9a-f]{8}$/)
   })
 })
 

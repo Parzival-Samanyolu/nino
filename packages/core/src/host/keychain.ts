@@ -8,10 +8,10 @@ import { envKey, resolveDataDir } from './paths.js'
 // through its command-line tools (no native modules):
 // macOS `security`, Linux `secret-tool` (libsecret). Without a keychain, a 0600 file.
 
-export const KEYCHAIN_SERVICE = 'xari-bulbul'
+export const KEYCHAIN_SERVICE = 'nino'
 
 /**
- * The keychain service for a data dir. The default profile uses `xari-bulbul`; a separate
+ * The keychain service for a data dir. The default profile uses `nino`; a separate
  * profile (HARNESS_DATA_DIR) gets its own service so test profiles never see real keys.
  */
 export function keychainService(dataDir: string, defaultDir = resolveDataDir({})): string {
@@ -61,7 +61,7 @@ export class MacKeychain implements SecretBackend {
   }
 
   set(id: string, value: string): void {
-    const label = `Xari Bulbul (${id})`
+    const label = `Nino (${id})`
     // `security -i` tokenizes like a shell; values with quotes or newlines go through argv instead.
     // Its line buffer is about 4 KB and longer input is cut without an error, so long values do too.
     const safe = (s: string) => !/["\\\n\r]/.test(s)
@@ -92,7 +92,7 @@ export class LinuxSecretTool implements SecretBackend {
   }
 
   set(id: string, value: string): void {
-    const r = this.exec('secret-tool', ['store', `--label=Xari Bulbul (${id})`, 'service', this.service, 'id', id], value)
+    const r = this.exec('secret-tool', ['store', `--label=Nino (${id})`, 'service', this.service, 'id', id], value)
     if (r.error || r.status !== 0) throw new Error(`Keyring write failed: ${(r.stderr || r.error?.message || '').trim()}`)
   }
 
@@ -144,10 +144,10 @@ export class FileSecrets implements SecretBackend {
 export const FALLBACK_SECRETS_FILE = 'xb-secrets.json'
 
 /** The best backend on this machine. */
-export function detectSecretBackend(dataDir: string, opts: { platform?: NodeJS.Platform; exec?: Exec; defaultDir?: string } = {}): SecretBackend {
+export function detectSecretBackend(dataDir: string, opts: { platform?: NodeJS.Platform; exec?: Exec; defaultDir?: string; service?: string } = {}): SecretBackend {
   const platform = opts.platform ?? process.platform
   const exec = opts.exec ?? defaultExec
-  const service = keychainService(dataDir, opts.defaultDir)
+  const service = opts.service ?? keychainService(dataDir, opts.defaultDir)
   if (platform === 'darwin') return new MacKeychain(exec, service)
   if (platform === 'linux' && LinuxSecretTool.available(exec)) return new LinuxSecretTool(exec, service)
   return new FileSecrets(path.join(dataDir, FALLBACK_SECRETS_FILE))

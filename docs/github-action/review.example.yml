@@ -1,5 +1,5 @@
 # Example: Nino reviews every pull request and keeps one comment up to date.
-# Copy to .github/workflows/xari-review.yml in YOUR repository (it lives under docs/ here so it never runs).
+# Copy to .github/workflows/nino-review.yml in YOUR repository (it lives under docs/ here so it never runs).
 name: Nino review
 
 on:
@@ -24,13 +24,13 @@ jobs:
         id: diff
         run: |
           {
-            echo 'text<<XARI_DIFF_EOF'
+            echo 'text<<NINO_DIFF_EOF'
             git diff "origin/${{ github.base_ref }}...HEAD" | head -c 120000
             echo
-            echo 'XARI_DIFF_EOF'
+            echo 'NINO_DIFF_EOF'
           } >> "$GITHUB_OUTPUT"
 
-      - uses: Parzival-Samanyolu/xari-bulbul/.github/actions/xari@main # pin a tag or commit in real use
+      - uses: Parzival-Samanyolu/nino/.github/actions/nino@main # pin a tag or commit in real use
         with:
           api-key: ${{ secrets.OPENROUTER_API_KEY }}
           model: anthropic/claude-sonnet-4.5

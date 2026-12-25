@@ -1,14 +1,14 @@
 # Maintainer: Nino contributors
 # AUR-style package that repackages the release AppImage. Build and install with:
 #   makepkg -si
-pkgname=xari-bulbul-bin
-_pkgname=xari-bulbul
-_appimage="XariBulbul-5.14.0-linux-x86_64.AppImage"
-pkgver=5.14.0
+pkgname=nino-ai-bin
+_pkgname=nino
+_appimage="Nino-1.0.0-linux-x86_64.AppImage"
+pkgver=1.0.0
 pkgrel=1
 pkgdesc='Desktop AI coding agent for OpenRouter, Ollama and any OpenAI-compatible provider'
 arch=('x86_64')
-url='https://github.com/Parzival-Samanyolu/xari-bulbul'
+url='https://github.com/Parzival-Samanyolu/nino'
 license=('MIT')
 depends=('gtk3' 'nss' 'alsa-lib' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'libsecret')
 provides=("$_pkgname")
@@ -16,7 +16,8 @@ conflicts=("$_pkgname")
 options=('!strip' '!debug')
 source=("$_appimage::$url/releases/download/v$pkgver/$_appimage")
 noextract=("$_appimage")
-sha256sums=('06d2203b2a3b180f16b156fe5c1a0d8c693a91ad189e26bdc57d7d5cca543458')
+# The checksum of the first Nino AppImage goes here once it is built.
+sha256sums=('SKIP')
 
 prepare() {
   cd "$srcdir"
@@ -27,22 +28,22 @@ prepare() {
 
 package() {
   cd "$srcdir/squashfs-root"
-  local opt="$pkgdir/opt/Xari Bulbul"
+  local opt="$pkgdir/opt/Nino"
   install -dm755 "$opt"
   # The AppImage runtime files and its bundled old libraries stay out; the system provides them.
   cp -a --no-preserve=ownership chrome_*.pak chrome_crashpad_handler chrome-sandbox icudtl.dat lib*.so* \
     LICENSE* locales resources resources.pak snapshot_blob.bin v8_context_snapshot.bin vk_swiftshader_icd.json \
-    xari-bulbul "$opt/"
+    nino "$opt/"
   # The extracted tree is owner-only (0700); make it readable for every user.
   chmod -R u+rwX,go+rX,go-w "$opt"
   # Electron's sandbox helper must be setuid on kernels without unprivileged user namespaces.
   chmod 4755 "$opt/chrome-sandbox"
 
   install -dm755 "$pkgdir/usr/bin"
-  ln -s "/opt/Xari Bulbul/xari-bulbul" "$pkgdir/usr/bin/$_pkgname"
-  install -Dm644 usr/share/icons/hicolor/1024x1024/apps/xari-bulbul.png \
+  ln -s "/opt/Nino/nino" "$pkgdir/usr/bin/$_pkgname"
+  install -Dm644 usr/share/icons/hicolor/1024x1024/apps/nino.png \
     "$pkgdir/usr/share/icons/hicolor/1024x1024/apps/$_pkgname.png"
-  sed -e "s|^Exec=.*|Exec=/usr/bin/$_pkgname %U|" -e '/^X-AppImage-/d' xari-bulbul.desktop |
+  sed -e "s|^Exec=.*|Exec=/usr/bin/$_pkgname %U|" -e '/^X-AppImage-/d' nino.desktop |
     install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/$_pkgname.desktop"
   install -Dm644 LICENSE.electron.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE.electron.txt"
 }

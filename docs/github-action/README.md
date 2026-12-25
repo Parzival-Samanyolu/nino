@@ -2,15 +2,15 @@
 
 [Back to the main README](../../README.md) · [CLI docs](../../apps/cli/README.md)
 
-Runs the `xari` CLI (the same agent as the desktop app) on a prompt inside a workflow. Use it to review pull
+Runs the `nino` CLI (the same agent as the desktop app) on a prompt inside a workflow. Use it to review pull
 requests, explain failures, or make small fixes and open a PR.
 
-The action is a composite action at `.github/actions/xari`. It checks out nothing itself: your workflow checks
+The action is a composite action at `.github/actions/nino`. It checks out nothing itself: your workflow checks
 out your code, and the action builds the CLI from **its own** checkout (the ref in `uses:`), so the CLI version
 always matches the ref you pin.
 
 ```yaml
-- uses: Parzival-Samanyolu/xari-bulbul/.github/actions/xari@main
+- uses: Parzival-Samanyolu/nino/.github/actions/nino@main
   with:
     api-key: ${{ secrets.OPENROUTER_API_KEY }}
     prompt: Summarize what this repository does in five lines.
@@ -25,11 +25,11 @@ always matches the ref you pin.
    on a cold cache.
 3. Writes a minimal `settings.json` into a temp `HARNESS_DATA_DIR` (model, and a custom provider if asked; memory
    off), so the run never touches a real data folder.
-4. Runs `xari -p` in `working-directory` with your prompt on stdin (a large diff cannot hit the argument limit),
+4. Runs `nino -p` in `working-directory` with your prompt on stdin (a large diff cannot hit the argument limit),
    the chosen `--mode`, `--output-format` and `--max-steps`. The key is passed as `<PROVIDER>_API_KEY`
    (`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CUSTOM_API_KEY`).
 5. Sets the outputs, and with `comment-on-pr: 'true'` posts the answer on the pull request. The comment carries a
-   hidden marker (`<!-- xari-action -->`), so later runs edit it instead of adding another.
+   hidden marker (`<!-- nino-action -->`), so later runs edit it instead of adding another.
 
 ## Inputs
 
@@ -67,12 +67,12 @@ own `.github/workflows/`.
 Using the answer in a later step:
 
 ```yaml
-- id: xari
-  uses: Parzival-Samanyolu/xari-bulbul/.github/actions/xari@main
+- id: nino
+  uses: Parzival-Samanyolu/nino/.github/actions/nino@main
   with: { api-key: "${{ secrets.OPENROUTER_API_KEY }}", prompt: "List risky TODOs" }
 - run: echo "$RESULT"
   env:
-    RESULT: ${{ steps.xari.outputs.result }}
+    RESULT: ${{ steps.nino.outputs.result }}
 ```
 
 (Pass the output through `env:`, not by pasting `${{ }}` into a script, so its text cannot become shell code.)

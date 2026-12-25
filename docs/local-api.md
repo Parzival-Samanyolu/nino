@@ -7,8 +7,8 @@ An opt-in way for a script on the same computer to read and change a small set o
 Start the desktop app with either:
 
 ```bash
-xari-bulbul --local-api
-HARNESS_LOCAL_API=1 xari-bulbul
+nino --local-api
+HARNESS_LOCAL_API=1 nino
 ```
 
 The app reads the request once at startup and removes `HARNESS_LOCAL_API*` from its own environment, so shells, MCP servers and terminals it starts do not see it. Only the instance that holds the profile's single-instance lock serves the API. It stops when the app quits.
@@ -18,15 +18,15 @@ The app reads the request once at startup and removes `HARNESS_LOCAL_API*` from 
 | OS | Endpoint | Access control |
 | --- | --- | --- |
 | macOS, Linux | Unix socket `<data dir>/api/local.sock` (falls back to `/tmp/xb-<uid>-<hash>/local.sock` when that path is too long for a socket) | folder `0700`, socket `0600`, checked to be owned by you |
-| Windows | named pipe `\\.\pipe\xari-bulbul-api-<hash>` | bearer token only: the pipe itself is readable by other local accounts by default, while the descriptor file holding the token is restricted to your user by ACL |
+| Windows | named pipe `\\.\pipe\nino-api-<hash>` | bearer token only: the pipe itself is readable by other local accounts by default, while the descriptor file holding the token is restricted to your user by ACL |
 
 Every request needs `Authorization: Bearer <token>`. The token is 256 random bits, new on every start, kept in memory and in the descriptor file `<data dir>/local-api.json` (removed on a clean exit). The file is created empty and restricted to you before the token is written, then renamed into place, so it is never visible half-written or readable by others. On macOS and Linux that is mode `0600`. On Windows the mode does nothing, so the app runs `icacls` to drop the inherited permissions and grant full control to your user's SID only; if that fails, the API does not start.
 
 ```json
-{ "version": 1, "transport": "unix-socket", "path": "/Users/you/Library/Application Support/Xarı Bülbül/api/local.sock", "token": "…", "pid": 1234, "startedAt": "…" }
+{ "version": 1, "transport": "unix-socket", "path": "/Users/you/Library/Application Support/Nino/api/local.sock", "token": "…", "pid": 1234, "startedAt": "…" }
 ```
 
-The data dir is `~/Library/Application Support/Xarı Bülbül` (macOS), `%APPDATA%\Xarı Bülbül` (Windows), `$XDG_CONFIG_HOME/Xarı Bülbül` or `~/.config/Xarı Bülbül` (Linux), or `HARNESS_DATA_DIR`.
+The data dir is `~/Library/Application Support/Nino` (macOS), `%APPDATA%\Nino` (Windows), `$XDG_CONFIG_HOME/Nino` or `~/.config/Nino` (Linux), or `HARNESS_DATA_DIR`.
 
 The token is never placed in an environment variable or command line, and the listening socket is not passed to child processes. Browsers cannot reach a Unix socket or pipe; requests that carry `Origin` or `Sec-Fetch-*` headers are refused anyway.
 
@@ -41,7 +41,7 @@ Only `/v1/settings`.
 `PATCH /v1/settings` with `Content-Type: application/json` and a JSON object body, for example `{"appearance":{"theme":"dark"}}`. The whole patch is validated first; on success the settings are saved, running chats and the window are updated, and the response is `{ "settings": { … } }` with the new values. Patches are applied one at a time, in arrival order. The response never carries more than the allowlisted settings. A bot that has tools, skills, memory, an automatic mode or a gateway keeps its `persona` and `name` (and stays off if it is off); those are changed in the Bots tab.
 
 ```bash
-D="$HOME/Library/Application Support/Xarı Bülbül/local-api.json"
+D="$HOME/Library/Application Support/Nino/local-api.json"
 SOCK=$(jq -r .path "$D"); TOKEN=$(jq -r .token "$D")
 curl --unix-socket "$SOCK" -H "Authorization: Bearer $TOKEN" http://localhost/v1/settings
 curl --unix-socket "$SOCK" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \

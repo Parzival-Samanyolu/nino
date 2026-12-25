@@ -3,6 +3,7 @@ import type en from '../en/main'
 
 export default {
   'main.menu.about': 'О программе Nino',
+  'main.error.noXari': 'Нет профиля Xarı для переноса, или здесь уже есть чаты.',
   'main.menu.settings': 'Настройки…',
   'main.menu.services': 'Службы',
   'main.menu.hide': 'Скрыть Nino',

@@ -1,7 +1,7 @@
 // Pure helpers for the Nino GitHub Action. No I/O here, so the tests can cover them directly.
 
 /** Hidden marker that lets the action find and update its own PR comment instead of adding a new one. */
-export const MARKER = '<!-- xari-action -->'
+export const MARKER = '<!-- nino-action -->'
 
 /** Providers with a built-in entry in Nino's settings; anything else needs a base URL. */
 export const KNOWN_PROVIDERS = { openrouter: 'OpenRouter', anthropic: 'Anthropic', openai: 'OpenAI' }
@@ -33,7 +33,7 @@ export function buildSettings({ provider, model, baseUrl = '' }) {
   return settings
 }
 
-/** Command-line arguments for `xari`; the prompt itself goes through stdin so a big diff never hits the argv limit. */
+/** Command-line arguments for `nino`; the prompt itself goes through stdin so a big diff never hits the argv limit. */
 export function buildArgs({ mode, outputFormat, maxSteps }) {
   const args = ['--output-format', outputFormat, '--mode', mode]
   if (maxSteps) args.push('--max-steps', String(maxSteps))
@@ -42,7 +42,7 @@ export function buildArgs({ mode, outputFormat, maxSteps }) {
   return args
 }
 
-/** The final answer from xari's stdout, whatever the output format. */
+/** The final answer from nino's stdout, whatever the output format. */
 export function extractResult(stdout, outputFormat) {
   const text = stdout.trim()
   if (outputFormat === 'text') return text
@@ -68,7 +68,7 @@ export function commentBody(result, { model, mode } = {}) {
 }
 
 /** A `GITHUB_OUTPUT` entry that survives multi-line values; the delimiter can't occur in `value`. */
-export function outputEntry(name, value, delimiter = `XARI_EOF_${Math.random().toString(36).slice(2)}`) {
+export function outputEntry(name, value, delimiter = `NINO_EOF_${Math.random().toString(36).slice(2)}`) {
   while (value.includes(delimiter)) delimiter += '_'
   return `${name}<<${delimiter}\n${value}\n${delimiter}\n`
 }

@@ -1,4 +1,4 @@
-# Builds the xari CLI (one file, dist/xari.mjs) and publishes it as a rolling release, so servers can
+# Builds the nino CLI (one file, dist/nino.mjs) and publishes it as a rolling release, so servers can
 # download it instead of building: `cli-latest` for main, `cli-<branch>` for other branches.
 # apps/cli/install.sh downloads from these releases.
 name: CLI build
@@ -36,9 +36,9 @@ jobs:
           ref="${GITHUB_REF_NAME}"
           if [ "$ref" = main ]; then tag=cli-latest; else tag="cli-$(echo "$ref" | tr '/' '-' | tr -cd 'A-Za-z0-9._-')"; fi
           cd apps/cli/dist
-          sha256sum xari.mjs > xari.mjs.sha256
-          version=$(node xari.mjs --version)
-          notes="xari ${version}, built from ${ref} at ${GITHUB_SHA::7}. Install on a server: see apps/cli/install.sh."
+          sha256sum nino.mjs > nino.mjs.sha256
+          version=$(node nino.mjs --version)
+          notes="nino ${version}, built from ${ref} at ${GITHUB_SHA::7}. Install on a server: see apps/cli/install.sh."
           # Move the tag to this commit and replace the files, so the download link never changes.
           gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
-          gh release create "$tag" xari.mjs xari.mjs.sha256 --target "$GITHUB_SHA" --title "xari CLI (${ref})" --notes "$notes" --prerelease
+          gh release create "$tag" nino.mjs nino.mjs.sha256 --target "$GITHUB_SHA" --title "nino CLI (${ref})" --notes "$notes" --prerelease

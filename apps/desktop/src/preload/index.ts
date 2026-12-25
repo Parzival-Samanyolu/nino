@@ -10,6 +10,8 @@ const call =
 // Node or Electron is exposed to the page.
 const api: HarnessApi = {
   getState: call('getState') as HarnessApi['getState'],
+  importXari: call('importXari') as HarnessApi['importXari'],
+  restart: call('restart') as HarnessApi['restart'],
   settings: {
     set: call('settings.set') as any,
     reset: call('settings.reset') as any,

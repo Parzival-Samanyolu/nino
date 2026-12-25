@@ -4,9 +4,9 @@
 
 **An open-source coding agent that speaks Azerbaijani, Turkish and Russian.** It works with any model, including your own Synapse server or a local one, in a desktop app and in the terminal.
 
-![The Nino desktop app: a prompt, the reply streaming, and an edit shown as a diff](docs/media/xari-desktop.gif)
+![The Nino desktop app: a prompt, the reply streaming, and an edit shown as a diff](docs/media/nino-desktop.gif)
 
-Nino was called Xarı (and Xarı Bülbül before that); Nino 1.0 comes after Xarı 5.14. Installing Nino over Xarı keeps your chats, settings and keys: the repo, the data folder and the `xari` command keep their names.
+Nino grew out of [Xarı](https://github.com/Parzival-Samanyolu/xari-bulbul). It is its own app and installs beside it. On first open it offers to copy your Xarı chats, projects, settings and memory; Xarı itself is never changed.
 
 ## Why Nino
 
@@ -22,33 +22,33 @@ Nino was called Xarı (and Xarı Bülbül before that); Nino 1.0 comes after Xar
 
 ### Desktop (macOS, Windows, Linux)
 
-Download from [Releases](https://github.com/Parzival-Samanyolu/xari-bulbul/releases/latest):
+Download from [Releases](https://github.com/Parzival-Samanyolu/nino/releases/latest):
 
 | System | File |
 |---|---|
 | macOS (Apple silicon and Intel) | `.dmg` |
 | Windows (x64) | `.exe` |
-| Linux (x64, any distro) | `.AppImage`: `chmod +x XariBulbul-*.AppImage` and run it |
+| Linux (x64, any distro) | `.AppImage`: `chmod +x Nino-*.AppImage` and run it |
 
 Arch Linux users can build a package from the [`PKGBUILD`](packaging/arch). The app updates itself from GitHub Releases.
 
 ### Terminal (CLI)
 
-![The xari CLI asking to approve an edit](docs/media/xari-cli.gif)
+![The nino CLI asking to approve an edit](docs/media/nino-cli.gif)
 
 From source (Node 22+ and pnpm 10):
 
 ```bash
 pnpm install && pnpm build:cli
-node apps/cli/dist/xari.mjs                              # interactive chat in this folder
-node apps/cli/dist/xari.mjs -p "summarize this repo"     # one answer, then exit
-git diff | node apps/cli/dist/xari.mjs -p "review this" --mode plan
+node apps/cli/dist/nino.mjs                              # interactive chat in this folder
+node apps/cli/dist/nino.mjs -p "summarize this repo"     # one answer, then exit
+git diff | node apps/cli/dist/nino.mjs -p "review this" --mode plan
 ```
 
-On a Linux server, one command installs Node 22, builds `xari`, adds swap if the machine is small, and asks for an API key:
+On a Linux server, one command installs Node 22, builds `nino`, adds swap if the machine is small, and asks for an API key:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Parzival-Samanyolu/xari-bulbul/main/apps/cli/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Parzival-Samanyolu/nino/main/apps/cli/install.sh | sudo bash
 ```
 
 Run it again to update. Options, flags, keys and shortcuts are in [apps/cli](apps/cli/README.md).
@@ -206,7 +206,7 @@ packages/core/          the engine: no UI, fully tested
   src/media/            pictures, picture edits, speech and video (OpenAI, Google AI Studio, OpenRouter)
   src/settings/         the settings schema (zod) with defaults
 apps/desktop/           Electron app
-apps/cli/               the `xari` terminal app: host, arguments, Ink UI (src/ui), non-interactive mode, install.sh
+apps/cli/               the `nino` terminal app: host, arguments, Ink UI (src/ui), non-interactive mode, install.sh
 bench/                  model benchmark: tasks, runner, published results
 ```
 

@@ -2,8 +2,8 @@
 
 | File | Shows |
 | --- | --- |
-| `xari-cli.gif` | The terminal CLI (`xari`) in ask mode: a prompt is typed, the model reads `src/orders.js`, proposes an edit, the approval box appears and is answered with `1`, the diff is applied. |
-| `xari-desktop.gif` | The Nino desktop app: a prompt typed into the composer, the reply streaming, the `read_file` and `edit_file` tool cards with the diff. |
+| `nino-cli.gif` | The terminal CLI (`nino`) in ask mode: a prompt is typed, the model reads `src/orders.js`, proposes an edit, the approval box appears and is answered with `1`, the diff is applied. |
+| `nino-desktop.gif` | The Nino desktop app: a prompt typed into the composer, the reply streaming, the `read_file` and `edit_file` tool cards with the diff. |
 
 ## How they were made
 
@@ -22,11 +22,11 @@ export NODE_PATH=$(npm root -g)        # where playwright lives
 # the Electron binary is found in node_modules; otherwise set ELECTRON_BIN=/path/to/electron
 
 pnpm build:cli
-node docs/media/scripts/record-cli.cjs                      # -> docs/media/xari-cli.gif
+node docs/media/scripts/record-cli.cjs                      # -> docs/media/nino-cli.gif
 
 pnpm --filter @harness/desktop build
-xvfb-run -a node docs/media/scripts/record-desktop.cjs xari     # -> docs/media/xari-desktop.gif
-xvfb-run -a node docs/media/scripts/record-desktop.cjs bots     # -> docs/media/xari-bots.gif (optional)
+xvfb-run -a node docs/media/scripts/record-desktop.cjs nino     # -> docs/media/nino-desktop.gif
+xvfb-run -a node docs/media/scripts/record-desktop.cjs bots     # -> docs/media/nino-bots.gif (optional)
 ```
 
 Each script fails if the demo did not do what it should (for example the edit did not land), so a broken recording is not written silently. Fixed ports 47811 (CLI), 47812 (desktop) and 47822 (desktop, bots demo) are used for the mock model.

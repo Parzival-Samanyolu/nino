@@ -66,7 +66,7 @@ export class Terminals {
     const { spawn } = loadPty()
     const { file, args } = shellCommand()
     const id = `t${++this.next}`
-    const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'XariBulbul' } as Record<string, string>
+    const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Nino' } as Record<string, string>
     // Electron's own variables shouldn't leak into commands run in the terminal.
     delete env.ELECTRON_RUN_AS_NODE
     delete env.ELECTRON_RENDERER_URL

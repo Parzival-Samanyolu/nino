@@ -1,4 +1,4 @@
-// Bundles the CLI (and @harness/core with its dependencies) into one file: dist/xari.mjs.
+// Bundles the CLI (and @harness/core with its dependencies) into one file: dist/nino.mjs.
 import { chmodSync } from 'node:fs'
 import { build } from 'esbuild'
 
@@ -16,7 +16,7 @@ await build({
   jsx: 'automatic',
   plugins: [noDevtools],
   define: { 'process.env.NODE_ENV': '"production"' },
-  outfile: 'dist/xari.mjs',
+  outfile: 'dist/nino.mjs',
   bundle: true,
   platform: 'node',
   target: 'node22',
@@ -31,4 +31,4 @@ await build({
   },
   logLevel: 'info',
 })
-chmodSync('dist/xari.mjs', 0o755)
+chmodSync('dist/nino.mjs', 0o755)

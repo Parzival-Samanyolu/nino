@@ -1,5 +1,5 @@
 {
-  "name": "xari-bulbul-whatsapp-bridge",
+  "name": "nino-whatsapp-bridge",
   "version": "1.0.0",
   "description": "Links Nino to your WhatsApp account. Installed on your computer when you turn WhatsApp on; not part of the app bundle.",
   "private": true,

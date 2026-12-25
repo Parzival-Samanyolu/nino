@@ -27,12 +27,12 @@ export default {
   'error.takesNoValue': '{flag} dəyər qəbul etmir',
   'error.oneOf': '{flag} bunlardan biri olmalıdır: {choices} (verilən: “{value}”)',
   'error.positiveNumber': '{flag} müsbət tam ədəd olmalıdır (verilən: “{value}”)',
-  'error.unknownOption': 'naməlum seçim: “{option}”. Siyahı üçün “xari --help” işlədin.',
+  'error.unknownOption': 'naməlum seçim: “{option}”. Siyahı üçün “nino --help” işlədin.',
   'error.continueOrResume': '--continue və ya --resume seçimlərindən yalnız birini istifadə edin',
   'error.formatNeedsPrint': '--output-format yalnız -p/--print ilə işləyir',
   'error.notAFolder': '--cwd “{path}” qovluq deyil',
   'error.needsPrompt': '-p üçün prompt lazımdır: arqument kimi və ya stdin vasitəsilə',
-  'error.noTerminal': 'söhbət üçün terminal yoxdur. Tək cavab üçün -p "prompt" istifadə edin və ya xari-ni terminalda işlədin.',
+  'error.noTerminal': 'söhbət üçün terminal yoxdur. Tək cavab üçün -p "prompt" istifadə edin və ya nino-ni terminalda işlədin.',
   'error.noChat': '“{id}” id-li söhbət yoxdur',
 
   // host.ts

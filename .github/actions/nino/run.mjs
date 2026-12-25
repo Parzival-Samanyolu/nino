@@ -1,4 +1,4 @@
-// Runs the built `xari` CLI for the action: writes a throwaway settings.json, feeds the prompt on stdin,
+// Runs the built `nino` CLI for the action: writes a throwaway settings.json, feeds the prompt on stdin,
 // captures the answer, sets the outputs and (optionally) posts or updates a PR comment.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -13,7 +13,7 @@ const log = (s) => process.stderr.write(`${s}\n`)
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '../../..')
-const cli = path.join(repoRoot, 'apps/cli/dist/xari.mjs')
+const cli = path.join(repoRoot, 'apps/cli/dist/nino.mjs')
 
 const provider = input('provider', 'openrouter')
 const model = input('model', 'openrouter/free')
@@ -37,7 +37,7 @@ async function comment(body) {
   } catch {
     // no event file: not running in Actions
   }
-  if (!number || !repo || !token) return log('xari: comment-on-pr needs a pull_request event and a token; skipping the comment')
+  if (!number || !repo || !token) return log('nino: comment-on-pr needs a pull_request event and a token; skipping the comment')
   const api = env.GITHUB_API_URL || 'https://api.github.com'
   const call = async (method, url, data) => {
     const res = await fetch(`${api}${url}`, {
@@ -66,7 +66,7 @@ async function main() {
   console.log(`::add-mask::${apiKey}`)
   if (!fs.existsSync(cli)) throw new Error(`the CLI is not built (${cli} is missing)`)
 
-  const dataDir = fs.mkdtempSync(path.join(env.RUNNER_TEMP || os.tmpdir(), 'xari-data-'))
+  const dataDir = fs.mkdtempSync(path.join(env.RUNNER_TEMP || os.tmpdir(), 'nino-data-'))
   const settings = buildSettings({ provider, model, baseUrl: input('base-url') })
   fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify(settings, null, 2))
 
@@ -81,7 +81,7 @@ async function main() {
   child.stdout.on('data', (d) => (stdout += d))
   child.stdin.end(prompt)
   const exitCode = await new Promise((resolve) => {
-    child.on('error', (e) => (log(`xari: ${e.message}`), resolve(1)))
+    child.on('error', (e) => (log(`nino: ${e.message}`), resolve(1)))
     child.on('close', (code) => resolve(code ?? 1))
   })
 
@@ -92,14 +92,14 @@ async function main() {
     try {
       await comment(commentBody(result, { model: `${provider}/${model}`, mode }))
     } catch (e) {
-      log(`xari: could not post the comment: ${e.message}`)
+      log(`nino: could not post the comment: ${e.message}`)
     }
   }
   process.exitCode = exitCode
 }
 
 main().catch((e) => {
-  log(`xari: ${e.message}`)
+  log(`nino: ${e.message}`)
   setOutputs('', 1)
   process.exitCode = 1
 })

@@ -1,9 +1,9 @@
-appId: dev.xaribulbul.app
+appId: io.github.parzival-samanyolu.nino
 # Packaged Electron crashes at launch (SIGTRAP) when the product/bundle name contains
 # non-ASCII letters, so internal names stay ASCII and the real name is the display name.
-# The app was called Xarı Bülbül: its id, product name and file names stay, so installed copies keep updating.
-productName: Xari Bulbul
-artifactName: XariBulbul-${version}-${os}-${arch}.${ext}
+# A new id, name and update feed, so Nino installs beside Xarı (dev.xaribulbul.app) and never updates it.
+productName: Nino
+artifactName: Nino-${version}-${os}-${arch}.${ext}
 directories:
   output: release/${version}
   buildResources: build
@@ -82,12 +82,12 @@ linux:
   target: [AppImage]
   maintainer: Nino contributors
   # Used for the .desktop file and the package name on Linux (must be lowercase ASCII).
-  executableName: xari-bulbul
+  executableName: nino
   synopsis: AI coding agent for your desktop
   description: Nino is a desktop AI coding agent that works with OpenRouter, Ollama and any OpenAI-compatible provider.
   desktop:
     entry:
       Name: Nino
-      StartupWMClass: Xari Bulbul
+      StartupWMClass: Nino
 # Publishing (GitHub Releases + auto-update feed) is configured by the release workflow,
 # where GitHub provides the repository. Local builds (`pnpm dist`) never publish.

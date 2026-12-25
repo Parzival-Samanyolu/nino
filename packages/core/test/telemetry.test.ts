@@ -45,7 +45,7 @@ function setup(o: Partial<TelemetryOptions> & { status?: number | (() => number)
     fetch: fetchStub,
     platform: 'darwin',
     arch: 'arm64',
-    scrub: { home: '/Users/murad', user: 'murad', appPath: '/Applications/Xari Bulbul.app/Contents/Resources/app.asar' },
+    scrub: { home: '/Users/murad', user: 'murad', appPath: '/Applications/Nino.app/Contents/Resources/app.asar' },
     ...o,
   })
   return { t, sent, dataDir, setEnabled: (v: boolean) => (enabled = v) }
@@ -185,13 +185,13 @@ describe('telemetry', () => {
 })
 
 describe('scrubText', () => {
-  const ctx = { home: '/Users/murad', user: 'murad', appPath: '/Applications/Xari Bulbul.app/Contents/Resources/app.asar' }
+  const ctx = { home: '/Users/murad', user: 'murad', appPath: '/Applications/Nino.app/Contents/Resources/app.asar' }
 
   it('keeps the app’s own stack frames and removes every other path', () => {
     const stack = [
       'TypeError: Cannot read properties of undefined',
-      '    at AppController.send (/Applications/Xari Bulbul.app/Contents/Resources/app.asar/out/main/index.js:120:7)',
-      '    at file:///Applications/Xari%20Bulbul.app/Contents/Resources/app.asar/out/renderer/assets/index-B2x.js:1:2345',
+      '    at AppController.send (/Applications/Nino.app/Contents/Resources/app.asar/out/main/index.js:120:7)',
+      '    at file:///Applications/Nino.app/Contents/Resources/app.asar/out/renderer/assets/index-B2x.js:1:2345',
       '    at load (/Users/murad/Projects/acme-secret/tool.mjs:3:9)',
       '    at node:internal/process/task_queues:95:5',
       '    at run (/opt/homebrew/lib/node_modules/thing/x.js:1:1)',
@@ -206,8 +206,8 @@ describe('scrubText', () => {
   })
 
   it('removes Windows paths, the home folder, user names, emails and keys', () => {
-    const win = { home: 'C:\\Users\\Murad', user: 'Murad', appPath: 'C:\\Users\\Murad\\AppData\\Local\\Programs\\Xari Bulbul\\resources\\app.asar' }
-    expect(scrubText('at x (C:\\Users\\Murad\\AppData\\Local\\Programs\\Xari Bulbul\\resources\\app.asar\\out\\main\\index.js:1:2)', win)).toBe('at x (<app>\\out\\main\\index.js:1:2)')
+    const win = { home: 'C:\\Users\\Murad', user: 'Murad', appPath: 'C:\\Users\\Murad\\AppData\\Local\\Programs\\Nino\\resources\\app.asar' }
+    expect(scrubText('at x (C:\\Users\\Murad\\AppData\\Local\\Programs\\Nino\\resources\\app.asar\\out\\main\\index.js:1:2)', win)).toBe('at x (<app>\\out\\main\\index.js:1:2)')
     expect(scrubText('open D:\\work\\client\\notes.txt failed', win)).toBe('open <path> failed')
     expect(scrubText('at y (C:\\Users\\Murad\\code\\a.js:1:1)', win)).toBe('at y (<path>:1:1)')
     expect(scrubText('user murad@example.com said hi to MURAD', ctx)).toBe('user <email> said hi to <user>')

@@ -170,7 +170,7 @@ export const webFetchTool = defineTool({
         res = await fetch(input.url, {
           signal,
           redirect: 'follow',
-          headers: { 'user-agent': 'Mozilla/5.0 (compatible; XariBulbul/0.2; +https://github.com/Parzival-Samanyolu/xari-bulbul)', accept: 'text/html,text/plain,application/json,*/*;q=0.5' },
+          headers: { 'user-agent': 'Mozilla/5.0 (compatible; Nino/0.2; +https://github.com/Parzival-Samanyolu/nino)', accept: 'text/html,text/plain,application/json,*/*;q=0.5' },
         })
       } catch (e) {
         if (ctx.signal.aborted) throw e

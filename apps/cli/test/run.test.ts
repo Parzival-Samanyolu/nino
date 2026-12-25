@@ -41,8 +41,8 @@ afterAll(() => void server.close())
 
 /** A data dir whose settings point at the mock server, and a work folder. */
 function setup() {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xari-cli-data-'))
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'xari-cli-cwd-')).normalize('NFC')
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nino-cli-data-'))
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'nino-cli-cwd-')).normalize('NFC')
   const settings = parseSettings({
     providers: [{ id: 'mock', name: 'Mock', baseUrl, requiresKey: false }],
     models: { default: { providerId: 'mock', modelId: 'mock-1' } },
@@ -60,7 +60,7 @@ function io(dataDir: string, cwd: string, stdin?: string): CliIO & { out: string
     stdin: { isTTY: stdin === undefined, read: async () => stdin ?? '' },
     stdout: (s: string) => void (o.out += s),
     stderr: (s: string) => void (o.err += s),
-    env: { HARNESS_DATA_DIR: dataDir, PATH: process.env.PATH, XARI_LANG: 'en' },
+    env: { HARNESS_DATA_DIR: dataDir, PATH: process.env.PATH, NINO_LANG: 'en' },
     cwd,
   }
   return o
@@ -166,7 +166,7 @@ describe('createHost', () => {
     const { dataDir, cwd } = setup()
     fs.mkdirSync(path.join(cwd, '.harness', 'commands'), { recursive: true })
     fs.writeFileSync(path.join(cwd, '.harness', 'commands', 'greet.md'), '---\ndescription: Say hello\n---\nGreet $ARGUMENTS warmly')
-    const host = await createHost({ cwd, env: { HARNESS_DATA_DIR: dataDir, PATH: process.env.PATH, XARI_LANG: 'en' }, noMcp: true })
+    const host = await createHost({ cwd, env: { HARNESS_DATA_DIR: dataDir, PATH: process.env.PATH, NINO_LANG: 'en' }, noMcp: true })
     try {
       expect(host.dataDir).toBe(dataDir)
       expect(host.resolveModel('mock/foo/bar')).toEqual({ providerId: 'mock', modelId: 'foo/bar' })

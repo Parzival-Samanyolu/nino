@@ -4,10 +4,10 @@
   "version": "1.0.0",
   "description": "Cross-platform desktop AI coding agent with any-model support",
   "license": "MIT",
-  "homepage": "https://github.com/Parzival-Samanyolu/xari-bulbul",
+  "homepage": "https://github.com/Parzival-Samanyolu/nino",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Parzival-Samanyolu/xari-bulbul.git"
+    "url": "git+https://github.com/Parzival-Samanyolu/nino.git"
   },
   "packageManager": "pnpm@10.22.0",
   "engines": {

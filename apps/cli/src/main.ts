@@ -24,7 +24,7 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
   const t = tFor(cliLanguage(loadSettingsFile(resolveDataDir(io.env)).appearance.language, io.env))
   const parsed = parseArgs(argv, t)
   if (!parsed.ok) {
-    io.stderr(`xari: ${parsed.error}\n`)
+    io.stderr(`nino: ${parsed.error}\n`)
     return EXIT.usage
   }
   const args = parsed.args
@@ -39,7 +39,7 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
 
   const cwd = path.resolve(io.cwd, args.cwd ?? '.')
   if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
-    io.stderr(`xari: ${t('error.notAFolder', { path: cwd })}\n`)
+    io.stderr(`nino: ${t('error.notAFolder', { path: cwd })}\n`)
     return EXIT.usage
   }
   // Read piped input before anything else, so a usage error doesn't leave the pipe unread.
@@ -48,11 +48,11 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
     const piped = io.stdin.isTTY ? '' : await io.stdin.read()
     prompt = [args.print, piped.trim()].filter(Boolean).join('\n\n')
     if (!prompt) {
-      io.stderr(`xari: ${t('error.needsPrompt')}\n`)
+      io.stderr(`nino: ${t('error.needsPrompt')}\n`)
       return EXIT.usage
     }
   } else if (!io.stdin.isTTY) {
-    io.stderr(`xari: ${t('error.noTerminal')}\n`)
+    io.stderr(`nino: ${t('error.noTerminal')}\n`)
     return EXIT.usage
   }
 
@@ -60,11 +60,11 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
   try {
     const session = await pickSession(host, args, t)
     if (typeof session === 'string') {
-      io.stderr(`xari: ${session}\n`)
+      io.stderr(`nino: ${session}\n`)
       return EXIT.usage
     }
     const hint = host.keyHint(session.meta.model.providerId)
-    if (hint) io.stderr(`xari: ${hint}\n`)
+    if (hint) io.stderr(`nino: ${hint}\n`)
 
     if (args.print === undefined) return await runInteractive(host, { initialPrompt: args.prompt || undefined, session })
 
@@ -82,7 +82,7 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
     })
     return result.exitCode
   } catch (e) {
-    io.stderr(`xari: ${(e as Error).message}\n`)
+    io.stderr(`nino: ${(e as Error).message}\n`)
     return EXIT.error
   } finally {
     await host.dispose()

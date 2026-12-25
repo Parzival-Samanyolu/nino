@@ -48,9 +48,9 @@ const ninoLight: ColorsTheme = {
   DarkGray: '#bdbdbd',
 }
 
-/** Light when the terminal says its background is light (COLORFGBG), or NINO_THEME=light (XARI_THEME still works). */
+/** Light when the terminal says its background is light (COLORFGBG), or NINO_THEME=light (NINO_THEME still works). */
 function pickPalette(): ColorsTheme {
-  const want = process.env.NINO_THEME ?? process.env.XARI_THEME
+  const want = process.env.NINO_THEME ?? process.env.NINO_THEME
   if (want === 'light') return ninoLight
   if (want === 'dark') return ninoDark
   const bg = Number(process.env.COLORFGBG?.split(';').pop())

@@ -50,7 +50,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k ci "$kc" > /dev/null
           # codesign only finds identities in keychains on the search list.
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-          id=$(security find-identity -p codesigning "$kc" | awk '/Xari Bulbul Self-Signed/ { print $2; exit }')
+          id=$(security find-identity -p codesigning "$kc" | awk '/Self-Signed/ { print $2; exit }')
           [ -n "$id" ] || { echo "Certificate not found in keychain"; exit 1; }
           echo "XB_SIGN_KEYCHAIN=$kc" >> "$GITHUB_ENV"
           echo "XB_SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
@@ -71,4 +71,4 @@ jobs:
         # electron-builder always writes one for the update .zip; without it the updater downloads the zip in full.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release delete-asset "$GITHUB_REF_NAME" "XariBulbul-${GITHUB_REF_NAME#v}-mac-universal.zip.blockmap" --yes || true
+        run: gh release delete-asset "$GITHUB_REF_NAME" "Nino-${GITHUB_REF_NAME#v}-mac-universal.zip.blockmap" --yes || true

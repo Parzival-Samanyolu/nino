@@ -55,7 +55,7 @@ const BUILTINS: (Omit<ProviderConfig, 'auth'> & { auth?: ProviderConfig['auth'] 
     name: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1',
     enabled: true,
-    headers: { 'HTTP-Referer': 'https://github.com/Parzival-Samanyolu/xari-bulbul', 'X-Title': 'Nino' },
+    headers: { 'HTTP-Referer': 'https://github.com/Parzival-Samanyolu/nino', 'X-Title': 'Nino' },
     requestUsageCost: true,
     requiresKey: true,
     api: 'openai',

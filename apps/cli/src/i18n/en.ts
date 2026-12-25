@@ -26,17 +26,17 @@ export default {
   'help.noUi': 'Without a UI to ask, -p denies anything that needs approval; use --mode auto to allow it.',
   'help.exitCodes': 'Exit codes: 0 done, 1 error, 2 usage, 3 budget, 4 step limit, 130 interrupted.',
 
-  // args.ts, main.ts: command-line errors (printed after "xari: ")
+  // args.ts, main.ts: command-line errors (printed after "nino: ")
   'error.needsValue': '{flag} needs a value',
   'error.takesNoValue': '{flag} takes no value',
   'error.oneOf': '{flag} must be one of: {choices} (got "{value}")',
   'error.positiveNumber': '{flag} must be a positive whole number (got "{value}")',
-  'error.unknownOption': 'unknown option "{option}". Run "xari --help" for the list.',
+  'error.unknownOption': 'unknown option "{option}". Run "nino --help" for the list.',
   'error.continueOrResume': 'use either --continue or --resume, not both',
   'error.formatNeedsPrint': '--output-format only works with -p/--print',
   'error.notAFolder': '--cwd "{path}" is not a folder',
   'error.needsPrompt': '-p needs a prompt, as an argument or on stdin',
-  'error.noTerminal': 'no terminal to chat in. Use -p "prompt" for a single answer, or run xari in a terminal.',
+  'error.noTerminal': 'no terminal to chat in. Use -p "prompt" for a single answer, or run nino in a terminal.',
   'error.noChat': 'no chat with id "{id}"',
 
   // host.ts: missing API key

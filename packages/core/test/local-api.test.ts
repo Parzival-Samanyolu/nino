@@ -359,9 +359,9 @@ describe('local API', () => {
     })
 
     it('uses a named pipe on Windows', () => {
-      const ep = localApiEndpoint('C:\\Users\\a\\AppData\\Roaming\\Xarı Bülbül', 'win32')
+      const ep = localApiEndpoint('C:\\Users\\a\\AppData\\Roaming\\Nino', 'win32')
       expect(ep.transport).toBe('named-pipe')
-      expect(ep.path).toMatch(/^\\\\\.\\pipe\\xari-bulbul-api-[0-9a-f]{16}$/)
+      expect(ep.path).toMatch(/^\\\\\.\\pipe\\nino-api-[0-9a-f]{16}$/)
       expect(ep.dir).toBeUndefined()
     })
 

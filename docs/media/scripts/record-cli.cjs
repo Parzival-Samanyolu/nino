@@ -1,4 +1,4 @@
-// Records xari-cli.gif: the terminal CLI in tmux against the scripted mock model, rendered with xterm.js.
+// Records nino-cli.gif: the terminal CLI in tmux against the scripted mock model, rendered with xterm.js.
 // Needs: tmux, ffmpeg, playwright (chromium), a built CLI (pnpm build:cli).
 // Usage: NODE_PATH=$(npm root -g) node docs/media/scripts/record-cli.cjs [outFile]
 const fs = require('fs')
@@ -8,7 +8,7 @@ const { sleep, startMock, assemble } = require('./lib.cjs')
 const { chromium } = require('playwright')
 
 const root = path.resolve(__dirname, '../../..')
-const out = path.resolve(process.argv[2] || path.join(__dirname, '../xari-cli.gif'))
+const out = path.resolve(process.argv[2] || path.join(__dirname, '../nino-cli.gif'))
 const work = '/tmp/demo-cli'
 const proj = path.join(work, 'shop-api')
 const data = path.join(work, 'data')
@@ -43,7 +43,7 @@ module.exports = app
   const mock = startMock(PORT, 'code')
   await sleep(800)
   try { tmux('kill-session', '-t', 'x') } catch {}
-  tmux('new-session', '-d', '-s', 'x', '-x', String(COLS), '-y', String(ROWS), `cd ${proj} && HARNESS_DATA_DIR=${data} node ${root}/apps/cli/dist/xari.mjs --mode ask`)
+  tmux('new-session', '-d', '-s', 'x', '-x', String(COLS), '-y', String(ROWS), `cd ${proj} && HARNESS_DATA_DIR=${data} node ${root}/apps/cli/dist/nino.mjs --mode ask`)
 
   const caps = []
   const t0 = Date.now()

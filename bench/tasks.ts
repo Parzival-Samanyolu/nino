@@ -446,22 +446,22 @@ setInterval(() => {}, 1000)
     category: 'github-mcp',
     title: 'Look up a repo on GitHub',
     // A fixed release, so the answer doesn't change with every new one.
-    prompt: 'Use the GitHub tools to find the date (UTC) release v0.2.6 of Parzival-Samanyolu/xari-bulbul was published, and the SPDX id of the repo\'s license. Answer on the last line as: DATE=<YYYY-MM-DD> LICENSE=<spdx>',
+    prompt: 'Use the GitHub tools to find the date (UTC) release v0.2.6 of Parzival-Samanyolu/nino was published, and the SPDX id of the repo\'s license. Answer on the last line as: DATE=<YYYY-MM-DD> LICENSE=<spdx>',
     check: (_dir, t) => githubAnswer(t, /DATE=2026-10-11\b/.test(t.text) && /LICENSE=MIT\b/.test(t.text), 'DATE=2026-10-11 LICENSE=MIT'),
   },
   {
     id: 'gh-find-file',
     category: 'github-mcp',
     title: 'Find code in a GitHub repo',
-    prompt: 'Use the GitHub tools to find which file in the repo Parzival-Samanyolu/xari-bulbul defines `class McpManager`. Reply with the file path on the last line.',
+    prompt: 'Use the GitHub tools to find which file in the repo Parzival-Samanyolu/nino defines `class McpManager`. Reply with the file path on the last line.',
     check: (_dir, t) => githubAnswer(t, (t.text.trim().split('\n').pop() ?? '').includes('packages/core/src/mcp/manager.ts'), 'packages/core/src/mcp/manager.ts'),
   },
   {
     id: 'gh-read-file',
     category: 'github-mcp',
     title: 'Read a file from GitHub',
-    prompt: 'Use the GitHub tools to read packaging/arch/PKGBUILD in Parzival-Samanyolu/xari-bulbul (main branch). What is the value of pkgname? Reply with just the value on the last line.',
-    check: (_dir, t) => githubAnswer(t, /^\W*xari-bulbul-bin\W*$/.test(t.text.trim().split('\n').pop() ?? ''), 'xari-bulbul-bin'),
+    prompt: 'Use the GitHub tools to read packaging/arch/PKGBUILD in Parzival-Samanyolu/nino (main branch). What is the value of pkgname? Reply with just the value on the last line.',
+    check: (_dir, t) => githubAnswer(t, /^\W*nino-bin\W*$/.test(t.text.trim().split('\n').pop() ?? ''), 'nino-bin'),
   },
   {
     id: 'speed-ping',

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AppState, PermissionMode, ProviderTestResult, Settings } from '../../../shared/ipc'
+import type { AppState, ImportReport, PermissionMode, ProviderTestResult, Settings } from '../../../shared/ipc'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { Nino } from './Nino'
@@ -97,9 +97,13 @@ export function Onboarding({ app, onState, onError }: Props) {
           <Nino whole size={220} move={app.settings.appearance.nino.move} />
           <h1>{EDITION.name}</h1>
           <p className="muted">{t('bots.welcome.tagline')}</p>
-          <button className="btn primary onboard-start" autoFocus onClick={() => setStarted(true)}>
-            {t('bots.onboard.start')}
-          </button>
+          {app.xari ? (
+            <FromXari chats={app.xari.chats} onFresh={() => setStarted(true)} onError={onError} />
+          ) : (
+            <button className="btn primary onboard-start" autoFocus onClick={() => setStarted(true)}>
+              {t('bots.onboard.start')}
+            </button>
+          )}
         </div>
       </div>
     )
@@ -153,6 +157,44 @@ export function Onboarding({ app, onState, onError }: Props) {
           )}
         </footer>
       </div>
+    </div>
+  )
+}
+
+/** Xarı is on this computer: copy its chats and settings, or start fresh. Xarı itself is never changed. */
+function FromXari({ chats, onFresh, onError }: { chats: number; onFresh: () => void; onError: (e: unknown) => void }) {
+  const { t } = useT()
+  const [busy, setBusy] = useState(false)
+  const [report, setReport] = useState<ImportReport | null>(null)
+  const bring = () => {
+    setBusy(true)
+    api.importXari().then(setReport, onError).finally(() => setBusy(false))
+  }
+  if (report)
+    return (
+      <div className="onboard-xari" role="status">
+        <b>{t('shell.xari.done')}</b>
+        <ul>
+          <li>{t('shell.xari.chats', { count: report.chats })}</li>
+          {report.keys > 0 && <li>{t('shell.xari.keys', { count: report.keys })}</li>}
+          {report.missingKeys.length > 0 && <li>{t('shell.xari.missing', { names: report.missingKeys.join(', ') })}</li>}
+          {report.turnedOff > 0 && <li>{t('shell.xari.off')}</li>}
+        </ul>
+        <button className="btn primary onboard-start" autoFocus onClick={() => void api.restart().catch(onError)}>
+          {t('shell.xari.open')}
+        </button>
+      </div>
+    )
+  return (
+    <div className="onboard-xari">
+      <p>{t('shell.xari.offer', { count: chats })}</p>
+      <button className="btn primary onboard-start" autoFocus disabled={busy} onClick={bring}>
+        {t(busy ? 'shell.xari.busy' : 'shell.xari.bring')}
+      </button>
+      <button className="btn ghost" disabled={busy} onClick={onFresh}>
+        {t('shell.xari.fresh')}
+      </button>
+      <p className="muted small">{t('shell.xari.safe')}</p>
     </div>
   )
 }
