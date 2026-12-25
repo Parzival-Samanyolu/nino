@@ -43,10 +43,11 @@ export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
         </button>
       ))}
       <div className="spacer" />
-      <button className={`rail-item ${area === null ? 'on' : ''}`} aria-current={area === null ? 'page' : undefined} aria-label={t('bots.sidebar.settings')} title={`${t('bots.sidebar.settings')} (${shortcut})`} onClick={onSettings}>
+      <button className={`rail-item ${area === null ? 'on' : ''}`} aria-current={area === null ? 'page' : undefined} title={`${t('bots.sidebar.settings')} (${shortcut})`} onClick={onSettings}>
         <span className="rail-tile">
           <AppIcon name="settings" size={22} />
         </span>
+        <span className="rail-label">{t('bots.sidebar.settings')}</span>
       </button>
     </nav>
   )

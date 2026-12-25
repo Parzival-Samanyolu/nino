@@ -3,6 +3,7 @@ import type en from '../en/main'
 
 export default {
   'main.menu.about': 'О программе Nino',
+  'main.menu.settings': 'Настройки…',
   'main.menu.services': 'Службы',
   'main.menu.hide': 'Скрыть Nino',
   'main.menu.hideOthers': 'Скрыть остальные',

@@ -3,6 +3,7 @@ import type { Message } from '@harness/core/i18n'
 export default {
   // macOS app menu
   'main.menu.about': 'About Nino',
+  'main.menu.settings': 'Settings…',
   'main.menu.services': 'Services',
   'main.menu.hide': 'Hide Nino',
   'main.menu.hideOthers': 'Hide others',

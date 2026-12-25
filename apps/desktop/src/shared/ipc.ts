@@ -518,6 +518,8 @@ export type UiEvent =
   | { type: 'permission_cancelled'; sessionId: string; callId: string }
   | { type: 'state'; state: AppState }
   | { type: 'update'; status: UpdateStatus }
+  /** Settings chosen in the app menu (macOS). */
+  | { type: 'open_settings' }
   | { type: 'voice_download'; download: VoiceDownload }
   /** Local models: a fresh status (runtime, models, server) and download progress. */
   | { type: 'local'; status: LocalStatus }

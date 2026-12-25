@@ -3,6 +3,7 @@ import type en from '../en/main'
 
 export default {
   'main.menu.about': 'Nino haqqında',
+  'main.menu.settings': 'Ayarlar…',
   'main.menu.services': 'Xidmətlər',
   'main.menu.hide': 'Nino-nu gizlət',
   'main.menu.hideOthers': 'Digərlərini gizlət',

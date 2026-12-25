@@ -56,7 +56,7 @@ const REPO_URL = 'https://github.com/Parzival-Samanyolu/xari-bulbul'
  * Windows/Linux packaged builds have no menu (its accelerators take keys the terminal and composer
  * need); development builds keep Electron's default there.
  */
-export function buildAppMenu(): void {
+export function buildAppMenu(onSettings: () => void): void {
   if (process.platform !== 'darwin') {
     if (app.isPackaged) Menu.setApplicationMenu(null)
     return
@@ -67,6 +67,9 @@ export function buildAppMenu(): void {
       label: app.name,
       submenu: [
         { role: 'about', label: tm('main.menu.about') },
+        sep,
+        // The page handles the keys first, where the shortcut can be changed (see renderer lib/shortcuts.ts).
+        { label: tm('main.menu.settings'), accelerator: 'Cmd+,', click: onSettings },
         sep,
         { role: 'services', label: tm('main.menu.services') },
         sep,

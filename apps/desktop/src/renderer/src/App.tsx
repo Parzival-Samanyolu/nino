@@ -355,6 +355,7 @@ export function App() {
       else if (e.type === 'permission') setPending((p) => [...p, { sessionId: e.sessionId, request: e.request }])
       else if (e.type === 'permission_cancelled') setPending((p) => p.filter((r) => !(r.sessionId === e.sessionId && r.request.callId === e.callId)))
       else if (e.type === 'update') setUpdate(e.status)
+      else if (e.type === 'open_settings') setSettingsPage((p) => p ?? resolvePage(undefined))
     })
   }, [setState, boot])
 

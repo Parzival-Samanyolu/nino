@@ -155,7 +155,12 @@ async function startLocalApi() {
 /** Menus, dialogs and notifications follow `appearance.language`: at startup and on every change. */
 function languageChanged(setting: string) {
   setMainLanguage(setting)
-  buildAppMenu()
+  buildAppMenu(() => {
+    if (!win || win.isDestroyed()) createWindow()
+    win?.show()
+    win?.focus()
+    send({ type: 'open_settings' })
+  })
 }
 
 /** Tell the user about a chat they aren't looking at; clicking opens it. */
