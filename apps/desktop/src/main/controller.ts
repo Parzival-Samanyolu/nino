@@ -4,6 +4,22 @@ import {
   AFK_PHRASE,
   Agent,
   AccountCooldowns,
+  addProjectFile,
+  chatProjectContext,
+  foldersToProjects,
+  listProjectFiles,
+  MAX_PROJECT_FILE_BYTES,
+  MAX_PROJECT_FILES,
+  looseChatsDir,
+  newProject,
+  projectFilesDir,
+  projectForDir,
+  projectNameFor,
+  projectOf,
+  projectWorkDir,
+  removeProjectFile,
+  withFolderProject,
+  type Project,
   ChatGptAuth,
   ChatGptAuthError,
   CHATGPT_PROVIDER_ID,
@@ -148,7 +164,7 @@ import {
   computeStats,
 } from '@harness/core'
 import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@harness/core/synapse'
-import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView } from '../shared/ipc'
+import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView } from '../shared/ipc'
 import { LocalModels } from './local-models'
 import { AppError, systemLanguages, tm } from './i18n'
 import { log } from './logger'
@@ -464,6 +480,13 @@ export class AppController {
 
   getSettings(): Settings {
     return this.settings
+  }
+
+  /** Settings as the window last saw them, saved. Projects and folders are kept by main, so an older copy can't undo a change to them. */
+  async setSettingsFromWindow(next: unknown): Promise<AppState> {
+    const { openWorkspaces, lastWorkspace, projectsMade } = this.settings.app
+    const s = next as Settings
+    return this.setSettings({ ...s, projects: this.settings.projects, app: { ...s?.app, openWorkspaces, lastWorkspace, projectsMade } })
   }
 
   /** `prune: false` skips deleting old chats when the retention setting changed (import, reset). */
@@ -1106,11 +1129,8 @@ export class AppController {
     const session = newSession(cwd, s.model ?? this.settings.models.default)
     const name = s.name.trim() || 'Automation'
     session.meta.title = `⏰ ${name}`
-    // Show the folder in the sidebar so the new chat is visible.
-    if (!this.settings.app.openWorkspaces.includes(cwd)) {
-      this.settings = { ...this.settings, app: { ...this.settings.app, openWorkspaces: [...this.settings.app.openWorkspaces, cwd] } }
-      this.saveSettings()
-    }
+    // The folder's project shows the new chat.
+    this.ensureProject(cwd)
     this.prune()
     const run = this.automations.runs.start({ automationId: s.id, name, sessionId: session.meta.id, trigger: why })
     const running = this.createAgent(session, { tools, skills: ext.skills, schedule: s })
@@ -1306,10 +1326,7 @@ export class AppController {
       session.meta.title = kind === 'imessage' ? `💬 iMessage · ${sender}` : '💬 WhatsApp'
       session.meta.gateway = tag
       // Show the folder in the sidebar so the chat is visible.
-      if (!this.settings.app.openWorkspaces.includes(cwd)) {
-        this.settings = { ...this.settings, app: { ...this.settings.app, openWorkspaces: [...this.settings.app.openWorkspaces, cwd] } }
-        this.saveSettings()
-      }
+      this.ensureProject(cwd)
       running = this.createAgent(session, await this.toolsFor(cwd))
       this.agents.set(session.meta.id, running)
     }
@@ -1531,20 +1548,23 @@ export class AppController {
 
   // ---------- workspace & sessions ----------
 
-  /** Opens a folder (adding it to the sidebar) and shows its most recent chat. */
+  /** Opens a folder (as a project in the sidebar) and shows its most recent chat. */
   async setWorkspace(dir: string, opts: { resume?: boolean } = {}): Promise<AppState> {
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new AppError('main.error.notAFolder', { path: dir })
     const cwd = await this.enterFolder(dir)
+    this.ensureProject(cwd)
+    const project = this.projectFor(cwd)
     // Bot chats live in the Bots tab; a folder resumes its latest plain chat.
-    const latest = opts.resume === false ? undefined : this.store.list({ cwd }).find((m) => !this.inBotsTab(m) && !m.lobbyId)
+    const latest = opts.resume === false ? undefined : this.plainChats().find((m) => (project ? this.projectOf(m)?.id === project.id : m.cwd.normalize('NFC') === cwd))
     const session = latest ? this.store.load(latest.id) : null
-    this.activate(session ?? newSession(cwd, this.settings.models.default))
+    if (session) return this.openSession(session.meta.id)
+    this.activate(newSession(cwd, this.settings.models.default, { projectId: project?.id }))
     return this.state()
   }
 
   /**
-   * Makes `dir` the current folder: keeps it in the sidebar and recents and loads its
-   * extensions. Chats in other folders keep running with their own tools.
+   * Makes `dir` the current folder and loads its extensions. Chats in other folders keep running
+   * with their own tools. Looking at a chat never makes a project: see `ensureProject`.
    */
   private async enterFolder(dir: string): Promise<string> {
     // NFC so the same folder isn't treated as two (macOS may return decomposed Unicode).
@@ -1552,49 +1572,257 @@ export class AppController {
     const changed = cwd !== this.workspace
     this.workspace = cwd
     const app = this.settings.app
-    const recents = [cwd, ...app.recentWorkspaces.map((w) => w.normalize('NFC')).filter((w) => w !== cwd)].slice(0, 10)
-    const open = app.openWorkspaces.includes(cwd) ? app.openWorkspaces : [...app.openWorkspaces, cwd]
-    this.settings = { ...this.settings, app: { ...app, lastWorkspace: cwd, recentWorkspaces: recents, openWorkspaces: open } }
+    const own = this.ownFolder(cwd)
+    const recents = own ? app.recentWorkspaces : [cwd, ...app.recentWorkspaces.map((w) => w.normalize('NFC')).filter((w) => w !== cwd)].slice(0, 10)
+    this.settings = { ...this.settings, app: { ...app, lastWorkspace: cwd, recentWorkspaces: recents } }
     this.saveSettings()
     if (changed) await this.reloadExtensions()
     return cwd
   }
 
-  /** Reorders the sidebar's folders. Unknown paths are ignored; open folders left out keep their place at the end. */
-  reorderWorkspaces(paths: string[]): AppState {
-    const open = this.settings.app.openWorkspaces
-    const wanted = paths.map((p) => p.normalize('NFC')).filter((p, i, all) => open.includes(p) && all.indexOf(p) === i)
-    this.settings = { ...this.settings, app: { ...this.settings.app, openWorkspaces: [...wanted, ...open.filter((p) => !wanted.includes(p))] } }
+  // ---------- projects ----------
+
+  /** A folder the app keeps in its data folder: chats with no project, and projects without a code folder. */
+  private ownFolder(cwd: string): boolean {
+    const own = this.dataDir.normalize('NFC')
+    return cwd === own || cwd.startsWith(own + path.sep)
+  }
+
+  private projectFor(dir: string): Project | undefined {
+    return projectForDir(this.settings.projects, this.dataDir, dir)
+  }
+
+  private projectOf(meta: Pick<SessionMeta, 'cwd' | 'projectId'>): Project | undefined {
+    return projectOf(this.settings.projects, this.dataDir, meta)
+  }
+
+  /** Folders the files panel, terminals and pictures may use: every project's, the one for chats with no project, and the chat on screen's. */
+  private roots(): string[] {
+    return [...new Set([...this.settings.app.openWorkspaces, looseChatsDir(this.dataDir), ...(this.workspace ? [this.workspace] : [])])]
+  }
+
+  /** Project memory is kept under this folder's name. */
+  private memoryKey(meta: Pick<SessionMeta, 'cwd' | 'projectId'>): string {
+    const p = this.projectOf(meta)
+    return p ? projectWorkDir(this.dataDir, p) : meta.cwd
+  }
+
+  private getProject(id: unknown): Project {
+    const p = this.settings.projects.find((x) => x.id === id)
+    if (!p) throw new AppError('main.error.projectGone')
+    return p
+  }
+
+  /** Saves the project list, and with it the open folders the panels and older versions go by. */
+  private putProjects(projects: Project[]) {
+    const open = projects.filter((p) => !p.archived).map((p) => projectWorkDir(this.dataDir, p))
+    this.settings = { ...this.settings, projects, app: { ...this.settings.app, projectsMade: true, openWorkspaces: open } }
     this.saveSettings()
+    // Running chats read the project through settings.
+    for (const r of this.agents.values()) r.agent.updateSettings(this.settings)
+  }
+
+  /** The folder's project, made if the folder has none yet and back in the sidebar if it was archived. */
+  private ensureProject(cwd: string) {
+    const found = this.projectFor(cwd)
+    if (found && !found.archived) return
+    if (found) return this.putProjects(this.settings.projects.map((p) => (p.id === found.id ? { ...p, archived: false } : p)))
+    if (this.ownFolder(cwd)) return
+    this.putProjects(withFolderProject(this.settings.projects, this.dataDir, cwd))
+  }
+
+  /** Every chat that shows in the sidebar's lists: no bot chats, no group chats. Newest first. */
+  private plainChats(): SessionMeta[] {
+    return this.sessionMetas().filter((m) => !this.inBotsTab(m) && !m.lobbyId)
+  }
+
+  /** The saved chats of the project `meta` is in (for a chat with no project: the ones in its folder). */
+  private projectChats(meta: SessionMeta): SessionMeta[] {
+    const p = this.projectOf(meta)
+    return this.sessionMetas().filter((m) => (p ? this.projectOf(m)?.id === p.id : !this.projectOf(m) && m.cwd.normalize('NFC') === meta.cwd.normalize('NFC')))
+  }
+
+  /** The folder a project's chats run in; the app's own is made when needed, a missing code folder is an error. */
+  private workDir(p: Project): string {
+    const dir = projectWorkDir(this.dataDir, p)
+    if (!p.folder) fs.mkdirSync(dir, { recursive: true })
+    else if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new AppError('main.error.folderNotFound', { path: dir })
+    return dir
+  }
+
+  createProject(input: { name?: unknown; description?: unknown; instructions?: unknown; folder?: unknown }): { state: AppState; id: string } {
+    const folder = typeof input?.folder === 'string' && input.folder ? path.resolve(input.folder).normalize('NFC') : null
+    if (folder && (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory())) throw new AppError('main.error.notAFolder', { path: folder })
+    const taken = folder ? this.projectFor(folder) : undefined
+    // One project per folder: its memory and older chats belong to that one.
+    if (taken) {
+      if (taken.archived) this.putProjects(this.settings.projects.map((p) => (p.id === taken.id ? { ...p, archived: false } : p)))
+      return { state: this.state(), id: taken.id }
+    }
+    const name = String(input?.name ?? '').trim().slice(0, 80) || (folder ? projectNameFor(folder, this.settings.projects.map((p) => p.name)) : '')
+    if (!name) throw new AppError('main.error.projectName')
+    const project = newProject({ name, folder, description: String(input?.description ?? '').trim().slice(0, 300), instructions: String(input?.instructions ?? '').slice(0, 20_000) }, this.settings.projects)
+    this.putProjects([project, ...this.settings.projects])
+    return { state: this.state(), id: project.id }
+  }
+
+  updateProject(id: string, patch: { name?: unknown; description?: unknown; instructions?: unknown; archived?: unknown }): AppState {
+    const p = this.getProject(id)
+    const next: Project = { ...p }
+    if (typeof patch?.name === 'string') {
+      next.name = patch.name.trim().slice(0, 80)
+      if (!next.name) throw new AppError('main.error.projectName')
+    }
+    if (typeof patch?.description === 'string') next.description = patch.description.trim().slice(0, 300)
+    if (typeof patch?.instructions === 'string') next.instructions = patch.instructions.slice(0, 20_000)
+    if (typeof patch?.archived === 'boolean') next.archived = patch.archived
+    if (next.archived && !p.archived) this.terminals.killFolder(projectWorkDir(this.dataDir, p))
+    this.putProjects(this.settings.projects.map((x) => (x.id === id ? next : x)))
     return this.state()
   }
 
-  /** Removes a folder from the sidebar. Its chats stay on disk, and running ones finish. */
-  async closeWorkspace(dir: string): Promise<AppState> {
-    const cwd = dir.normalize('NFC')
-    const open = this.settings.app.openWorkspaces.filter((w) => w !== cwd)
-    this.settings = { ...this.settings, app: { ...this.settings.app, openWorkspaces: open } }
-    this.saveSettings()
-    this.terminals.killFolder(cwd)
-    if (cwd !== this.workspace) return this.state()
-    if (open.length) return this.setWorkspace(open[0])
-    this.workspace = null
-    this.activeId = null
-    this.settings = { ...this.settings, app: { ...this.settings.app, lastWorkspace: null } }
-    this.saveSettings()
-    await this.reloadExtensions()
+  /**
+   * Points a project at another code folder, or at none. Its chats, instructions, files and memory
+   * stay with it; new chats work in the new folder, and earlier ones keep the folder they ran in.
+   * Neither folder is changed.
+   */
+  setProjectFolder(id: string, dir: string | null): AppState {
+    const p = this.getProject(id)
+    const folder = dir ? path.resolve(dir).normalize('NFC') : null
+    if (folder === p.folder) return this.state()
+    if (folder) {
+      if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw new AppError('main.error.notAFolder', { path: folder })
+      const other = this.projectFor(folder)
+      if (other) throw new AppError('main.error.projectFolderTaken', { name: other.name })
+    }
+    // Chats found by their folder until now are tied to the project first.
+    for (const m of this.sessionMetas()) if (!m.projectId && this.projectOf(m)?.id === id) this.fileChat(m.id, id)
+    for (const r of this.agents.values()) if (this.projectOf(r.agent.session.meta)?.id === id) r.agent.session.meta.projectId = id
+    const from = projectWorkDir(this.dataDir, p)
+    const next = { ...p, folder }
+    const to = projectWorkDir(this.dataDir, next)
+    for (const fact of this.memory.list('project', from)) {
+      try {
+        this.memory.add('project', to, fact)
+      } catch {
+        // The new folder's memory is full; the fact stays where it was.
+      }
+    }
+    this.putProjects(this.settings.projects.map((x) => (x.id === id ? next : x)))
     return this.state()
   }
+
+  /** Records which project a saved chat is in, without changing its date. */
+  private fileChat(chatId: string, projectId: string) {
+    this.store.setProject(chatId, projectId)
+    const meta = this.index?.get(chatId)
+    if (meta) this.index!.set(chatId, { ...meta, projectId })
+  }
+
+  /**
+   * Deletes a project: its name, instructions and the app's copies of its files. Its chats move to
+   * "no project", and its code folder and anything an agent made are left on disk.
+   */
+  removeProject(id: string): AppState {
+    const p = this.getProject(id)
+    fs.rmSync(projectFilesDir(this.dataDir, id), { recursive: true, force: true })
+    if (!p.folder) this.memory.clear('project', projectWorkDir(this.dataDir, p))
+    this.terminals.killFolder(projectWorkDir(this.dataDir, p))
+    this.putProjects(this.settings.projects.filter((x) => x.id !== id))
+    return this.state()
+  }
+
+  /** Sets the sidebar order. Unknown ids are ignored; projects left out keep their place at the end. */
+  reorderProjects(ids: string[]): AppState {
+    const all = this.settings.projects
+    const wanted = (Array.isArray(ids) ? ids : []).filter((x, i, a) => a.indexOf(x) === i).flatMap((x) => all.find((p) => p.id === x) ?? [])
+    this.putProjects([...wanted, ...all.filter((p) => !wanted.includes(p))])
+    return this.state()
+  }
+
+  addProjectFiles(id: string, files: string[]): AppState {
+    this.getProject(id)
+    const wanted = (Array.isArray(files) ? files : []).filter((f) => typeof f === 'string' && path.isAbsolute(f))
+    // Checked before any is copied, so a refused file leaves the list as it was.
+    if (listProjectFiles(this.dataDir, id).length + wanted.length > MAX_PROJECT_FILES) throw new AppError('main.error.projectFileCount', { max: MAX_PROJECT_FILES })
+    for (const f of wanted) {
+      const stat = fs.statSync(f)
+      if (!stat.isFile()) throw new AppError('main.error.projectFileFolder', { name: path.basename(f) })
+      if (stat.size > MAX_PROJECT_FILE_BYTES) throw new AppError('main.error.projectFileSize', { name: path.basename(f), max: MAX_PROJECT_FILE_BYTES / 1024 / 1024 })
+    }
+    for (const f of wanted) addProjectFile(this.dataDir, id, f)
+    return this.state()
+  }
+
+  removeProjectFile(id: string, name: string): AppState {
+    this.getProject(id)
+    removeProjectFile(this.dataDir, id, String(name))
+    return this.state()
+  }
+
+  addProjectMemory(id: string, fact: string): AppState {
+    this.memory.add('project', projectWorkDir(this.dataDir, this.getProject(id)), String(fact))
+    return this.state()
+  }
+
+  removeProjectMemory(id: string, fact: string): AppState {
+    this.memory.delete('project', projectWorkDir(this.dataDir, this.getProject(id)), String(fact))
+    return this.state()
+  }
+
+  /** A fresh chat in a project, or with `null` one that belongs to none. It's saved once something is sent. */
+  async newProjectChat(id: string | null): Promise<AppState> {
+    const model = this.plainModel()
+    if (id === null) {
+      const dir = looseChatsDir(this.dataDir)
+      fs.mkdirSync(dir, { recursive: true })
+      this.activate(newSession(await this.enterFolder(dir), model))
+      return this.state()
+    }
+    const p = this.getProject(id)
+    if (p.archived) this.updateProject(id, { archived: false })
+    const cwd = await this.enterFolder(this.workDir(p))
+    this.activate(newSession(cwd, model, { projectId: id }))
+    return this.state()
+  }
+
+  private projectViews(chats: Map<string, SessionMeta[]>): ProjectView[] {
+    return this.settings.projects.map((p) => {
+      const dir = projectWorkDir(this.dataDir, p)
+      const sessions = chats.get(p.id) ?? []
+      return {
+        ...p,
+        folderMissing: !!p.folder && !fs.existsSync(dir),
+        sessions,
+        files: listProjectFiles(this.dataDir, p.id).map(({ name, bytes, kind, path: file }) => ({ name, bytes, kind, path: file })),
+        memory: this.memory.list('project', dir),
+      }
+    })
+  }
+
+  // ---------- startup ----------
 
   async restoreWorkspace(): Promise<void> {
+    const metas = this.sessionMetas()
+    // Bot and group chats aren't in the sidebar, so a folder with only those needs no project.
+    const next = foldersToProjects(this.settings, this.dataDir, metas.filter((m) => !m.botId && !m.lobbyId))
+    if (next !== this.settings) {
+      const before = this.settings.projects.length
+      this.settings = next
+      log.info('app', 'Folders became projects', { made: next.projects.length - before })
+    }
+    this.putProjects(this.settings.projects)
     const app = this.settings.app
-    // Folders that were deleted or unmounted drop out; older settings only knew the last folder.
-    let open = app.openWorkspaces.map((w) => w.normalize('NFC')).filter((w) => fs.existsSync(w))
-    const last = app.lastWorkspace && fs.existsSync(app.lastWorkspace) ? app.lastWorkspace.normalize('NFC') : null
-    if (!open.length && last) open = [last]
-    this.settings = { ...this.settings, app: { ...app, openWorkspaces: open } }
-    const start = last && open.includes(last) ? last : open[0]
-    if (start) await this.setWorkspace(start, { resume: app.resumeLastChat }).catch(() => {})
+    const last = app.lastWorkspace?.normalize('NFC') ?? null
+    const project = (last && this.projectFor(last)) || (last ? undefined : this.settings.projects.find((p) => !p.archived))
+    try {
+      if (project && !project.archived) return void (await this.setWorkspace(this.workDir(project), { resume: app.resumeLastChat }))
+    } catch {
+      // Its folder is gone or unmounted: start without a project.
+    }
+    const loose = app.resumeLastChat && last === looseChatsDir(this.dataDir) ? this.plainChats().find((m) => !this.projectOf(m)) : undefined
+    if (loose) await this.openSession(loose.id).catch(() => this.newProjectChat(null))
+    else await this.newProjectChat(null).catch(() => {})
   }
 
   private activate(session: Session) {
@@ -1627,8 +1855,9 @@ export class AppController {
       usage: this.usage,
       permissions,
       memory: this.memory,
+      project: () => chatProjectContext(this.settings, this.dataDir, session.meta),
       skills: own?.skills ?? this.ext.skills,
-      sessions: { list: (opts) => this.sessionMetas(opts?.cwd), load: (sid) => this.store.load(sid) },
+      sessions: { list: (opts) => (opts?.cwd ? this.projectChats(session.meta) : this.sessionMetas()), load: (sid) => this.store.load(sid) },
       secret: (id) => this.secrets.get(id),
       browserProfileDir: this.browserProfileDir,
       mail: this.automations.mailFor(id, schedule, () => session.meta.title),
@@ -1873,12 +2102,16 @@ export class AppController {
 
   /** A new chat in `cwd` (or the current folder), with `botId`'s persona, model and mode when given. */
   async createSession(cwd?: string, botId?: string): Promise<AppState> {
-    const dir = cwd ?? this.workspace
+    const dir = cwd ?? this.currentWorkDir()
+    // Beside a chat with no project, a new one has none either.
+    if (!dir && !botId) return this.newProjectChat(null)
     if (!dir) throw new AppError('main.error.openFolder')
     const bot = botId ? activeBot(this.settings, botId) : undefined
     if (botId && !bot) throw new AppError('main.error.botOffSettings')
     const { model } = chatDefaults(this.settings, botId, { model: this.plainModel(), mode: this.mode })
-    this.activate(newSession(await this.enterFolder(dir), model, { botId: bot?.id }))
+    const folder = await this.enterFolder(dir)
+    if (cwd && !bot) this.ensureProject(folder)
+    this.activate(newSession(folder, model, { botId: bot?.id, projectId: bot ? undefined : (this.projectFor(folder)?.id ?? this.currentProject()?.id) }))
     return this.state()
   }
 
@@ -1886,6 +2119,18 @@ export class AppController {
   private plainModel(): ModelRef {
     const a = this.agent
     return a && !activeBot(this.settings, a.session.meta.botId)?.model ? a.model : this.settings.models.default
+  }
+
+  /** The project of the chat on screen. */
+  private currentProject(): Project | undefined {
+    const meta = this.agent?.session.meta
+    return meta && !meta.lobbyId ? this.projectOf(meta) : undefined
+  }
+
+  /** Where a new chat beside the one on screen runs: its project's folder now, which may have changed since. */
+  private currentWorkDir(): string | undefined {
+    const p = this.currentProject()
+    return p && this.workDir(p)
   }
 
   private discard(id: string) {
@@ -1902,11 +2147,12 @@ export class AppController {
 
   removeSession(id: string): AppState {
     const model = this.plainModel()
+    const projectId = this.currentProject()?.id
     this.discard(id)
     this.store.delete(id)
     if (this.activeId === id) {
       this.activeId = null
-      if (this.workspace) this.activate(newSession(this.workspace, model))
+      if (this.workspace) this.activate(newSession(this.workspace, model, { projectId }))
     }
     return this.state()
   }
@@ -2292,8 +2538,7 @@ export class AppController {
   mediaFileAllowed(file: string): boolean {
     if (!path.isAbsolute(file) || !isMediaFile(file)) return false
     if (this.media.owns(file)) return true
-    const roots = [...this.settings.app.openWorkspaces, ...(this.workspace ? [this.workspace] : [])]
-    return roots.some((root) => {
+    return this.roots().some((root) => {
       const rel = path.relative(root, file)
       return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel)
     })
@@ -2407,7 +2652,7 @@ export class AppController {
   /** The open folder that contains `p`; anything outside the open folders is refused. */
   private openRoot(p: unknown): string {
     if (typeof p !== 'string' || !path.isAbsolute(p)) throw new AppError('main.error.absolutePath')
-    const root = rootFor(this.settings.app.openWorkspaces, p.normalize('NFC'))
+    const root = rootFor(this.roots(), p.normalize('NFC'))
     if (!root) throw new AppError('main.error.outsideFolders')
     return root
   }
@@ -2473,24 +2718,32 @@ export class AppController {
 
   // ---------- memory ----------
 
+  /** Which project memory the chat on screen uses. */
+  private shownMemoryKey(): string {
+    const p = this.currentProject()
+    return p ? projectWorkDir(this.dataDir, p) : (this.workspace ?? '')
+  }
+
   private memoryInfo(): MemoryInfo {
-    const cwd = this.workspace ?? ''
+    const cwd = this.shownMemoryKey()
     return {
       global: this.memory.list('global', cwd),
-      project: this.workspace ? this.memory.list('project', this.workspace) : [],
+      project: cwd ? this.memory.list('project', cwd) : [],
       globalFile: this.memory.file('global', cwd),
-      projectFile: this.workspace ? this.memory.file('project', this.workspace) : null,
+      projectFile: cwd ? this.memory.file('project', cwd) : null,
     }
   }
 
   removeMemory(scope: 'project' | 'global', fact: string): AppState {
-    if (scope === 'global' || this.workspace) this.memory.delete(scope, this.workspace ?? '', fact)
+    const key = this.shownMemoryKey()
+    if (scope === 'global' || key) this.memory.delete(scope, key, fact)
     return this.state()
   }
 
   undoMemory(sessionId: string, added: MemoryFact[], removed: MemoryFact[]): AppState {
-    const cwd = this.agents.get(sessionId)?.agent.session.meta.cwd ?? this.store.load(sessionId)?.meta.cwd
-    if (!cwd) return this.state()
+    const meta = this.agents.get(sessionId)?.agent.session.meta ?? this.store.load(sessionId)?.meta
+    if (!meta) return this.state()
+    const cwd = this.memoryKey(meta)
     for (const f of added) this.memory.delete(f.scope, cwd, f.fact)
     for (const f of removed) {
       try {
@@ -2503,7 +2756,8 @@ export class AppController {
   }
 
   clearMemory(scope: 'project' | 'global'): AppState {
-    if (scope === 'global' || this.workspace) this.memory.clear(scope, this.workspace ?? '')
+    const key = this.shownMemoryKey()
+    if (scope === 'global' || key) this.memory.clear(scope, key)
     return this.state()
   }
 
@@ -2514,18 +2768,18 @@ export class AppController {
     return [...this.index.values()].filter((m) => !want || m.cwd.normalize('NFC') === want).sort((a, b) => b.updatedAt - a.updatedAt)
   }
 
-  /** Chats for every open folder, from one pass over the store. */
-  private sessionLists(): Pick<AppState, 'sessions' | 'folders'> {
-    const byFolder = new Map<string, AppState['sessions']>()
-    for (const meta of this.sessionMetas()) {
-      if (this.inBotsTab(meta) || meta.lobbyId) continue
-      const cwd = meta.cwd.normalize('NFC')
-      byFolder.set(cwd, [...(byFolder.get(cwd) ?? []), meta])
+  /** Every project with its chats, and the chats with no project, from one pass over the store. */
+  private sessionLists(): Pick<AppState, 'sessions' | 'projects' | 'looseChats' | 'projectId'> {
+    const chats = new Map<string, SessionMeta[]>()
+    const looseChats: SessionMeta[] = []
+    for (const meta of this.plainChats()) {
+      const p = this.projectOf(meta)
+      if (!p) looseChats.push(meta)
+      else if (chats.has(p.id)) chats.get(p.id)!.push(meta)
+      else chats.set(p.id, [meta])
     }
-    return {
-      sessions: this.workspace ? (byFolder.get(this.workspace) ?? []) : [],
-      folders: this.settings.app.openWorkspaces.map((p) => ({ path: p, sessions: byFolder.get(p) ?? [] })),
-    }
+    const projectId = this.currentProject()?.id ?? null
+    return { sessions: projectId ? (chats.get(projectId) ?? []) : looseChats, projects: this.projectViews(chats), looseChats, projectId }
   }
 
   state(): AppState {
@@ -2558,6 +2812,9 @@ export class AppController {
       providerPresets: PROVIDER_PRESETS,
       builtinProviders: BUILTIN_PROVIDERS.map((p) => p.id),
       workspace: this.workspace,
+      ownFolder: !!this.workspace && this.ownFolder(this.workspace),
+      roots: this.roots(),
+      git: this.workspace ? gitBranch(this.workspace) : null,
       session: this.sessionView(),
       ...this.sessionLists(),
       usage: this.usage.summary(this.agent?.session.meta.id ?? this.lobby?.session.meta.id),
@@ -2614,6 +2871,24 @@ export class AppController {
       this.pushTimer = null
       this.pushState()
     }, 100)
+  }
+}
+
+/** The branch checked out in `dir`'s repository, read from its files (no git process), or null. */
+function gitBranch(dir: string): string | null {
+  try {
+    for (let at = dir; ; at = path.dirname(at)) {
+      let git = path.join(at, '.git')
+      if (fs.existsSync(git)) {
+        // A worktree's .git is a file that points at the real folder.
+        if (fs.statSync(git).isFile()) git = path.resolve(at, fs.readFileSync(git, 'utf8').replace(/^gitdir:\s*/, '').trim())
+        const head = fs.readFileSync(path.join(git, 'HEAD'), 'utf8').trim()
+        return head.startsWith('ref: refs/heads/') ? head.slice('ref: refs/heads/'.length) : head.slice(0, 7) || null
+      }
+      if (path.dirname(at) === at) return null
+    }
+  } catch {
+    return null
   }
 }
 

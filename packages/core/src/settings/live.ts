@@ -28,7 +28,7 @@ function protoKeyPath(v: unknown, path: string[] = []): string[] | undefined {
 
 const AppearancePatch = z
   .object({
-    theme: z.enum(['system', 'dark', 'light', 'oled', 'sepia', 'contrast']),
+    theme: z.enum(['system', 'dark', 'light', 'oled', 'contrast']),
     fontSize: z.number().int().min(10).max(24),
     density: z.enum(['comfortable', 'compact']),
     expandToolCalls: z.boolean(),

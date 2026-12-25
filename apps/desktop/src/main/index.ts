@@ -174,14 +174,14 @@ function notify(n: BackgroundNotice) {
 }
 
 /** The theme the window opens in ('system' resolved), passed to the page so its loading screen matches. */
-function windowTheme(): 'dark' | 'light' | 'oled' | 'sepia' | 'contrast' {
+function windowTheme(): 'dark' | 'light' | 'oled' | 'contrast' {
   const theme = controller?.getSettings().appearance.theme ?? 'system'
   return theme === 'system' ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light') : theme
 }
 
 /** Shown before the renderer paints: each theme's --bg in sRGB, so the window doesn't flash. */
 function windowBackground(): string {
-  return { oled: '#000000', contrast: '#000000', sepia: '#f7efe0', dark: '#140d10', light: '#fffdfe' }[windowTheme()]
+  return { oled: '#000000', contrast: '#000000', dark: '#141414', light: '#ffffff' }[windowTheme()]
 }
 
 /** True when `url` is the app's own page (the dev server, or the bundled index.html). */
@@ -298,10 +298,10 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
 function registerIpc() {
   const c = controller
   handle('getState', () => c.state())
-  handle('settings.set', (s) => settingsChanged(c.setSettings(s)))
+  handle('settings.set', (s) => settingsChanged(c.setSettingsFromWindow(s)))
   handle('settings.reset', () => settingsChanged(c.resetSettings()))
   handle('settings.export', async () => {
-    const r = await dialog.showSaveDialog(win!, { defaultPath: 'xari-bulbul-settings.json', filters: [{ name: 'JSON', extensions: ['json'] }] })
+    const r = await dialog.showSaveDialog(win!, { defaultPath: 'nino-settings.json', filters: [{ name: 'JSON', extensions: ['json'] }] })
     if (r.canceled || !r.filePath) return false
     fs.writeFileSync(r.filePath, JSON.stringify(c.exportSettings(), null, 2))
     return true
@@ -336,8 +336,24 @@ function registerIpc() {
     return c.setWorkspace(r.filePaths[0])
   })
   handle('workspace.set', (p) => c.setWorkspace(p))
-  handle('workspace.close', (p) => c.closeWorkspace(p))
-  handle('workspace.reorder', (p) => c.reorderWorkspaces(p))
+  handle('projects.create', (input) => c.createProject(input))
+  handle('projects.update', (id, patch) => c.updateProject(id, patch))
+  handle('projects.setFolder', (id, dir) => c.setProjectFolder(id, dir))
+  handle('projects.remove', (id) => c.removeProject(id))
+  handle('projects.reorder', (ids) => c.reorderProjects(ids))
+  handle('projects.newChat', (id) => c.newProjectChat(id))
+  handle('projects.pickFolder', async () => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'], title: tm('main.dialog.projectFolder') })
+    return r.canceled ? null : (r.filePaths[0] ?? null)
+  })
+  handle('projects.pickFiles', async (id) => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openFile', 'multiSelections'], title: tm('main.dialog.projectFiles') })
+    return r.canceled ? c.state() : c.addProjectFiles(id, r.filePaths)
+  })
+  handle('projects.addFiles', (id, files) => c.addProjectFiles(id, files))
+  handle('projects.removeFile', (id, name) => c.removeProjectFile(id, name))
+  handle('projects.addMemory', (id, fact) => c.addProjectMemory(id, fact))
+  handle('projects.removeMemory', (id, fact) => c.removeProjectMemory(id, fact))
   handle('sessions.open', (id) => c.openSession(id))
   handle('sessions.create', (cwd, botId) => c.createSession(cwd ?? undefined, botId ?? undefined))
   handle('sessions.remove', (id) => c.removeSession(id))
@@ -499,7 +515,7 @@ function registerIpc() {
   })
   handle('logs.export', async () => {
     const day = new Date().toISOString().slice(0, 10)
-    const r = await dialog.showSaveDialog(win!, { defaultPath: `xari-bulbul-log-${day}.txt`, filters: [{ name: tm('main.filter.text'), extensions: ['txt', 'log'] }] })
+    const r = await dialog.showSaveDialog(win!, { defaultPath: `nino-log-${day}.txt`, filters: [{ name: tm('main.filter.text'), extensions: ['txt', 'log'] }] })
     if (r.canceled || !r.filePath) return false
     fs.writeFileSync(r.filePath, log.exportText())
     return true
@@ -507,9 +523,10 @@ function registerIpc() {
   handle('monitor.sample', () => sampleResources(c.knownProcesses()))
 }
 
-// The name is display only. userData is set explicitly to <appData>/<dataDirName> (what the old name
+// Electron names its encrypted storage after the app when it starts, so the old name stays until
+// the app is ready; from then on menus, dialogs and notifications say EDITION.name. userData is set explicitly to <appData>/<dataDirName> (what the old name
 // gave: Electron's default is appData + app name), so renaming the app never moves anyone's data.
-app.setName(EDITION.name)
+app.setName(EDITION.storageName)
 app.setPath('userData', path.join(app.getPath('appData'), EDITION.dataDirName))
 // Windows attributes notifications and taskbar grouping to this id (the installer's appId).
 if (process.platform === 'win32') app.setAppUserModelId('dev.xaribulbul.app')
@@ -547,6 +564,7 @@ app.commandLine.appendSwitch('force-gpu-mem-available-mb', '192')
 app.commandLine.appendSwitch('force-gpu-mem-discardable-limit-mb', '32')
 
 app.whenReady().then(async () => {
+  app.setName(EDITION.name)
   log.init(app.getPath('userData'))
   log.info('app', `Started ${EDITION.name} ${app.getVersion()}`, { edition: EDITION.id, platform: process.platform, arch: process.arch, os: process.getSystemVersion?.() ?? os.release(), electron: process.versions.electron, packaged: app.isPackaged })
   loadShellPath()

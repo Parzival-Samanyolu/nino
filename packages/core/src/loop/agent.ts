@@ -8,6 +8,7 @@ import { RepeatGuard, repeatNudge } from './repetition.js'
 import { runHooks, type HookOutcome } from './hooks.js'
 import { applyReview, reviewExchange, type MemoryFact } from '../memory/review.js'
 import type { MemoryStore } from '../memory/store.js'
+import type { ProjectContext } from '../projects/projects.js'
 import type { AfkSkip, Permissions, PermissionAnswer } from '../permissions/permissions.js'
 import type { ProviderRegistry } from '../providers/registry.js'
 import { isContextOverflow } from '../providers/http.js'
@@ -142,6 +143,8 @@ export interface AgentOptions {
   onSave?: (session: Session) => void
   /** Where saved facts live; memory is off without it. */
   memory?: MemoryStore
+  /** The project the chat is in, read for each request so changes to it apply right away. */
+  project?: () => ProjectContext | undefined
   /** Skills (SKILL.md folders) the agent can load; the skill tools are hidden without it. */
   skills?: Skill[]
   /** Where save_skill writes user skills; `~/.harness/skills` by default. */
@@ -380,9 +383,14 @@ export class Agent {
   }
 
   /** The memory tools and prompt see: the folder's, plus the bot's own when it keeps one. */
+  /** What project memory is kept under: the project's folder, or the chat's own. */
+  private get memoryKey(): string {
+    return this.o.project?.()?.memoryKey ?? this.session.meta.cwd
+  }
+
   private memoryAccess() {
     const bot = this.bot
-    return this.o.memory!.scoped(this.session.meta.cwd, bot?.memory === 'own' ? bot.id : undefined)
+    return this.o.memory!.scoped(this.memoryKey, bot?.memory === 'own' ? bot.id : undefined)
   }
 
   private get browserOn(): boolean {
@@ -479,6 +487,7 @@ export class Agent {
   private systemPrompt(tools: Tool[], ref: ModelRef = this.model): string {
     return buildSystemPrompt({
       cwd: this.session.meta.cwd,
+      project: this.o.project?.(),
       mode: this.o.permissions.mode,
       afk: this.o.permissions.afk,
       sandbox: this.settings.tools.sandbox.enabled && tools.some((t) => t.name === 'bash'),
@@ -534,7 +543,7 @@ export class Agent {
   }
 
   private memory(scope: 'global' | 'project'): string[] {
-    return this.o.memory?.list(scope, this.session.meta.cwd) ?? []
+    return this.o.memory?.list(scope, this.memoryKey) ?? []
   }
 
   private recordUsage(ref: ModelRef, usage: Usage): UsageRecord {
@@ -1295,6 +1304,7 @@ export class Agent {
       permissions: this.o.permissions,
       // A bot with memory off keeps its helpers out of it too.
       memory: this.memoryOn ? this.o.memory : undefined,
+      project: this.o.project,
       skills: this.allowedSkills,
       sessions: this.o.sessions,
       subagent: { description: input.description, parentSessionId: this.session.meta.id },
@@ -1514,7 +1524,7 @@ export class Agent {
       })
       // Memory may have been turned off while the review ran.
       if (!review || !this.memoryOn) return
-      const { added, removed } = applyReview(this.o.memory.scoped(this.session.meta.cwd), review)
+      const { added, removed } = applyReview(this.o.memory.scoped(this.memoryKey), review)
       if (added.length || removed.length) this.emit({ type: 'memory', added, removed })
     } catch {
       // Memory stays as it was.

@@ -12,6 +12,8 @@ export interface SessionMeta {
   model: ModelRef
   createdAt: number
   updatedAt: number
+  /** The project the chat belongs to. Unset: the project whose folder is `cwd`, if any. */
+  projectId?: string
   /** The bot this chat was started with (Settings › Bots). Kept when bots are turned off. */
   botId?: string
   /** One line of the last message, kept for bot chats (the Bots tab shows it). */
@@ -63,10 +65,10 @@ export interface UndoneTurn {
   files: string[]
 }
 
-export function newSession(cwd: string, model: ModelRef, opts: { botId?: string; lobbyId?: string } = {}): Session {
+export function newSession(cwd: string, model: ModelRef, opts: { botId?: string; lobbyId?: string; projectId?: string } = {}): Session {
   const now = Date.now()
   return {
-    meta: { id: randomUUID(), title: 'New chat', cwd, model, createdAt: now, updatedAt: now, ...(opts.botId ? { botId: opts.botId } : {}), ...(opts.lobbyId ? { lobbyId: opts.lobbyId } : {}) },
+    meta: { id: randomUUID(), title: 'New chat', cwd, model, createdAt: now, updatedAt: now, ...(opts.botId ? { botId: opts.botId } : {}), ...(opts.lobbyId ? { lobbyId: opts.lobbyId } : {}), ...(opts.projectId ? { projectId: opts.projectId } : {}) },
     messages: [],
     todos: [],
   }
@@ -85,6 +87,18 @@ export class SessionStore {
 
   save(session: Session): void {
     session.meta.updatedAt = Date.now()
+    this.write(session)
+  }
+
+  /** Files a chat under a project without counting as a change to the chat (its date stays). */
+  setProject(id: string, projectId: string): void {
+    const session = this.load(id)
+    if (!session || session.meta.projectId === projectId) return
+    session.meta.projectId = projectId
+    this.write(session)
+  }
+
+  private write(session: Session): void {
     const target = this.file(session.meta.id)
     const tmp = `${target}.${process.pid}.tmp`
     fs.writeFileSync(tmp, JSON.stringify(session))

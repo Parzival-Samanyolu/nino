@@ -1,4 +1,4 @@
-import { SettingsSchema, defaultSettings, type McpServerConfig, type Settings } from './schema.js'
+import { SettingsSchema, defaultSettings, migrateSettings, type McpServerConfig, type Settings } from './schema.js'
 
 // Moving settings between machines: export without secrets or this machine's folders,
 // import with validation, and reset to defaults. API keys never live in settings at all.
@@ -12,11 +12,11 @@ function scrubServer(s: McpServerConfig): McpServerConfig {
 }
 
 /** This machine's folders and window state; kept on import and reset, left out of exports. */
-type LocalApp = Pick<Settings['app'], 'lastWorkspace' | 'openWorkspaces' | 'recentWorkspaces' | 'panels' | 'layoutChosen' | 'onboarded' | 'skippedPlugins' | 'collapsedProviders'>
+type LocalApp = Pick<Settings['app'], 'lastWorkspace' | 'openWorkspaces' | 'recentWorkspaces' | 'panels' | 'layoutChosen' | 'onboarded' | 'skippedPlugins' | 'collapsedProviders' | 'projectsMade'>
 
 function localApp(s: Settings): LocalApp {
-  const { lastWorkspace, openWorkspaces, recentWorkspaces, panels, layoutChosen, onboarded, skippedPlugins, collapsedProviders } = s.app
-  return { lastWorkspace, openWorkspaces, recentWorkspaces, panels, layoutChosen, onboarded, skippedPlugins, collapsedProviders }
+  const { lastWorkspace, openWorkspaces, recentWorkspaces, panels, layoutChosen, onboarded, skippedPlugins, collapsedProviders, projectsMade } = s.app
+  return { lastWorkspace, openWorkspaces, recentWorkspaces, panels, layoutChosen, onboarded, skippedPlugins, collapsedProviders, projectsMade }
 }
 
 /**
@@ -31,6 +31,9 @@ export function exportSettings(s: Settings): Record<string, unknown> {
   delete app.openWorkspaces
   delete app.recentWorkspaces
   delete app.panels
+  delete app.projectsMade
+  // Projects point at this machine's folders and chats.
+  delete (out as Partial<Settings>).projects
   // Phone numbers and a folder on this machine.
   delete (out as Partial<Settings>).gateways
   out.mcp.servers = out.mcp.servers.filter((x) => !x.plugin).map(scrubServer)
@@ -49,7 +52,7 @@ export function importSettings(raw: unknown, current: Settings): ImportResult {
   // Any JSON object parses (every section has defaults), so a stray file would quietly reset everything.
   const known = Object.keys(SettingsSchema.shape)
   if (!Object.keys(raw).some((k) => known.includes(k))) return { ok: false, errors: ['The file has none of the settings sections, so it is probably not a settings file.'] }
-  const res = SettingsSchema.safeParse(raw)
+  const res = SettingsSchema.safeParse(migrateSettings(raw))
   if (!res.success) {
     const errors = res.error.issues.slice(0, 8).map((i) => `${i.path.join('.') || 'settings'}: ${i.message}`)
     if (res.error.issues.length > 8) errors.push(`…and ${res.error.issues.length - 8} more.`)
@@ -86,6 +89,7 @@ function keepLocal(next: Settings, current: Settings): Settings {
   const plugins = current.mcp.servers.filter((s) => s.plugin)
   return {
     ...next,
+    projects: current.projects,
     app: { ...next.app, ...localApp(current) },
     mcp: { ...next.mcp, servers: [...next.mcp.servers.filter((s) => !s.plugin), ...plugins] },
   }

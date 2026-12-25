@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { resolveShell } from '../tools/shell.js'
+import type { ProjectContext } from '../projects/projects.js'
 import type { PermissionMode } from '../types.js'
 import { SECTIONS, type PromptContext, type PromptEnvironment, type UserProfile } from './prompt/sections.js'
 
@@ -72,6 +73,8 @@ export function gatherEnvironment(cwd: string, opts: { git?: boolean; shell?: st
 
 export interface SystemPromptInput {
   cwd: string
+  /** The chat's project in the app, if it's in one. */
+  project?: Omit<ProjectContext, 'memoryKey'>
   mode: PermissionMode
   /** AFK mode: the user is away and nothing may wait for them. */
   afk?: boolean
@@ -103,6 +106,7 @@ export interface SystemPromptInput {
 export function buildSystemPrompt(i: SystemPromptInput): string {
   const ctx: PromptContext = {
     cwd: i.cwd,
+    project: i.project,
     mode: i.mode,
     afk: i.afk,
     sandbox: i.sandbox,

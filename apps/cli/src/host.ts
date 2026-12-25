@@ -17,6 +17,7 @@ import {
   accountOrder,
   activePlugins,
   assembleTools,
+  chatProjectContext,
   detectSecretBackend,
   expandSlashCommand,
   loadExtensions,
@@ -158,7 +159,7 @@ export async function createHost(opts: HostOptions = {}): Promise<Host> {
   const chatgpt = new ChatGptAuth({
     dataDir,
     secrets: { get: (id) => keys.get(id), set: (id, v) => keys.set(id, v) },
-    appName: 'Xari Bulbul',
+    appName: 'Nino',
     readOnly: desktopRunning(),
   })
   const registry = new ProviderRegistry(settings.providers, (id) => keys.get(id), {
@@ -248,6 +249,7 @@ export async function createHost(opts: HostOptions = {}): Promise<Host> {
         usage,
         permissions: new Permissions({ ...settings.permissions, mode }, dir),
         memory,
+        project: () => chatProjectContext(settings, dataDir, session.meta),
         skills: extOf(dir).skills,
         sessions: { list: (o) => store.list(o?.cwd ? { cwd: o.cwd } : undefined), load: (id) => store.load(id) },
         secret: (id) => keys.get(id),

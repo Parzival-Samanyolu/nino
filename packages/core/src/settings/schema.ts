@@ -473,7 +473,34 @@ export type Lobby = z.infer<typeof LobbySchema>
 export const STARTER_BOTS: Bot[] = []
 
 /** Drops `experimental.bots`; the Bots tab is now `botOptions.enabled`, on by default. */
-function migrateSettings(raw: unknown): unknown {
+/** A project: chats that share instructions, files, memory and, when set, a code folder. See projects/projects.ts. */
+export const ProjectSchema = z.object({
+  id: z.string().regex(/^[\w-]{1,64}$/),
+  name: z.string().trim().min(1).max(80),
+  description: z.string().max(300).default(''),
+  /** Added to the prompt of every chat in the project. */
+  instructions: z.string().max(20_000).default(''),
+  /** The code folder its chats work in (absolute); null = a folder the app keeps for it. */
+  folder: z.string().min(1).nullable().default(null),
+  /** Out of the sidebar, with everything kept. */
+  archived: z.boolean().default(false),
+  /** ms since epoch. */
+  createdAt: z.number().default(0),
+})
+export type Project = z.infer<typeof ProjectSchema>
+
+/** Themes that no longer exist → what replaces them. */
+const OLD_THEMES: Record<string, string> = { sepia: 'light' }
+
+function migrateTheme(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
+  const a = (raw as { appearance?: { theme?: unknown } }).appearance
+  const next = a && typeof a === 'object' && typeof a.theme === 'string' && Object.hasOwn(OLD_THEMES, a.theme) ? OLD_THEMES[a.theme] : undefined
+  return next ? { ...raw, appearance: { ...a, theme: next } } : raw
+}
+
+export function migrateSettings(input: unknown): unknown {
+  const raw = migrateTheme(input)
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
   const r = raw as Record<string, unknown>
   if (!('experimental' in r)) return raw
@@ -685,6 +712,9 @@ export const SettingsSchema = z.object({
     })
     .prefault({}),
 
+  /** The sidebar's projects, in order. One damaged entry is dropped, never the whole list. */
+  projects: z.preprocess((v) => (Array.isArray(v) ? v.filter((p) => ProjectSchema.safeParse(p).success) : []), z.array(ProjectSchema)).prefault([]),
+
   /** Characters to chat with (the sidebar's Bots tab). */
   bots: z.array(BotSchema).default(() => structuredClone(STARTER_BOTS)),
 
@@ -859,7 +889,7 @@ export const SettingsSchema = z.object({
 
   appearance: z
     .object({
-      theme: z.enum(['system', 'dark', 'light', 'oled', 'sepia', 'contrast']).default('system'),
+      theme: z.enum(['system', 'dark', 'light', 'oled', 'contrast']).default('system'),
       fontSize: z.number().int().min(10).max(24).default(14),
       /** Interface and chat font (a CSS font stack); empty = the system font. */
       fontFamily: z.string().default(''),
@@ -868,6 +898,16 @@ export const SettingsSchema = z.object({
       expandToolCalls: z.boolean().default(false),
       showReasoning: z.boolean().default(true),
       sendWithEnter: z.boolean().default(true),
+      /** Red and green behind changed lines; off = only the + and − signs. */
+      diffColors: z.boolean().default(true),
+      /** Nino, the face beside replies and in the status line. */
+      nino: z
+        .object({
+          /** Blinks, thinks and reacts. Off (or with reduced motion) she's a still picture. */
+          move: z.boolean().default(true),
+          show: z.boolean().default(true),
+        })
+        .prefault({}),
       /** basic: sidebar and chat. elite: also a right panel (files, changes) and a bottom terminal, open at launch. */
       layout: z.enum(['basic', 'elite']).default('basic'),
       /** Interface language; `system` follows the OS locale (English if it isn't supported). */
@@ -899,8 +939,10 @@ export const SettingsSchema = z.object({
       /** The desktop status bar shows the app's memory and CPU (Settings › Logs & performance). */
       showResources: z.boolean().default(false),
       lastWorkspace: z.string().nullable().default(null),
-      /** Folders shown in the sidebar, in order. */
+      /** Folders of the projects in the sidebar, kept for older versions and the panels' file access. `projects` is the source. */
       openWorkspaces: z.array(z.string()).default([]),
+      /** Open folders were turned into projects (see foldersToProjects). */
+      projectsMade: z.boolean().default(false),
       /** Provider cards folded shut in Settings › Providers › API keys. */
       collapsedProviders: z.array(z.string()).default([]),
       recentWorkspaces: z.array(z.string()).default([]),

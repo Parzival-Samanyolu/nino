@@ -1,5 +1,6 @@
 // Contract between the Electron main process and the renderer. Type-only imports from core.
 import type { AutomationRun, MailDraft, Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState, SkillCategory } from '@harness/core'
+import type { Project } from '@harness/core'
 export type { Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState }
 export type AutomationRunView = AutomationRun
 export type MailDraftView = MailDraft
@@ -401,6 +402,17 @@ export interface AccountView {
   cooling: { until: number; reason: string } | null
 }
 
+/** A project with what the window shows of it. */
+export interface ProjectView extends Project {
+  /** Its code folder was moved, deleted or is on a disk that isn't connected. */
+  folderMissing: boolean
+  /** Its chats, newest first. */
+  sessions: SessionMeta[]
+  files: { name: string; path: string; bytes: number; kind: 'text' | 'image' | 'pdf' | 'other' }[]
+  /** What Nino remembers for this project. */
+  memory: string[]
+}
+
 export interface AppState {
   version: string
   platform: NodeJS.Platform
@@ -421,11 +433,21 @@ export interface AppState {
   builtinProviders: string[]
   /** Folder of the chat on screen. */
   workspace: string | null
+  /** `workspace` is one the app keeps itself: a chat with no project, or a project without a code folder. */
+  ownFolder: boolean
+  /** Folders the files panel and terminals may open. */
+  roots: string[]
+  /** The branch checked out in `workspace`, or null when it isn't in a git repository. */
+  git: string | null
   session: SessionView | null
-  /** Chats in `workspace`, newest first. */
+  /** Chats in the project on screen (or with no project), newest first. */
   sessions: SessionMeta[]
-  /** Every folder open in the sidebar, with its chats. */
-  folders: { path: string; sessions: SessionMeta[] }[]
+  /** Every project in sidebar order, archived ones too. */
+  projects: ProjectView[]
+  /** Chats that are in no project, newest first. */
+  looseChats: SessionMeta[]
+  /** The project of the chat on screen. */
+  projectId: string | null
   usage: UsageSummary
   mode: PermissionMode
   /** AFK mode is on for the chat on screen (never saved). */
@@ -645,10 +667,26 @@ export interface HarnessApi {
   workspace: {
     pick(): Promise<AppState>
     set(path: string): Promise<AppState>
-    /** Removes a folder from the sidebar; its chats stay on disk. */
-    close(path: string): Promise<AppState>
-    /** Sets the sidebar order of open folders. */
-    reorder(paths: string[]): Promise<AppState>
+  }
+  projects: {
+    /** Makes a project; a folder that already has one returns that project instead. */
+    create(input: { name?: string; description?: string; instructions?: string; folder?: string | null }): Promise<{ state: AppState; id: string }>
+    update(id: string, patch: { name?: string; description?: string; instructions?: string; archived?: boolean }): Promise<AppState>
+    /** Sets or (null) clears the code folder. Neither folder is changed, and chats and memory stay with the project. */
+    setFolder(id: string, folder: string | null): Promise<AppState>
+    /** Deletes the project and the app's copies of its files. Its chats stay, with no project; its code folder isn't touched. */
+    remove(id: string): Promise<AppState>
+    reorder(ids: string[]): Promise<AppState>
+    /** Shows a fresh chat in a project, or (null) in none. */
+    newChat(id: string | null): Promise<AppState>
+    /** Native folder picker; null when cancelled. */
+    pickFolder(): Promise<string | null>
+    /** Native file picker, then copies the files into the project. */
+    pickFiles(id: string): Promise<AppState>
+    addFiles(id: string, paths: string[]): Promise<AppState>
+    removeFile(id: string, name: string): Promise<AppState>
+    addMemory(id: string, fact: string): Promise<AppState>
+    removeMemory(id: string, fact: string): Promise<AppState>
   }
   sessions: {
     open(id: string): Promise<AppState>
@@ -773,7 +811,7 @@ export interface HarnessApi {
     pickVault(): Promise<string | null>
   }
   imessage: {
-    /** Texts "Xarı is connected." to the first allowed sender. Throws with the reason when it can't. */
+    /** Texts "Nino is connected." to the first allowed sender. Throws with the reason when it can't. */
     test(): Promise<AppState>
     /** Reads chat.db again now (after granting Full Disk Access). */
     check(): Promise<AppState>
@@ -789,7 +827,7 @@ export interface HarnessApi {
     pair(phone: string): Promise<AppState>
     /** Logs this computer out of WhatsApp and deletes the link. */
     unlink(): Promise<AppState>
-    /** Sends "Xarı is connected." to your "Message yourself" chat. */
+    /** Sends "Nino is connected." to your "Message yourself" chat. */
     test(): Promise<AppState>
     /** Ends the current WhatsApp chat (kept in history); your next message starts a new one. */
     newChat(): Promise<AppState>

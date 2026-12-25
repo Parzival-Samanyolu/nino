@@ -86,7 +86,7 @@ describe('settings import, export and reset', () => {
     const r = importSettings({ appearance: { theme: 'sepia' }, app: { openWorkspaces: ['/elsewhere'] } }, current)
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.settings.appearance.theme).toBe('sepia')
+    expect(r.settings.appearance.theme).toBe('light')
     expect(r.settings.app.openWorkspaces).toEqual(['/work/a'])
     expect(r.settings.mcp.servers.map((s) => s.id)).toEqual(['blender'])
   })
