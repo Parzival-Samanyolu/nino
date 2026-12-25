@@ -1,6 +1,6 @@
 # Example: fix failing tests on demand and open a pull request with the result.
 # Copy to .github/workflows/xari-fix-tests.yml in YOUR repository (it lives under docs/ here so it never runs).
-name: Xarı fix tests
+name: Nino fix tests
 
 on:
   workflow_dispatch:
@@ -42,7 +42,7 @@ jobs:
       - uses: peter-evans/create-pull-request@v7
         with:
           branch: xari/fix-tests
-          commit-message: 'fix: make the tests pass (Xarı)'
-          title: 'Fix failing tests (Xarı)'
+          commit-message: 'fix: make the tests pass (Nino)'
+          title: 'Fix failing tests (Nino)'
           body: |
-            Proposed by the Xarı action. Review the diff before merging; the run log has the explanation.
+            Proposed by the Nino action. Review the diff before merging; the run log has the explanation.

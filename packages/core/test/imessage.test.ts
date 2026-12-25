@@ -386,7 +386,7 @@ describe('IMessageGateway', () => {
     await gw.poll()
     await settle()
     expect(sent).toEqual([
-      ['+15551234567', 'Needs your approval in Xarı Bülbül: bash npm test'],
+      ['+15551234567', 'Needs your approval in Nino: bash npm test'],
       ['+15551234567', 'All green.'],
     ])
   })

@@ -103,7 +103,7 @@ export class MemoryStore {
   private write(scope: MemoryScope, cwd: string, facts: string[]) {
     const file = this.file(scope, cwd)
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    const header = scope === 'global' ? '<!-- Xarı Bülbül: global memory -->' : scope === 'bot' ? `<!-- Xarı Bülbül: memory of bot ${cwd} -->` : `<!-- ${cwd.normalize('NFC')} -->`
+    const header = scope === 'global' ? '<!-- Nino: global memory -->' : scope === 'bot' ? `<!-- Nino: memory of bot ${cwd} -->` : `<!-- ${cwd.normalize('NFC')} -->`
     fs.writeFileSync(file, `${header}\n${facts.map((f) => `- ${f}`).join('\n')}\n`)
   }
 }

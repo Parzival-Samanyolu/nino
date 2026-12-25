@@ -1,14 +1,14 @@
-# Xarı Bülbül WhatsApp bridge
+# Nino WhatsApp bridge
 
-A small separate program that links Xarı Bülbül to your WhatsApp account as a linked device,
+A small separate program that links Nino to your WhatsApp account as a linked device,
 the way WhatsApp Web does. The app starts it with `node bridge.mjs` while WhatsApp is turned on
 in Settings › Gateways › WhatsApp, and talks to it over stdin/stdout, one JSON object per line.
 
-**WhatsApp support downloads the open-source Baileys library (MIT) and its libsignal dependency (GPL-3.0) to your computer when you turn it on.** Neither is part of the Xarı Bülbül app or its
+**WhatsApp support downloads the open-source Baileys library (MIT) and its libsignal dependency (GPL-3.0) to your computer when you turn it on.** Neither is part of the Nino app or its
 installers. When you turn WhatsApp on, the app copies this folder to `<data folder>/whatsapp-bridge/`
 and runs `npm install --omit=dev --no-audit --no-fund` there, so you need Node.js 20 or newer.
 
-This folder's own code (`bridge.mjs`) is MIT-licensed, like the rest of Xarı Bülbül. Its design
+This folder's own code (`bridge.mjs`) is MIT-licensed, like the rest of Nino. Its design
 follows the WhatsApp bridge of Hermes Agent (MIT, Copyright (c) 2025 Nous Research).
 
 WhatsApp doesn't offer this officially. Use it at your own risk: WhatsApp may restrict accounts

@@ -3,7 +3,7 @@ import type en from './en.js'
 
 export default {
   // args.ts: --help
-  'help.tagline': 'Xarı terminalda',
+  'help.tagline': 'Nino terminalda',
   'help.usage': 'İstifadə:',
   'help.usage.interactive': 'interaktiv söhbət (əvvəlcə prompt göndərilir)',
   'help.usage.print': 'interfeys olmadan bir sorğu, sonra çıxış',
@@ -142,13 +142,13 @@ export default {
   'approval.title': 'İcazə verilsin?',
   'approval.yes': 'Bir dəfə icazə ver',
   'approval.always': 'Bu söhbətdə həmişə icazə ver',
-  'approval.no': 'Rədd et və Xarı-ya əvəzinə nə etməli olduğunu deyin',
+  'approval.no': 'Rədd et və Nino-ya əvəzinə nə etməli olduğunu deyin',
   'approval.noHint': 'aşağıda yazın, sonra Enter basın',
   'question.title': 'Sual',
   'question.hint': 'enter seçir · və ya cavabı aşağıda yazın',
   'question.multiHint': 'boşluq seçir · enter göndərir · və ya cavabı aşağıda yazın',
   'picker.hint': '↑↓ hərəkət · enter seçir · esc bağlayır',
-  'placeholder.idle': 'Xarı-dan nəsə etməsini istəyin · /help',
+  'placeholder.idle': 'Nino-dan nəsə etməsini istəyin · /help',
   'placeholder.queue': 'Mesajı növbəyə qoymaq üçün yazın',
   'placeholder.permission': 'Və ya əvəzinə nə etməli olduğunu yazın',
   'placeholder.question': 'Cavab yazın və ya yuxarıdan birini seçin',

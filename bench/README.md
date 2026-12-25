@@ -1,6 +1,6 @@
 # Model benchmark
 
-How well do models work as the agent inside Xarı Bülbül? This suite runs real agent turns
+How well do models work as the agent inside Nino? This suite runs real agent turns
 through the app's own engine: the same system prompt, tools, permission checks and provider
 adapter you get in the desktop app. It scores each run by checking the result, not by grading
 the text.

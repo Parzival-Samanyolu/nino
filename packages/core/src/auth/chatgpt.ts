@@ -445,10 +445,10 @@ function listen(port: number): Promise<http.Server> {
   return attempt(port).catch(() => attempt(0))
 }
 
-const PAGE = (ok: boolean) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>Xari Bulbul</title>
+const PAGE = (ok: boolean) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>Nino</title>
 <body style="font:16px system-ui;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#222">
 <h1 style="font-size:1.25rem">${ok ? 'Signed in to ChatGPT' : 'Sign-in didn’t finish'}</h1>
-<p>${ok ? 'You can close this tab and go back to Xarı Bülbül.' : 'Go back to Xarı Bülbül to see what happened and try again.'}</p></body></html>`
+<p>${ok ? 'You can close this tab and go back to Nino.' : 'Go back to Nino to see what happened and try again.'}</p></body></html>`
 
 function waitForCallback(server: http.Server, signal: AbortSignal): Promise<{ params: URLSearchParams; respond: (ok: boolean) => void }> {
   return new Promise((resolve, reject) => {

@@ -134,6 +134,8 @@ link_cli() {
 exec "$NODE" "$PREFIX/bin/xari.mjs" "\$@"
 EOF
   chmod 755 /usr/local/bin/xari
+  # The app is called Nino now; `xari` keeps working.
+  ln -sf /usr/local/bin/xari /usr/local/bin/nino
   say "Installed: $(xari --version) → /usr/local/bin/xari"
 }
 

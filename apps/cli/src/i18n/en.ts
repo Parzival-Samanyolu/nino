@@ -7,7 +7,7 @@ import type { Message } from '@harness/core/i18n'
  */
 export default {
   // args.ts: --help
-  'help.tagline': 'Xarı in the terminal',
+  'help.tagline': 'Nino in the terminal',
   'help.usage': 'Usage:',
   'help.usage.interactive': 'interactive chat (the prompt is sent first)',
   'help.usage.print': 'one non-interactive turn, then exit',
@@ -149,13 +149,13 @@ export default {
   'approval.title': 'Allow?',
   'approval.yes': 'Yes',
   'approval.always': 'Yes, and don’t ask again this session',
-  'approval.no': 'No, tell Xarı what to do instead',
+  'approval.no': 'No, tell Nino what to do instead',
   'approval.noHint': 'type it below, then Enter',
   'question.title': 'Question',
   'question.hint': 'enter picks · or type an answer below',
   'question.multiHint': 'space picks · enter sends · or type an answer below',
   'picker.hint': '↑↓ move · enter picks · esc closes',
-  'placeholder.idle': 'Ask Xarı to do something · /help',
+  'placeholder.idle': 'Ask Nino to do something · /help',
   'placeholder.queue': 'Type to queue a message',
   'placeholder.permission': 'Or type what to do instead',
   'placeholder.question': 'Type an answer, or pick one above',

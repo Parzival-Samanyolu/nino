@@ -1,6 +1,6 @@
-name: Xarı
-description: Run the Xarı coding agent (the xari CLI) on a prompt in CI and use its answer or its edits.
-author: Xarı
+name: Nino
+description: Run the Nino coding agent (the xari CLI) on a prompt in CI and use its answer or its edits.
+author: Nino
 
 inputs:
   prompt:

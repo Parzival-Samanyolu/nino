@@ -1,6 +1,6 @@
-// Xarı's stand-ins for the parts of Gemini CLI the vendored components expect: the colour theme,
-// settings, logging, a few small helpers, the arrow-key selection hook and Xarı's interface
-// language (`useT`). Written for Xarı.
+// Nino's stand-ins for the parts of Gemini CLI the vendored components expect: the colour theme,
+// settings, logging, a few small helpers, the arrow-key selection hook and Nino's interface
+// language (`useT`). Written for Nino.
 import { useEffect, useRef, useState } from 'react'
 import { useInput } from 'ink'
 import { Theme, type ColorsTheme } from './theme.js'
@@ -11,58 +11,58 @@ export const DEFAULT_INPUT_BACKGROUND_OPACITY = 0.5
 export const DEFAULT_SELECTION_OPACITY = 0.2
 export const LRU_BUFFER_PERF_CACHE_LIMIT = 20_000
 
-/** Xarı's palette: the orchid's plum and lime on the terminal's own background. */
-const xariDark: ColorsTheme = {
+/** Nino's palette: black, white and grey. Red and green are for code changes and errors. */
+const ninoDark: ColorsTheme = {
   type: 'dark',
-  Background: '#16121a',
-  Foreground: '#ece4ea',
-  LightBlue: '#9fc4ff',
-  AccentBlue: '#7fb0ff',
-  AccentPurple: '#e46bb4',
-  AccentCyan: '#5fd0d8',
-  AccentGreen: '#b9d63f',
-  AccentYellow: '#f0c674',
-  AccentRed: '#ff6b7a',
-  DiffAdded: '#21402a',
-  DiffRemoved: '#4a1f28',
-  Comment: '#8a7f88',
-  Gray: '#9a8f98',
-  DarkGray: '#4c4450',
+  Background: '#141414',
+  Foreground: '#f2f2f2',
+  LightBlue: '#d6d6d6',
+  AccentBlue: '#d6d6d6',
+  AccentPurple: '#ffffff',
+  AccentCyan: '#c2c2c2',
+  AccentGreen: '#6fd08c',
+  AccentYellow: '#dedede',
+  AccentRed: '#ff8f86',
+  DiffAdded: '#14301d',
+  DiffRemoved: '#3a1a18',
+  Comment: '#8c8c8c',
+  Gray: '#a3a3a3',
+  DarkGray: '#4a4a4a',
 }
 
-const xariLight: ColorsTheme = {
+const ninoLight: ColorsTheme = {
   type: 'light',
-  Background: '#fdfafc',
-  Foreground: '#1f1720',
-  LightBlue: '#1f5fbf',
-  AccentBlue: '#1f5fbf',
-  AccentPurple: '#a3236f',
-  AccentCyan: '#0f6f78',
-  AccentGreen: '#4f7a10',
-  AccentYellow: '#8a5b00',
-  AccentRed: '#c0283a',
-  DiffAdded: '#d8f0d0',
-  DiffRemoved: '#f6d4d8',
-  Comment: '#7a6f78',
-  Gray: '#6f646c',
-  DarkGray: '#c9bfc6',
+  Background: '#ffffff',
+  Foreground: '#111111',
+  LightBlue: '#3a3a3a',
+  AccentBlue: '#3a3a3a',
+  AccentPurple: '#000000',
+  AccentCyan: '#4a4a4a',
+  AccentGreen: '#157a3a',
+  AccentYellow: '#333333',
+  AccentRed: '#b3261e',
+  DiffAdded: '#d9f0e0',
+  DiffRemoved: '#f7dcda',
+  Comment: '#6b6b6b',
+  Gray: '#6b6b6b',
+  DarkGray: '#bdbdbd',
 }
 
-/** Light when the terminal says its background is light (COLORFGBG), or XARI_THEME=light. */
+/** Light when the terminal says its background is light (COLORFGBG), or NINO_THEME=light (XARI_THEME still works). */
 function pickPalette(): ColorsTheme {
-  const want = process.env.XARI_THEME
-  if (want === 'light') return xariLight
-  if (want === 'dark') return xariDark
+  const want = process.env.NINO_THEME ?? process.env.XARI_THEME
+  if (want === 'light') return ninoLight
+  if (want === 'dark') return ninoDark
   const bg = Number(process.env.COLORFGBG?.split(';').pop())
-  return Number.isFinite(bg) && (bg === 7 || bg === 15) ? xariLight : xariDark
+  return Number.isFinite(bg) && (bg === 7 || bg === 15) ? ninoLight : ninoDark
 }
 
 const palette = pickPalette()
-const active: Theme = makeDefaultTheme(palette, palette.type === 'light' ? 'Xarı light' : 'Xarı dark')
+const active: Theme = makeDefaultTheme(palette, palette.type === 'light' ? 'Nino light' : 'Nino dark')
 
 export const themeManager = { getActiveTheme: () => active, getSemanticColors: () => active.semanticColors }
 
-/** Semantic colours, with the accent and focus turned to Xarı's plum and lime. */
+/** Semantic colours, with the accent and focus turned to Nino's black or white. */
 export const theme: SemanticColors = {
   ...active.semanticColors,
   text: { ...active.semanticColors.text, accent: palette.AccentPurple, link: palette.AccentBlue },
@@ -71,7 +71,7 @@ export const theme: SemanticColors = {
 
 export const colors = palette
 
-/** Xarı's messages in the interface language, for the text Xarı wrote in these components. */
+/** Nino's messages in the interface language, for the text Nino wrote in these components. */
 export { useT } from '../../t.js'
 
 export const debugLogger = { warn: (..._a: unknown[]) => {}, debug: (..._a: unknown[]) => {}, error: (..._a: unknown[]) => {} }
@@ -181,5 +181,5 @@ export function useSelectionList<T>({ items, initialIndex = 0, onSelect, onHighl
   return { activeIndex, setActiveIndex }
 }
 
-/** Gemini CLI can click list items with the mouse; Xarı's terminal UI is keyboard-only. */
+/** Gemini CLI can click list items with the mouse; Nino's terminal UI is keyboard-only. */
 export const useMouseClick = (..._a: unknown[]) => {}

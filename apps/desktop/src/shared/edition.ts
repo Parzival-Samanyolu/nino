@@ -4,6 +4,11 @@ export interface Edition {
   id: 'xari'
   /** Shown in windows, menus and notifications. Display only: the data folder is `dataDirName`. */
   name: string
+  /**
+   * The app's name while Electron opens its encrypted storage, at launch. On Linux and macOS that name
+   * is part of the storage key, so a new `name` must not change it: saved API keys would be unreadable.
+   */
+  storageName: string
   /** Folder under appData that holds settings and chats. Never rename it: existing users would lose their data. */
   dataDirName: string
   /** For places that must be ASCII (sign-in app names, file names). */
@@ -27,9 +32,10 @@ export interface Edition {
 
 export const EDITION: Edition = {
   id: 'xari',
-  name: 'Xarı',
-  dataDirName: 'Xarı Bülbül', // the app's former name
-  asciiName: 'Xari Bulbul',
+  name: 'Nino',
+  storageName: 'Xarı',
+  dataDirName: 'Xarı Bülbül', // the app's first name
+  asciiName: 'Nino',
   features: { coding: true, bots: true, gateways: true, mail: true },
   hiddenSettings: [],
   updateChannel: 'latest',

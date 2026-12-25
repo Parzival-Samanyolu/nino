@@ -1,4 +1,4 @@
-// Runs the task suite against models through the Xarı Bülbül engine and writes the results.
+// Runs the task suite against models through the Nino engine and writes the results.
 //
 //   pnpm bench                                   # your favorite models, every task, once
 //   pnpm bench -- --reps 3 --tasks gh-find-file,json-edit --models groq:openai/gpt-oss-120b
@@ -95,7 +95,7 @@ const appOpen = (() => {
 const chatgpt = new ChatGptAuth({
   dataDir,
   secrets: { get: (id) => keys.get(id), set: (id, v) => (appOpen ? undefined : keys.set(id, v)) },
-  appName: 'Xari Bulbul',
+  appName: 'Nino',
   readOnly: appOpen,
 })
 const registry = new ProviderRegistry(settings.providers, (id) => keys.get(id), {

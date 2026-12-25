@@ -1,4 +1,4 @@
-# xari: Xarı in the terminal
+# xari: Nino in the terminal
 
 ![xari in a terminal: a prompt, a proposed edit, the approval box and the applied diff](../../docs/media/xari-cli.gif)
 
@@ -37,7 +37,7 @@ pnpm build:cli                      # writes apps/cli/dist/xari.mjs (one bundled
 node apps/cli/dist/xari.mjs --help
 
 # or link the command:
-cd apps/cli && npm link             # then: xari --help
+cd apps/cli && npm link             # then: nino --help (xari works too)
 # or run from source without building:
 pnpm cli -- -p "hello"
 ```
@@ -99,7 +99,7 @@ the chat) or `3`/`n`, or just type what it should do instead and press Enter.
 Commands: `/help`, `/new`, `/resume`, `/model [provider/model]`, `/mode [mode]`, `/compact`,
 `/undo` (put back the files the last turn changed), `/cost`, `/stats` (streaks, a calendar of your year, habits, models and a fun fact), `/exit`, plus your own commands and skills.
 Colours follow `NO_COLOR`. The theme picks light or dark from your terminal (`COLORFGBG`); set
-`XARI_THEME=light` or `XARI_THEME=dark` to choose.
+`NINO_THEME=light` or `NINO_THEME=dark` to choose.
 
 ## Language
 
@@ -112,7 +112,7 @@ Flags, commands and everything sent to the model stay English. Messages are in `
 The UI is built with [Ink](https://github.com/vadimdemedes/ink). Markdown, syntax-highlighted code,
 diffs and the option lists use components from [Gemini CLI](https://github.com/google-gemini/gemini-cli)
 (Apache 2.0, see `src/ui/vendor/gemini/` and `THIRD_PARTY_NOTICES.md`); the layout, the prompt and
-the wiring to Xarı's engine are Xarı's own (`src/ui/App.tsx`, `src/ui/store.ts`).
+the wiring to Nino's engine are Nino's own (`src/ui/App.tsx`, `src/ui/store.ts`).
 
 ## Where things live
 

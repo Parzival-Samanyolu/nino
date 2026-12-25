@@ -1,4 +1,4 @@
-# Xarı GitHub Action
+# Nino GitHub Action
 
 [Back to the main README](../../README.md) · [CLI docs](../../apps/cli/README.md)
 

@@ -61,7 +61,7 @@ describe('system prompt', () => {
     })
     expect(p).toMatchSnapshot()
     const at = (h: string) => p.indexOf(h)
-    expect(at('# Character: Pip')).toBeGreaterThan(at('You are Xarı Bülbül'))
+    expect(at('# Character: Pip')).toBeGreaterThan(at('You are Nino'))
     expect(at('# Character: Pip')).toBeLessThan(at('# Tone'))
     expect(at('## Personality\nA cheerful otter')).toBeGreaterThan(at('# Character: Pip'))
     expect(at('# Safety and secrets')).toBeGreaterThan(at('A cheerful otter'))
@@ -95,9 +95,9 @@ describe('system prompt', () => {
     expect(forShell('linux', 'bash')).not.toMatch(/BSD|PowerShell/)
   })
 
-  it('names itself Xarı Bülbül and never another product', () => {
+  it('names itself Nino and never another product', () => {
     const p = buildSystemPrompt(base)
-    expect(p).toMatch(/^You are Xarı Bülbül/)
+    expect(p).toMatch(/^You are Nino/)
     expect(p).not.toMatch(/Claude Code|Codex|Cursor|ChatGPT/)
   })
 

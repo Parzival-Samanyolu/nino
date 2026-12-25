@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Xarı Bülbül WhatsApp bridge (MIT). A separate program the app starts with `node bridge.mjs`;
+// Nino WhatsApp bridge (MIT). A separate program the app starts with `node bridge.mjs`;
 // it links to WhatsApp as a linked device through Baileys and speaks JSON lines on stdin/stdout.
 // See README.md for the protocol. The design follows Hermes Agent's WhatsApp bridge
 // (MIT, Copyright (c) 2025 Nous Research); the code here is written for this app.

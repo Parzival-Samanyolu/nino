@@ -68,7 +68,7 @@ const osascript: RunScript = (script, args, signal) =>
     execFile('osascript', ['-l', 'JavaScript', '-e', script, ...args], { maxBuffer: 64 * 1024 * 1024, timeout: 120_000, signal }, (err, stdout, stderr) => {
       if (err) {
         const msg = `${stderr || err.message}`
-        reject(new Error(/not allowed|-1743|not authorized/i.test(msg) ? 'Xarı Bülbül may not control Notes yet. Allow it in System Settings › Privacy & Security › Automation.' : `Apple Notes: ${msg.trim().slice(0, 300)}`))
+        reject(new Error(/not allowed|-1743|not authorized/i.test(msg) ? 'Nino may not control Notes yet. Allow it in System Settings › Privacy & Security › Automation.' : `Apple Notes: ${msg.trim().slice(0, 300)}`))
       } else resolve(stdout)
     })
   })

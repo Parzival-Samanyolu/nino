@@ -23,10 +23,10 @@ export const style = {
   magenta: sgr('35', '39'),
   cyan: sgr('36', '39'),
   gray: sgr('90', '39'),
-  /** The app's accent: the orchid's plum (256-colour, falls back gracefully). */
-  accent: sgr('38;5;169', '39'),
-  /** Lime, the orchid's second colour. */
-  lime: sgr('38;5;149', '39'),
+  /** The app's accent: bold, in the terminal's own text colour. */
+  accent: sgr('1', '22'),
+  /** A quieter second accent. */
+  lime: sgr('1', '22'),
   bgAdd: sgr('48;5;22', '49'),
   bgDel: sgr('48;5;52', '49'),
 }

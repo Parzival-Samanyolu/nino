@@ -1,6 +1,6 @@
 # xb-telemetry: the share-info collector
 
-A small service that receives anonymous usage events from Xarı Bülbül when
+A small service that receives anonymous usage events from Nino when
 **Settings › About › Privacy › Share anonymous usage info** is on. It is Node 22 with no dependencies (`node:http` and `node:sqlite`).
 systemd runs it on the VPS `oracle-amd1`, behind Caddy at
 `https://193-122-49-121.sslip.io`.

@@ -2,9 +2,9 @@
   "name": "@harness/desktop",
   "productName": "Xari Bulbul",
   "desktopName": "xari-bulbul.desktop",
-  "version": "5.14.0",
-  "description": "Xarı Bülbül — desktop AI coding agent",
-  "author": "Xarı Bülbül contributors",
+  "version": "6.0.0",
+  "description": "Nino, a desktop AI coding agent",
+  "author": "Nino contributors",
   "license": "MIT",
   "homepage": "https://github.com/Parzival-Samanyolu/xari-bulbul",
   "repository": {

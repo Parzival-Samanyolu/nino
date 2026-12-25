@@ -426,7 +426,7 @@ describe('WhatsAppGateway', () => {
     await vi.waitFor(() => expect(gw.status().busy).toBe(false))
     const texts = sent.filter((c) => c.cmd === 'send').map((c) => c.text)
     expect(texts).toEqual([`🌸 ${WA_APPROVAL_TEXT('bash rm -rf build')}`])
-    expect(texts[0]).toBe('🌸 Needs your approval in Xarı Bülbül: bash rm -rf build')
+    expect(texts[0]).toBe('🌸 Needs your approval in Nino: bash rm -rf build')
   })
 
   it('handles logged out: deletes the link and waits for Link again', async () => {

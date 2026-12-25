@@ -1,11 +1,12 @@
 {
   "name": "@harness/cli",
-  "version": "5.11.0",
-  "description": "Xarı in the terminal: the same agent as the desktop app, with the same chats and settings",
+  "version": "6.0.0",
+  "description": "Nino in the terminal: the same agent as the desktop app, with the same chats and settings",
   "license": "MIT AND Apache-2.0",
   "private": true,
   "type": "module",
   "bin": {
+    "nino": "dist/xari.mjs",
     "xari": "dist/xari.mjs"
   },
   "files": [

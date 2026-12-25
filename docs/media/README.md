@@ -3,7 +3,7 @@
 | File | Shows |
 | --- | --- |
 | `xari-cli.gif` | The terminal CLI (`xari`) in ask mode: a prompt is typed, the model reads `src/orders.js`, proposes an edit, the approval box appears and is answered with `1`, the diff is applied. |
-| `xari-desktop.gif` | The Xarı desktop app: a prompt typed into the composer, the reply streaming, the `read_file` and `edit_file` tool cards with the diff. |
+| `xari-desktop.gif` | The Nino desktop app: a prompt typed into the composer, the reply streaming, the `read_file` and `edit_file` tool cards with the diff. |
 
 ## How they were made
 

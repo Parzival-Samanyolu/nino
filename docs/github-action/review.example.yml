@@ -1,6 +1,6 @@
-# Example: Xarı reviews every pull request and keeps one comment up to date.
+# Example: Nino reviews every pull request and keeps one comment up to date.
 # Copy to .github/workflows/xari-review.yml in YOUR repository (it lives under docs/ here so it never runs).
-name: Xarı review
+name: Nino review
 
 on:
   pull_request:

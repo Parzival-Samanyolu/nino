@@ -1,4 +1,4 @@
-// Xarı's interactive terminal: an Ink app (src/ui) on the same engine as the desktop app.
+// Nino's interactive terminal: an Ink app (src/ui) on the same engine as the desktop app.
 import path from 'node:path'
 import React from 'react'
 import { render } from 'ink'

@@ -1,4 +1,4 @@
-// Xarı Bülbül share-info collector. Zero runtime dependencies.
+// Nino share-info collector. Zero runtime dependencies.
 // Run: node --experimental-sqlite --disable-warning=ExperimentalWarning server.js
 import { openDb } from './src/db.js'
 import { createApp } from './src/app.js'

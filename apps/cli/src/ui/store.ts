@@ -327,7 +327,7 @@ export class ChatStore extends EventEmitter {
     else this.set({ overlay: null })
   }
 
-  /** Commands for the suggestion list: Xarı's own, then the user's commands and skills. */
+  /** Commands for the suggestion list: Nino's own, then the user's commands and skills. */
   commands(prefix: string): { name: string; description: string }[] {
     const all = [...builtinHelp(this.t).map(([c, d]) => ({ name: c.split(/[ ,]/)[0].slice(1), description: d })), ...this.host.slashCommands().filter((c) => !BUILTIN.has(c.name))]
     return all.filter((c) => c.name.startsWith(prefix.toLowerCase()))

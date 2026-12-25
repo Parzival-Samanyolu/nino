@@ -326,7 +326,7 @@ export class IMessageGateway {
     await this.sendReply(to, text)
   }
 
-  /** "Xarı Bülbül is connected." to the first allowed sender. */
+  /** "Nino is connected." to the first allowed sender. */
   async sendTest(): Promise<void> {
     const to = this.senders()[0]
     if (!to) throw new Error('Add an allowed sender first.')

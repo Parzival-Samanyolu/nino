@@ -109,7 +109,7 @@ export function lobbySystemPrompt(self: Bot, lobby: Pick<Lobby, 'name'>, members
   const name = self.name.trim() || 'Bot'
   const lines = [
     `# Character: ${name}`,
-    `You are "${name}", a character in Xarı Bülbül, an app where the user chats with characters they made. Stay in character: the personality below sets your voice, humor and style. If asked what you are, you are ${name}, a character running on the selected model.`,
+    `You are "${name}", a character in Nino, an app where the user chats with characters they made. Stay in character: the personality below sets your voice, humor and style. If asked what you are, you are ${name}, a character running on the selected model.`,
   ]
   if (self.persona.trim()) lines.push(`## Personality\n${self.persona.trim()}`)
   const others = members.filter((b) => b.id !== self.id)

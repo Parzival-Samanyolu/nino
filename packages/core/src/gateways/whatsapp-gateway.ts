@@ -308,7 +308,7 @@ export class WhatsAppGateway {
       return this.set({ ...keep, state: 'logged-out', account: null, message: 'WhatsApp unlinked this computer. Link again to keep using it.' })
     }
     if (as === 'qr-expired') return this.set({ ...keep, state: 'qr-expired', message: 'The code expired before it was scanned.' })
-    if (as === 'replaced') return this.set({ ...keep, state: 'replaced', message: 'Another copy of Xarı Bülbül took over this WhatsApp link.' })
+    if (as === 'replaced') return this.set({ ...keep, state: 'replaced', message: 'Another copy of Nino took over this WhatsApp link.' })
     if (!this.d.config().enabled) return
     // Crashed: restart with backoff.
     this.crashes++
@@ -444,7 +444,7 @@ export class WhatsAppGateway {
     await this.sendReply(this.selfJid(), text)
   }
 
-  /** "Xarı Bülbül is connected." in your "Message yourself" chat. */
+  /** "Nino is connected." in your "Message yourself" chat. */
   async sendTest(): Promise<void> {
     await this.sendText(this.selfJid(), `${this.d.config().prefix}${WA_TEST_TEXT}`)
   }

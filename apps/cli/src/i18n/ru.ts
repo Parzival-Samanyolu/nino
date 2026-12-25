@@ -3,7 +3,7 @@ import type en from './en.js'
 
 export default {
   // args.ts: --help
-  'help.tagline': 'Xarı в терминале',
+  'help.tagline': 'Nino в терминале',
   'help.usage': 'Использование:',
   'help.usage.interactive': 'интерактивный чат (сначала отправляется промпт)',
   'help.usage.print': 'один запрос без интерфейса, затем выход',
@@ -164,13 +164,13 @@ export default {
   'approval.title': 'Разрешить?',
   'approval.yes': 'Разрешить один раз',
   'approval.always': 'Разрешать всегда в этом чате',
-  'approval.no': 'Запретить и сказать Xarı, что сделать вместо этого',
+  'approval.no': 'Запретить и сказать Nino, что сделать вместо этого',
   'approval.noHint': 'введите ниже и нажмите Enter',
   'question.title': 'Вопрос',
   'question.hint': 'enter — выбрать · или введите ответ ниже',
   'question.multiHint': 'пробел — отметить · enter — отправить · или введите ответ ниже',
   'picker.hint': '↑↓ — перемещение · enter — выбрать · esc — закрыть',
-  'placeholder.idle': 'Попросите Xarı что-нибудь сделать · /help',
+  'placeholder.idle': 'Попросите Nino что-нибудь сделать · /help',
   'placeholder.queue': 'Введите сообщение, чтобы поставить его в очередь',
   'placeholder.permission': 'Или напишите, что сделать вместо этого',
   'placeholder.question': 'Введите ответ или выберите вариант выше',

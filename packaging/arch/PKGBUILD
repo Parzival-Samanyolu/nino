@@ -1,4 +1,4 @@
-# Maintainer: Xarı Bülbül contributors
+# Maintainer: Nino contributors
 # AUR-style package that repackages the release AppImage. Build and install with:
 #   makepkg -si
 pkgname=xari-bulbul-bin

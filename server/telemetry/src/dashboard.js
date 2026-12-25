@@ -7,7 +7,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Xarı Bülbül usage</title>
+<title>Nino usage</title>
 <style>
   :root {
     color-scheme: dark;
@@ -50,7 +50,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 </head>
 <body>
 <main>
-  <h1>Xarı Bülbül usage</h1>
+  <h1>Nino usage</h1>
   <div id="meta" class="muted">Loading…</div>
   <div class="tiles" id="tiles"></div>
 

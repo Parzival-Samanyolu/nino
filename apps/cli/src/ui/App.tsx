@@ -1,6 +1,6 @@
-// Xarı's terminal UI in Ink. Finished entries go through <Static> (printed once, into the terminal's
+// Nino's terminal UI in Ink. Finished entries go through <Static> (printed once, into the terminal's
 // own scrollback); the live part below them is redrawn. Markdown, code, diffs and the option lists
-// are Gemini CLI's components (vendor/gemini); the layout, input and wiring are Xarı's.
+// are Gemini CLI's components (vendor/gemini); the layout, input and wiring are Nino's.
 import path from 'node:path'
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Box, Static, Text, useApp, useInput, useStdout } from 'ink'
@@ -14,7 +14,7 @@ import { type ChatState, type ChatStore, type Item, modeLabel, saveHistory } fro
 import { hasMessage, tEn, type T } from '../i18n/index.js'
 import { TContext, useT } from './t.js'
 
-const MARK = '✿'
+const MARK = '◆'
 const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 
 /** A tool's name in the transcript and approvals ("Read", "Run"…); MCP tools show `server · tool`. */
@@ -25,7 +25,7 @@ export function toolLabel(name: string, t: T = tEn): string {
   return mcp ? `${mcp[1]} · ${mcp[2]}` : name
 }
 
-const MODE_COLORS: Record<PermissionMode, string> = { ask: colors.Gray, acceptEdits: colors.AccentGreen, plan: colors.AccentBlue, auto: colors.AccentRed }
+const MODE_COLORS: Record<PermissionMode, string> = { ask: colors.Gray, acceptEdits: colors.AccentPurple, plan: colors.AccentBlue, auto: colors.AccentRed }
 
 function useStore(store: ChatStore): ChatState {
   return useSyncExternalStore(
@@ -69,7 +69,7 @@ function Banner({ item, cols }: { item: Extract<Item, { kind: 'banner' }>; cols:
     <Box borderStyle="round" borderColor={colors.AccentPurple} paddingX={1} flexDirection="column" width={Math.min(cols, 76)} marginBottom={1}>
       <Text>
         <Text color={colors.AccentPurple}>{MARK} </Text>
-        <Text bold>Xarı</Text>
+        <Text bold>Nino</Text>
         <Text color={theme.text.secondary}> v{item.version}</Text>
         {item.resumed ? <Text color={theme.text.secondary}> · {t('banner.resumed', { title: item.resumed })}</Text> : null}
       </Text>
@@ -99,7 +99,7 @@ function Reply({ text, first, cols, pending }: { text: string; first: boolean; c
   return (
     <Box marginBottom={pending ? 0 : 1}>
       <Box width={2} flexShrink={0}>
-        <Text color={colors.AccentGreen}>{first ? MARK : ' '}</Text>
+        <Text color={colors.AccentPurple}>{first ? MARK : ' '}</Text>
       </Box>
       <Box flexDirection="column" flexGrow={1}>
         <MarkdownDisplay text={text.replace(/\n+$/, '')} isPending={!!pending} terminalWidth={cols - 2} />
@@ -137,7 +137,7 @@ function ToolResultView({ name, result, state, cwd, cols }: { name: string; resu
     return (
       <Text>
         <Text color={theme.text.secondary}>{'  ↳ '}</Text>
-        <Text color={colors.AccentGreen}>{icon} </Text>
+        <Text color={colors.AccentPurple}>{icon} </Text>
         <Text>{file}</Text>
         <Text color={theme.text.secondary}>{`  ${facts}`}</Text>
       </Text>
@@ -171,7 +171,7 @@ const ResultLine = ({ text, color }: { text: string; color?: string }) => (
 
 function ToolLine({ name, subject, state, spin }: { name: string; subject: string; state: 'running' | 'ok' | 'error' | 'denied'; spin?: string }) {
   const t = useT()
-  const dot = state === 'running' ? <Text color={colors.AccentPurple}>{spin}</Text> : state === 'ok' ? <Text color={colors.AccentGreen}>◆</Text> : state === 'denied' ? <Text color={colors.AccentYellow}>◇</Text> : <Text color={colors.AccentRed}>◆</Text>
+  const dot = state === 'running' ? <Text color={colors.AccentPurple}>{spin}</Text> : state === 'ok' ? <Text color={colors.AccentPurple}>◆</Text> : state === 'denied' ? <Text color={colors.AccentYellow}>◇</Text> : <Text color={colors.AccentRed}>◆</Text>
   return (
     <Text wrap="truncate">
       {dot} <Text bold>{toolLabel(name, t)}</Text> <Text color={theme.text.secondary}>{subject}</Text>
@@ -187,7 +187,7 @@ function Todos({ todos }: { todos: TodoItem[] }) {
       {todos.map((todo, i) => (
         <Text key={i} wrap="truncate">
           {'  '}
-          {todo.status === 'completed' ? <Text color={colors.AccentGreen}>☑ </Text> : todo.status === 'in_progress' ? <Text color={colors.AccentPurple}>▣ </Text> : <Text color={theme.text.secondary}>☐ </Text>}
+          {todo.status === 'completed' ? <Text color={colors.AccentPurple}>☑ </Text> : todo.status === 'in_progress' ? <Text color={colors.AccentPurple}>▣ </Text> : <Text color={theme.text.secondary}>☐ </Text>}
           <Text bold={todo.status === 'in_progress'} color={todo.status === 'completed' ? theme.text.secondary : undefined} strikethrough={todo.status === 'completed'}>
             {todo.content}
           </Text>
@@ -215,7 +215,7 @@ function HistoryItem({ item, cols }: { item: Item; cols: number }) {
     case 'todos':
       return <Todos todos={item.todos} />
     case 'notice': {
-      const color = { info: theme.text.secondary, warn: colors.AccentYellow, error: colors.AccentRed, ok: colors.AccentGreen }[item.level]
+      const color = { info: theme.text.secondary, warn: colors.AccentYellow, error: colors.AccentRed, ok: colors.AccentPurple }[item.level]
       return (
         <Box marginBottom={1}>
           <Text color={color}>
