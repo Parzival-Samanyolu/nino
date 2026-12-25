@@ -15,6 +15,7 @@ import { useListening, useAway } from '../lib/motion'
 import { Count } from './Count'
 import { Fold } from './Fold'
 import { AppIcon } from './icons'
+import { HELPER, HelperFace } from './Helper'
 import { Nino } from './Nino'
 import { Notices } from './Notices'
 import { EDITION } from '../../../shared/edition'
@@ -190,6 +191,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
   // In a bot chat, the bot's face and name start each of its replies (the first message after yours).
   const talking = app.running && !!live.streamText
   const who = botOn ? bot.name : EDITION.name
+  const faces: Faces = !appearance.nino.show ? 'off' : appearance.nino.move ? 'move' : 'still'
   const speaker = () =>
     botOn ? (
       <div className="bot-speaker" aria-hidden>
@@ -277,6 +279,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
                 fresh={i >= oldCount}
                 parts={parts?.get(i)}
                 who={who}
+                faces={faces}
                 index={i}
                 tools={live.tools}
                 results={results}
@@ -299,7 +302,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         {approval && !owned(lastCalls, (session.messages[lastCalls] as AssistantMessageT | undefined)?.toolCalls) && (
           // Fallback: the tool card isn't rendered yet, so show the approval on its own.
           <div className="tool tool-awaiting asking">
-            <Approval key={approval.request.callId} request={approval.request} who={who} onAnswer={approval.onAnswer} />
+            <Approval key={approval.request.callId} request={approval.request} who={approval.request.callId.includes('/') ? HELPER.name : who} onAnswer={approval.onAnswer} />
           </div>
         )}
         {app.running && !approval && !question && (
@@ -533,6 +536,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   parts?: Part[]
   /** Who asks for approvals: Nino, or the chat's bot. */
   who: string
+  faces: Faces
   index: number
   tools: LiveState['tools']
   results: Map<string, ToolMessage>
@@ -566,6 +570,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
         denied={denied.has(c.id) || tools[c.id]?.denied}
         expandDefault={props.expandDefault}
         who={props.who}
+        faces={props.faces}
         fresh={props.fresh}
         approval={approval && owns(c.id, approval.request) ? approval : undefined}
         question={question?.request.callId === c.id ? question : undefined}
@@ -709,10 +714,13 @@ function Thinking({ tools, status }: { tools: Record<string, ToolLive>; status?:
         <i />
         <i />
       </span>
-      {running ? (running.name === 'task' ? t('chat.live.subagent') : t('chat.live.running', { tool: running.name })) : (status ?? t('chat.live.working'))}
+      {running ? (running.name === 'task' ? t('chat.live.helper', { name: HELPER.name, count: Object.values(tools).filter((x) => !x.done && x.name === 'task').length }) : t('chat.live.running', { tool: running.name })) : (status ?? t('chat.live.working'))}
     </div>
   )
 }
+
+/** Whether helpers' faces show on their cards (Settings, Appearance). */
+type Faces = 'off' | 'still' | 'move'
 
 type ToolState = 'awaiting' | 'denied' | 'running' | 'error' | 'ok'
 
@@ -755,6 +763,7 @@ const ToolCard = memo(function ToolCard(props: {
   denied?: boolean
   expandDefault: boolean
   who: string
+  faces: Faces
   fresh: boolean
   approval?: { request: PermissionRequest; onAnswer: (a: PermissionAnswer) => void }
   question?: { request: QuestionRequest; onAnswer: (text: string) => void }
@@ -784,7 +793,7 @@ const ToolCard = memo(function ToolCard(props: {
   if (call.name === 'ask_user') return <AskUserCard input={input} result={result} question={question} />
 
   return (
-    <div className={`tool tool-${state}${diff ? ' tool-diff' : ''}${approval && !task ? ' asking' : ''}`}>
+    <div className={`tool tool-${state}${diff ? ' tool-diff' : ''}${approval && !task ? ' asking' : ''}${task ? ' helper' : ''}`}>
       {/* The approval names the tool itself; a subagent's card keeps its name above what it asks. */}
       {(!approval || task) && (
         <div className="tool-top">
@@ -809,7 +818,15 @@ const ToolCard = memo(function ToolCard(props: {
               </>
             ) : (
               <>
-                <span className="tool-name">{task ? (input.type === 'general' ? t('chat.tool.subagent') : t('chat.tool.subagentReadOnly')) : call.name}</span>
+                {task ? (
+                  <>
+                    {props.faces !== 'off' && <HelperFace size={30} state={state} move={props.faces === 'move'} durationMs={live?.durationMs} />}
+                    <span className="helper-name">{HELPER.name}</span>
+                    {input.type !== 'general' && <span className="helper-note">{t('chat.tool.readOnly')}</span>}
+                  </>
+                ) : (
+                  <span className="tool-name">{call.name}</span>
+                )}
                 <span className="tool-subject">{subject}</span>
               </>
             )}
@@ -822,7 +839,7 @@ const ToolCard = memo(function ToolCard(props: {
           )}
         </div>
       )}
-      {approval && <Approval key={approval.request.callId} request={approval.request} who={props.who} onAnswer={approval.onAnswer} />}
+      {approval && <Approval key={approval.request.callId} request={approval.request} who={task ? HELPER.name : props.who} onAnswer={approval.onAnswer} />}
       <Fold open={open && !approval}>
         <div className="tool-body">
           {diff ? (

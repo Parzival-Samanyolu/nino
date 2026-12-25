@@ -417,7 +417,7 @@ export default {
   'settings.model.transcriptionModelHint': 'Turns voice recordings into text.',
   'settings.model.changeInStt': 'Change in Speech to text',
   'settings.subagents.allow': 'Allow subagents',
-  'settings.subagents.allowHint': 'Gives the agent the task tool. Subagents follow the same permissions, and their cost counts toward the chat.',
+  'settings.subagents.allowHint': 'Gives the agent the task tool. In a chat, subagents show up as {name}. They follow the same permissions, and their cost counts toward the chat.',
   'settings.subagents.model': 'Subagent model',
   'settings.subagents.modelHint': 'A fast free model suits searching and research. Empty uses the chat’s model.',
   'settings.subagents.canEdit': 'Subagents can edit',

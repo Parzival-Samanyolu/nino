@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { isStill, pointer, useStill } from '../lib/motion'
-import { FACE_BOX, FULL_BOX, MOODS, drawNino, ninoOutline, ninoPlayer, ninoStill, type NinoMood } from '../lib/nino'
+import { FULL_BOX, MOODS, NINO, ninoOutline, player as makePlayer, still as stillFace, type Character, type NinoMood } from '../lib/nino'
 
 /** Frames per second: smooth enough for a small face, and light on the battery. Asleep she needs fewer. */
 const FPS = 24
@@ -8,6 +8,8 @@ const SLOW_FPS = 10
 
 interface Props {
   size: number
+  /** Whose face; Nino's when left out. */
+  who?: Character
   mood?: NinoMood
   /** Moves while on screen. Off, or while the app holds still, she is a still picture that changes with the mood. */
   move?: boolean
@@ -15,10 +17,10 @@ interface Props {
   whole?: boolean
 }
 
-/** Nino's face in a circle. Decorative: the text beside her says what is going on. */
-export function Nino({ size, mood = 'idle', move, whole }: Props) {
-  if (!move && !whole) return <img className="nino" src={ninoStill(mood)} width={size} height={size} alt="" draggable={false} />
-  const face = <LiveNino size={size} mood={mood} move={move} whole={whole} />
+/** Nino's face in a circle, or a helper's. Decorative: the text beside it says what is going on. */
+export function Nino({ size, who = NINO, mood = 'idle', move, whole }: Props) {
+  if (!move && !whole) return <img className="nino" src={stillFace(who, mood)} width={size} height={size} alt="" draggable={false} />
+  const face = <LiveNino who={who} size={size} mood={mood} move={move} whole={whole} />
   if (!move || (mood !== 'sleepy' && mood !== 'celebrating')) return <span className={whole ? 'nino-spot whole' : 'nino-spot'}>{face}</span>
   return (
     <span className={whole ? 'nino-spot whole' : 'nino-spot'} data-mood={mood} aria-hidden>
@@ -40,11 +42,11 @@ export function Nino({ size, mood = 'idle', move, whole }: Props) {
   )
 }
 
-function LiveNino({ size, mood = 'idle', move, whole }: Props) {
+function LiveNino({ size, who = NINO, mood = 'idle', move, whole }: Props) {
   const id = `nino${useId().replace(/\W/g, '')}`
   const svg = useRef<SVGSVGElement>(null)
-  const player = useRef<ReturnType<typeof ninoPlayer>>(null)
-  player.current ??= ninoPlayer(id)
+  const player = useRef<ReturnType<typeof makePlayer>>(null)
+  player.current ??= makePlayer(id, who)
   const moodRef = useRef(mood)
   moodRef.current = mood
   const still = useStill() || !move
@@ -53,7 +55,7 @@ function LiveNino({ size, mood = 'idle', move, whole }: Props) {
     const el = svg.current
     if (!el) return
     const paint = (face: string) => void (el.innerHTML = whole ? ninoOutline(face) + face : face)
-    if (still) return paint(drawNino(0, MOODS[moodRef.current], 0, id))
+    if (still) return paint(who.draw(0, MOODS[moodRef.current], 0, id))
     let raf = 0
     let drawn = -1
     // Out of focus she still settles into a new mood, then holds it (see main.tsx).
@@ -76,7 +78,7 @@ function LiveNino({ size, mood = 'idle', move, whole }: Props) {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
     // A still face is redrawn when the mood changes; a moving one eases to it.
-  }, [still, whole, id, still ? mood : null])
+  }, [still, whole, id, who, still ? mood : null])
 
-  return <svg ref={svg} className={whole ? 'nino-whole' : 'nino'} viewBox={whole ? FULL_BOX : FACE_BOX} width={size} height={size} aria-hidden />
+  return <svg ref={svg} className={whole ? 'nino-whole' : 'nino'} viewBox={whole ? FULL_BOX : who.face} width={size} height={size} aria-hidden />
 }

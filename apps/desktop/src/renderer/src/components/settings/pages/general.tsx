@@ -1,3 +1,4 @@
+import { HELPER } from '../../Helper'
 import { useState } from 'react'
 import { LANGS, LANGUAGE_NAMES } from '@harness/core/i18n'
 import type { MessageKey } from '../../../../../shared/i18n/catalog'
@@ -135,11 +136,11 @@ export function AppearancePage({ app, save }: PageProps) {
           <Toggle label={t('shell.look.motion')} value={a.motion} onChange={(v) => save((s) => ((s.appearance.motion = v), s))} />
         </Row>
       </Section>
-      <Section title={EDITION.name}>
+      <Section title={t('shell.look.faces', { nino: EDITION.name, helper: HELPER.name })}>
         <Row label={t('shell.look.move')} hint={t('shell.look.moveHint')}>
           <Toggle label={t('shell.look.move')} value={a.nino.move} onChange={(v) => save((s) => ((s.appearance.nino.move = v), s))} />
         </Row>
-        <Row label={t('shell.look.show')} hint={t('shell.look.showHint')}>
+        <Row label={t('shell.look.show')} hint={t('shell.look.showHint', { helper: HELPER.name })}>
           <Toggle label={t('shell.look.show')} value={a.nino.show} onChange={(v) => save((s) => ((s.appearance.nino.show = v), s))} />
         </Row>
       </Section>

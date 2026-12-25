@@ -418,7 +418,7 @@ export default {
   'settings.model.transcriptionModelHint': 'Ses kayıtlarını metne dönüştürür.',
   'settings.model.changeInStt': '“Konuşmadan metne” bölümünde değiştir',
   'settings.subagents.allow': 'Yardımcı ajanlara izin ver',
-  'settings.subagents.allowHint': 'Ajana task aracını verir. Yardımcı ajanlar aynı izinlere uyar ve maliyetleri sohbete yazılır.',
+  'settings.subagents.allowHint': 'Ajana task aracını verir. Sohbette yardımcı ajanlar {name} olarak görünür. Aynı izinlere uyarlar ve maliyetleri sohbete yazılır.',
   'settings.subagents.model': 'Yardımcı ajan modeli',
   'settings.subagents.modelHint': 'Arama ve araştırma için hızlı, ücretsiz bir model uygundur. Boşsa sohbetin modeli kullanılır.',
   'settings.subagents.canEdit': 'Yardımcı ajanlar düzenleme yapabilsin',

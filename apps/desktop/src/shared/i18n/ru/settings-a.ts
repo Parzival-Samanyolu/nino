@@ -418,7 +418,7 @@ export default {
   'settings.model.transcriptionModelHint': 'Превращает голосовые записи в текст.',
   'settings.model.changeInStt': 'Изменить в разделе «Распознавание речи»',
   'settings.subagents.allow': 'Разрешить субагентов',
-  'settings.subagents.allowHint': 'Даёт агенту инструмент task. Субагенты подчиняются тем же разрешениям, а их стоимость засчитывается чату.',
+  'settings.subagents.allowHint': 'Даёт агенту инструмент task. В чате субагентов представляет {name}. Они подчиняются тем же разрешениям, а их стоимость засчитывается в чат.',
   'settings.subagents.model': 'Модель субагентов',
   'settings.subagents.modelHint': 'Для поиска и исследования подойдёт быстрая бесплатная модель. Если пусто, используется модель чата.',
   'settings.subagents.canEdit': 'Субагенты могут вносить правки',

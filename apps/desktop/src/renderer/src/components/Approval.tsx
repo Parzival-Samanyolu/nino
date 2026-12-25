@@ -9,7 +9,7 @@ const PLAIN: ReadonlySet<string> = new Set(Object.values(ASK_REASON))
 
 interface Props {
   request: PermissionRequest
-  /** Who asks: Nino, or the bot whose chat this is. */
+  /** Who asks: Nino, a helper of hers, or the bot whose chat this is. */
   who: string
   onAnswer: (a: PermissionAnswer) => void
 }
@@ -34,6 +34,8 @@ export function Approval({ request, who, onAnswer }: Props) {
   // Destructive commands come without a rule to remember: they can only be allowed once.
   const oneTime = !request.suggestedRule
   const bash = request.tool === 'bash'
+  // A helper's card already names him and his job.
+  const why = request.callId.includes('/') ? request.reason.replace(/^Subagent ".*?": /s, '') : request.reason
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && e.shiftKey && !oneTime) {
@@ -63,7 +65,7 @@ export function Approval({ request, who, onAnswer }: Props) {
           </button>
         </div>
       </div>
-      {!PLAIN.has(request.reason) && <p className="approval-why">{request.reason}</p>}
+      {!PLAIN.has(why) && <p className="approval-why">{why}</p>}
       {!bash && <Preview tool={request.tool} input={input} subject={request.subject} />}
       <div className="approval-foot muted small">
         {!oneTime && <span>{rich(t('shell.approval.alwaysCovers'), { rule: <code>{request.suggestedRule}</code> })}</span>}

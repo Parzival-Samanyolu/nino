@@ -418,7 +418,7 @@ export default {
   'settings.model.transcriptionModelHint': 'Səs yazılarını mətnə çevirir.',
   'settings.model.changeInStt': '“Nitqdən mətnə” bölməsində dəyiş',
   'settings.subagents.allow': 'Köməkçi agentlərə icazə ver',
-  'settings.subagents.allowHint': 'Agentə task alətini verir. Köməkçi agentlər eyni icazələrə tabedir, xərcləri söhbətin hesabına yazılır.',
+  'settings.subagents.allowHint': 'Agentə task alətini verir. Söhbətdə köməkçi agentlər {name} kimi görünür. Eyni icazələrə tabedirlər, xərcləri söhbətin hesabına yazılır.',
   'settings.subagents.model': 'Köməkçi agentin modeli',
   'settings.subagents.modelHint': 'Axtarış və araşdırma üçün sürətli pulsuz model uyğundur. Boş olduqda söhbətin modeli işlədilir.',
   'settings.subagents.canEdit': 'Köməkçi agentlər redaktə edə bilsin',

@@ -709,6 +709,31 @@
   margin-bottom: 14px;
 }
 
+/* Nino, and a helper facing her while he works. */
+.faces {
+  display: flex;
+  flex: none;
+}
+.faces > :nth-child(2) {
+  margin-left: -7px;
+}
+.tool.helper .tool-head {
+  gap: 10px;
+  min-height: 46px;
+  padding-left: 9px;
+}
+.helper-name {
+  font-weight: 600;
+}
+.helper-note {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.84em;
+}
+.tool.helper .tool-subject {
+  font-family: inherit;
+}
+
 /* A run of reads in one line. */
 .assistant > .reads {
   max-width: 560px;

@@ -4,6 +4,7 @@ import type { LiveState } from '../App'
 import { useAway, useListening } from '../lib/motion'
 import type { NinoMood } from '../lib/nino'
 import { useT } from '../lib/i18n'
+import { HELPER, HelperFace } from './Helper'
 import { Nino } from './Nino'
 
 interface Props {
@@ -56,6 +57,7 @@ export function StatusLine({ app, live, waiting }: Props) {
   const ears = listening && !app.running && !waiting
   if (!app.running && !waiting && !after && !ears) return null
   const tool = Object.values(live.tools).find((x) => !x.done)
+  const helping = Object.values(live.tools).filter((x) => !x.done && x.name === 'task').length
   const mood: NinoMood = waiting ? 'idle' : app.running ? (live.streamText && !live.status ? 'talking' : 'thinking') : ears ? 'listening' : away ? 'sleepy' : (after ?? 'idle')
   const text =
     waiting === 'approval'
@@ -65,7 +67,7 @@ export function StatusLine({ app, live, waiting }: Props) {
         : app.running
           ? tool
             ? tool.name === 'task'
-              ? t('chat.live.subagent')
+              ? t('chat.live.helper', { name: HELPER.name, count: helping })
               : t('chat.live.running', { tool: tool.name })
             : live.status
               ? t(live.status.key, live.status.vars)
@@ -77,7 +79,11 @@ export function StatusLine({ app, live, waiting }: Props) {
   return (
     <div className="status-line">
       {show ? (
-        <Nino size={38} mood={mood} move={move} />
+        <span className="faces">
+          <Nino size={38} mood={mood} move={move} />
+          {/* He faces her, so they stand side by side while he works. */}
+          {helping > 0 && <HelperFace size={38} state={waiting ? 'awaiting' : 'running'} move={move} />}
+        </span>
       ) : (
         app.running && (
           <span className="dots" aria-hidden>

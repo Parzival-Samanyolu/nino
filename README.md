@@ -62,7 +62,7 @@ The CLI's Markdown, code and diff display uses components from [Gemini CLI](http
 
 - **Claude Code-style loop:** tools for read, edit (exact-match replace), write, list, glob, grep, shell, web search, web fetch, a todo list, and pictures, speech and video. A diff for every edit, live streaming, Stop / Esc, resumable chats.
 - **Model switching:** ⌘/Ctrl+K, even mid-conversation. Opens on free models only by default; favorites and recents on top; sort by newest, name, context or price. The default model is `openrouter/free`.
-- **Subagents:** wide searches and independent jobs go to subagents with a fresh context, in parallel. Only their reports come back. Set their model, how many run at once, and whether they may edit.
+- **Subagents:** wide searches and independent jobs go to Ali, who starts each one as a subagent with a fresh context, in parallel. Only their reports come back. Set their model, how many run at once, and whether they may edit.
 - **Memory:** `remember` / `forget` tools keep facts across chats. Review or delete them in **Settings › Agent › Memory**.
 - **Context compaction:** long chats are summarized when the window fills. `AGENTS.md`, `HARNESS.md` and `CLAUDE.md` project instructions load automatically.
 - **Projects:** each has a name, a description, instructions, files, its own memory and its chats, on a page of its own. The code folder is optional. Folders you had open before version 6 became projects by themselves, with every chat.
