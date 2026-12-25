@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { AgentEvent } from '../../../shared/ipc'
 import { api } from '../lib/api'
+import { isStill } from '../lib/motion'
 
 /** A one-off pose on top of a face's mood: lean in when work starts, look up for an answer, nod when it worked. */
 export type BotReaction = 'lean' | 'lookup' | 'nod'
@@ -71,8 +72,6 @@ const off = typeof api?.onEvent === 'function' ? api.onEvent((ev) => {
 }) : undefined
 if (off) (import.meta as { hot?: { dispose(cb: () => void): void } }).hot?.dispose(off)
 
-const stillPoses = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-
 /**
  * The reaction a bot's face shows now. `sessions` are the chats it works in; `awaiting` is true while
  * one of them waits on an approval or a question.
@@ -96,7 +95,7 @@ export function useBotReaction(sessions: readonly string[], awaiting: boolean): 
   const at = latest?.seq
   useEffect(() => {
     if (!kind || !at) return
-    const timer = setTimeout(() => setSpent(at), stillPoses() ? STILL_MS : HOLD_MS[kind])
+    const timer = setTimeout(() => setSpent(at), isStill() ? STILL_MS : HOLD_MS[kind])
     return () => clearTimeout(timer)
   }, [kind, at])
 

@@ -3,8 +3,6 @@ import type { Message } from '@harness/core/i18n'
 /** The Media tab, media previews in chats, and Settings › Tools › Media. */
 export default {
   'media.panel.hint': 'Make pictures, edits, speech and video with your providers’ keys. Each one costs money.',
-  'media.title': 'Media',
-  'media.kinds': 'Kinds of media',
   'media.close': 'Back to chat',
   'media.kind.image': 'Picture',
   'media.kind.edit': 'Edit picture',

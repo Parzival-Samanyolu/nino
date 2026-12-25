@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { AppState, ModelRef, Settings, UpdateStatus } from '../../../../shared/ipc'
+import { ModelLogo } from '../ProviderLogo'
 import { modelLabel } from '../../lib/format'
 import { useT } from '../../lib/i18n'
 import { ModelPicker } from '../ModelPicker'
@@ -67,6 +68,7 @@ export function ModelChoice({
   return (
     <div className="inline">
       <button className="btn" onClick={() => setOpen(true)}>
+        {value && <ModelLogo modelId={value.modelId} providerId={value.providerId} size={17} />}
         {value ? refText(value) : empty}
       </button>
       {value && !required && (

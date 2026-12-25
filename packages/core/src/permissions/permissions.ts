@@ -1,3 +1,4 @@
+import { ASK_REASON } from './reasons.js'
 import path from 'node:path'
 import type { PermissionMode } from '../types.js'
 import { destructiveReason, outsideWriteReason } from './destructive.js'
@@ -73,13 +74,6 @@ export function ruleFor(tool: Tool, subject: string): string {
 }
 
 /** Why a tool asks, shown on the approval prompt. */
-const ASK_REASON: Record<ToolKind, string> = {
-  read: 'Reads outside the usual rules.',
-  edit: 'Modifies files.',
-  exec: 'Runs a shell command.',
-  network: 'Acts on the web.',
-  other: 'Runs a tool that can make changes.',
-}
 
 /** What the user types to turn AFK mode on. */
 export const AFK_PHRASE = 'I will not be at my computer'

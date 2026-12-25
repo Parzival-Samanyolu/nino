@@ -20,7 +20,8 @@
     "./speech": "./src/voice/speech-text.ts",
     "./i18n": "./src/i18n/index.ts",
     "./stats": "./src/usage/stats-entry.ts",
-    "./media": "./src/media/types.ts"
+    "./media": "./src/media/types.ts",
+    "./ask-reasons": "./src/permissions/reasons.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

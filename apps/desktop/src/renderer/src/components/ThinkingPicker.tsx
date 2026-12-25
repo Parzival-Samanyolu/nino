@@ -16,6 +16,18 @@ const EFFORT_LABELS: Record<ReasoningEffort, MessageKey> = {
   max: 'chat.thinking.effort.max',
 }
 
+/** Five bars, filled up to the level. */
+function EffortBars({ level }: { level: ReasoningEffort | null }) {
+  const n = level ? EFFORT_LEVELS.indexOf(level) : -1
+  return (
+    <span className={`effort ${level ? '' : 'auto'}`} aria-hidden>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <i key={i} className={i <= n ? 'on' : ''} />
+      ))}
+    </span>
+  )
+}
+
 interface Props {
   app: AppState
   model: ModelRef
@@ -102,6 +114,7 @@ export function ThinkingPicker({ app, model, onState, onError }: Props) {
         title={`${t('chat.thinking.chip', { level: label })}\n${t('chat.thinking.chipTitle')}`}
         onClick={() => setOpen((v) => !v)}
       >
+        <EffortBars level={effort} />
         <span className="thinking-label">{t('chat.thinking.chip', { level: label })}</span>
         {speed !== 'standard' && <span className="fast-tag">· {t(speed === 'fast' ? 'chat.thinking.fast' : 'chat.thinking.batch')}</span>}
         <AppIcon name="down" size={14} />
@@ -121,6 +134,7 @@ export function ThinkingPicker({ app, model, onState, onError }: Props) {
                   onClick={() => save((x) => (x.reasoningEffort = l ?? undefined))}
                 >
                   <span className="check" aria-hidden>{on ? '✓' : ''}</span>
+                  <EffortBars level={l} />
                   {l ? t(EFFORT_LABELS[l]) : t('chat.thinking.default')}
                   {!l && (
                     <span className="muted small">

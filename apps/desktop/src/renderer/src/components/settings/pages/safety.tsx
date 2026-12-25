@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../../../lib/api'
 import { useT } from '../../../lib/i18n'
 import { modes } from '../../Composer'
-import { ListField, NumberField, Row, Section, TextField, Toggle } from '../../fields'
+import { ListField, NumberField, Row, Section, Segmented, TextField, Toggle } from '../../fields'
 import type { PageProps } from '../common'
 import { rich } from '../../../lib/rich'
 
@@ -18,13 +18,7 @@ export function SafetyPage({ app, save, onState, onError }: PageProps) {
     <>
       <Section title={t('settings.safety.permissionMode')}>
         <Row label={t('settings.safety.defaultMode')} search="Default mode" hint={t('settings.safety.defaultModeHint', { hint: modes(t).find((m) => m.id === p.mode)?.hint ?? '' })}>
-          <div className="modes large" role="radiogroup" aria-label={t('settings.safety.defaultModeLabel')}>
-            {modes(t).map((m) => (
-              <button key={m.id} role="radio" aria-checked={p.mode === m.id} className={`mode mode-${m.id} ${p.mode === m.id ? 'on' : ''}`} onClick={() => save((s) => ((s.permissions.mode = m.id), s))}>
-                {m.label}
-              </button>
-            ))}
-          </div>
+          <Segmented label={t('settings.safety.defaultModeLabel')} value={p.mode} options={modes(t).map((m) => ({ value: m.id, label: m.label }))} onChange={(v) => save((s) => ((s.permissions.mode = v), s))} />
         </Row>
       </Section>
       <Section title={t('settings.safety.guards')}>

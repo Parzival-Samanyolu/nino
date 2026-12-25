@@ -28,6 +28,7 @@ import { I18nProvider, useT } from './lib/i18n'
 import { makeT, type Vars } from '@harness/core/i18n'
 import { CATALOGS, type MessageKey } from '../../shared/i18n/catalog'
 import { errorInfo, errorText } from './lib/errors'
+import { changeTheme, setMotion } from './lib/motion'
 import { MediaStudio } from './components/MediaStudio'
 import type { MediaKind } from '@harness/core/media'
 
@@ -360,8 +361,10 @@ export function App() {
     if (!appearance) return
     const root = document.documentElement
     const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => (root.dataset.theme = appearance.theme === 'system' ? (media.matches ? 'dark' : 'light') : appearance.theme)
+    setMotion(appearance.motion)
+    const apply = () => changeTheme(appearance.theme === 'system' ? (media.matches ? 'dark' : 'light') : appearance.theme)
     apply()
+    root.dataset.ready = ''
     root.dataset.density = appearance.density
     root.dataset.diff = appearance.diffColors ? 'color' : 'plain'
     root.dataset.platform = app?.platform
@@ -569,6 +572,7 @@ export function App() {
               <>
                 {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, onBottom: toggleBottom, onRight: toggleRight }} onProject={openProject} bare={bots} />}
                 <Chat
+                  key={sessionId}
                   app={app}
                   live={live}
                   onDismiss={dismiss}

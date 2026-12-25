@@ -27,3 +27,9 @@ export function MakerLogo({ modelId, providerId, size = 14 }: { modelId: string;
   if (!maker || maker === (ALIASES[providerId] ?? providerId)) return null
   return <ProviderLogo id={maker} size={size} letter={false} />
 }
+
+/** A model's own logo: its maker's, or the provider's when the maker isn't known. */
+export function ModelLogo({ modelId, providerId, size = 18 }: { modelId: string; providerId: string; size?: number }) {
+  const maker = modelMaker(modelId)
+  return <ProviderLogo id={maker && LOGOS[ALIASES[maker] ?? maker] ? maker : providerId} size={size} />
+}

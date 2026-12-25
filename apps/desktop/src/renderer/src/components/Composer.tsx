@@ -11,7 +11,7 @@ import { ThinkingPicker } from './ThinkingPicker'
 import { moaOn, moaReady } from '@harness/core/moa'
 import { activeBot } from '@harness/core/bots'
 import { useFormat, useT } from '../lib/i18n'
-import { AppIcon } from './icons'
+import { AppIcon, type AppIconName } from './icons'
 import { Menu } from './Menu'
 
 type T = ReturnType<typeof useT>['t']
@@ -41,6 +41,8 @@ let sent: string[] = []
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/
 
 /** Descriptions of the built-in slash commands (main sends them in English). */
+const MODE_ICONS: Record<PermissionMode, AppIconName> = { ask: 'shield', acceptEdits: 'pencil', plan: 'plan', auto: 'bolt' }
+
 const BUILTIN_DESCRIPTIONS = { compact: 'chat.slash.compact', clear: 'chat.slash.clear', model: 'chat.slash.model', mode: 'chat.slash.mode', undo: 'chat.slash.undo' } as const
 
 function readAsDataUrl(file: File): Promise<string> {
@@ -300,6 +302,8 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
   const ready = model ? app.ready[model.providerId] : false
   const moa = app.settings.moa
   const mixing = moaOn(app.settings, app.session?.meta)
+  const sentAt = useRef(-1e9)
+  const stopping = app.running && !(lobby !== undefined && !!text.trim())
 
   return (
     <div className="composer">
@@ -382,9 +386,12 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
               </Menu>
               <button className="chip model-chip" onClick={onOpenPicker} title={[t('chat.composer.switchModel', { key: app.platform === 'darwin' ? '⌘K' : 'Ctrl+K' }), model && `${model.providerId} · ${t(ready ? 'chat.composer.providerReady' : 'chat.composer.providerSetup')}`].filter(Boolean).join('\n')}>
                 {!ready && <span className="dot bad" role="img" aria-label={t('chat.composer.providerSetup')} />}
-                {model && <ProviderLogo id={model.providerId} size={15} />}
-                {model && <MakerLogo modelId={model.modelId} providerId={model.providerId} size={15} />}
-                <span className="model-chip-name">{model ? modelLabel(model.modelId) : t('chat.composer.pickModel')}</span>
+                {/* Keyed: a new model's logo and name pop in. */}
+                <span key={model ? `${model.providerId}:${model.modelId}` : ''} className="model-chip-in">
+                  {model && <ProviderLogo id={model.providerId} size={17} />}
+                  {model && <MakerLogo modelId={model.modelId} providerId={model.providerId} size={17} />}
+                  <span className="model-chip-name">{model ? modelLabel(model.modelId) : t('chat.composer.pickModel')}</span>
+                </span>
                 <AppIcon name="down" size={14} />
               </button>
               {model && <ThinkingPicker app={app} model={model} onState={onState} onError={onError} />}
@@ -394,9 +401,12 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
                 label={t('chat.composer.mode')}
                 title={t('chat.composer.modeTitle')}
                 className={`chip mode-chip mode-${app.mode}`}
-                items={MODE_LIST.map((m) => ({ id: m.id, kind: 'radio', checked: app.mode === m.id, label: m.label, hint: m.hint, onSelect: () => void api.agent.setMode(m.id).then(onState, onError) }))}
+                items={MODE_LIST.map((m) => ({ id: m.id, kind: 'radio', checked: app.mode === m.id, icon: MODE_ICONS[m.id], label: m.label, hint: m.hint, onSelect: () => void api.agent.setMode(m.id).then(onState, onError) }))}
               >
-                {MODE_LIST.find((m) => m.id === app.mode)?.label}
+                <span key={app.mode} className="mode-chip-in">
+                  <AppIcon name={MODE_ICONS[app.mode]} size={16} />
+                  {MODE_LIST.find((m) => m.id === app.mode)?.label}
+                </span>
                 <AppIcon name="down" size={14} />
               </Menu>
               {mixing && (
@@ -414,15 +424,25 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
           )}
           </div>
           <MicButton app={app} onText={(said) => onVoice.current(said)} onError={onError} />
-          {app.running && !(lobby !== undefined && text.trim()) ? (
-            <button className="send stop" onClick={() => api.agent.stop()} aria-label={t('common.stop')} title={`${t('common.stop')} (Esc)`}>
-              <AppIcon name="stop" />
-            </button>
-          ) : (
-            <button className="send" disabled={!text.trim() && !attachments.length} onClick={() => submit()} aria-label={t('chat.composer.send')} title={app.running ? t('chat.composer.interrupt') : t('chat.composer.send')}>
+          {/* One button that turns from send into stop, so the change can move. */}
+          <button
+            className={`send ${stopping ? 'stop' : ''}`}
+            disabled={!stopping && !text.trim() && !attachments.length}
+            onClick={() => {
+              if (!stopping) return void ((sentAt.current = performance.now()), submit())
+              // The second click of a double click on send isn't a stop.
+              if (performance.now() - sentAt.current > 450) api.agent.stop()
+            }}
+            aria-label={t(stopping ? 'common.stop' : 'chat.composer.send')}
+            title={stopping ? `${t('common.stop')} (Esc)` : app.running ? t('chat.composer.interrupt') : t('chat.composer.send')}
+          >
+            <span className="send-icon">
               <AppIcon name="send" size={22} />
-            </button>
-          )}
+            </span>
+            <span className="send-icon stop-icon">
+              <AppIcon name="stop" />
+            </span>
+          </button>
         </div>
       </div>
     </div>

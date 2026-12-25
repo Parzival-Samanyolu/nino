@@ -22,6 +22,11 @@ export function perMillion(perToken?: number, free = 'free'): string {
   return m === 0 ? free : `$${m < 1 ? m.toFixed(2) : m.toFixed(m < 10 ? 2 : 0)}`
 }
 
+/** A path with the home folder as ~. For showing only. */
+export function tilde(p: string, home: string): string {
+  return home && (p === home || p.startsWith(`${home}/`) || p.startsWith(`${home}\\`)) ? `~${p.slice(home.length)}` : p
+}
+
 export function basename(p: string): string {
   return p.split(/[\\/]/).filter(Boolean).pop() ?? p
 }

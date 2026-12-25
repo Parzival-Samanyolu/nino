@@ -10,7 +10,10 @@ import { BotHeader } from './BotHeader'
 import { LobbyView } from './LobbyView'
 import { Question } from './Question'
 import { ProviderLogo } from './ProviderLogo'
-import { basename, modelLabel } from '../lib/format'
+import { basename, modelLabel, tilde } from '../lib/format'
+import { useListening, useAway } from '../lib/motion'
+import { Count } from './Count'
+import { Fold } from './Fold'
 import { AppIcon } from './icons'
 import { Nino } from './Nino'
 import { Notices } from './Notices'
@@ -127,6 +130,20 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
     setAway(false)
   }, [session?.meta.id])
 
+  // Things that grow (a card folding open, a picture loading) keep the bottom in view too.
+  const inner = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = scroller.current
+    if (!el || !inner.current) return
+    const watcher = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight
+    })
+    watcher.observe(inner.current)
+    return () => watcher.disconnect()
+  }, [])
+  // Messages that were here when the chat opened just show; later ones move in (App keys this by chat).
+  const [oldCount] = useState(session?.messages.length ?? 0)
+
   const messages = session?.messages
   // Rebuilt only when history changes, so memoized rows skip re-rendering while text streams in.
   // Keyed by the asking message's index too: providers reuse call ids ("call_0") across turns.
@@ -203,7 +220,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
       {bot && (
         <BotHeader app={app} bot={bot} running={app.running} talking={talking} awaiting={!!approval || !!question} onState={onState} onError={onError} onEditBot={onEditBot} />
       )}
-      <div className="chat-inner">
+      <div className="chat-inner" ref={inner}>
         {bot && !botOn && (
           <div className="notice notice-warn" role="status">
             <span>{t('chat.bot.off')}</span>
@@ -241,6 +258,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
               <UserBubble
                 key={i}
                 index={i}
+                fresh={i >= oldCount}
                 message={m}
                 laterChanges={!app.running && !m.synthetic ? turns.changedFrom(i) : 0}
                 onEdit={app.running || m.synthetic ? undefined : onEdit}
@@ -256,6 +274,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
                 speakAs={chatVoice}
                 voices={botVoices}
                 message={m}
+                fresh={i >= oldCount}
                 parts={parts?.get(i)}
                 who={who}
                 index={i}
@@ -308,11 +327,13 @@ function EmptyChat({ app, project }: { app: AppState; project?: string }) {
   const { t } = useT()
   const cmds = app.extensions.commands.filter((c) => c.source !== 'builtin')
   const { show, move } = app.settings.appearance.nino
+  const away = useAway()
+  const listening = useListening()
   return (
     <div className="empty">
-      {show && <Nino whole size={200} move={move} />}
+      {show && <Nino whole size={200} move={move} mood={listening ? 'listening' : away ? 'sleepy' : 'idle'} />}
       <h2>{project ? t('shell.empty.inProject', { name: project }) : t('chat.empty.title')}</h2>
-      {app.workspace && !app.ownFolder && <p className="muted">{rich(t('shell.empty.folder'), { folder: <code>{app.workspace}</code> })}</p>}
+      {app.workspace && !app.ownFolder && <p className="muted">{rich(t('shell.empty.folder'), { folder: <code>{tilde(app.workspace, app.home)}</code> })}</p>}
       <ul className="tips">
         <li>
           <kbd>{app.platform === 'darwin' ? '⌘K' : 'Ctrl+K'}</kbd> {t('chat.empty.tipModel')} · <kbd>/</kbd> {t('chat.empty.tipCommands')} · <kbd>Esc</kbd> {t('chat.empty.tipStop')}
@@ -395,11 +416,14 @@ function UndoBar({ turn, cwd, running, onUndo }: { turn: TurnChanges; cwd: strin
 const UserBubble = memo(function UserBubble({
   message,
   index,
+  fresh,
   laterChanges,
   onEdit,
 }: {
   message: UserMessage
   index: number
+  /** Arrived while the chat was open: moves in. */
+  fresh: boolean
   laterChanges: number
   onEdit?: (index: number, text: string, revert: boolean) => void
 }) {
@@ -424,7 +448,7 @@ const UserBubble = memo(function UserBubble({
   const files = message.files ?? []
   const images = message.images ?? []
   return (
-    <div className="user-turn">
+    <div className={`user-turn ${fresh ? 'fresh' : ''}`}>
       {(files.length > 0 || images.length > 0) && (
         <div className="user-attachments">
           {images.map((img, i) => (
@@ -503,6 +527,8 @@ const UserBubble = memo(function UserBubble({
 
 const AssistantMessage = memo(function AssistantMessage(props: {
   message: AssistantMessageT
+  /** Arrived while the chat was open: its cards move in (its text was there already, streaming). */
+  fresh: boolean
   /** Its tool calls as cards and folded reads; left out when every call shows as a card. */
   parts?: Part[]
   /** Who asks for approvals: Nino, or the chat's bot. */
@@ -540,6 +566,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
         denied={denied.has(c.id) || tools[c.id]?.denied}
         expandDefault={props.expandDefault}
         who={props.who}
+        fresh={props.fresh}
         approval={approval && owns(c.id, approval.request) ? approval : undefined}
         question={question?.request.callId === c.id ? question : undefined}
         onRevertFile={file && checkpoint ? () => confirm(t('chat.revert.confirmFile', { name: base(file) })) && onRevert(checkpoint.at, file) : undefined}
@@ -550,7 +577,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   // A message whose reads joined an earlier line has nothing left to show.
   if (!parts.length && !m.content && !m.moa && !(m.reasoning && props.showReasoning)) return null
   return (
-    <div className="assistant">
+    <div className={`assistant ${props.fresh ? 'fresh' : ''}`}>
       {m.reasoning && props.showReasoning && <Reasoning text={m.reasoning} />}
       {m.content && <Markdown text={m.content} />}
       {m.moa && <MixedFrom info={m.moa} />}
@@ -588,12 +615,16 @@ function Reads({ calls, tools, results, denied, card }: { calls: { call: ToolCal
     <div className={`reads ${open ? 'open' : ''}`}>
       <button className="reads-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="reads-glyph">{running ? <span className="spinner" aria-hidden /> : <AppIcon name="check" />}</span>
-        <span className="reads-what">{what || t('shell.reads.files', { count: calls.length })}</span>
+        <span key={calls.length} className="reads-what">{what || t('shell.reads.files', { count: calls.length })}</span>
         <span className="muted ellipsis reads-names">{rest > 0 ? t('shell.reads.more', { names: listed, count: rest }) : listed}</span>
         {failed > 0 && <span className="reads-failed">{t('shell.reads.failed', { count: failed })}</span>}
-        <AppIcon name={open ? 'down' : 'right'} size={18} />
+        <span className="turns">
+          <AppIcon name="right" size={18} />
+        </span>
       </button>
-      {open && <div className="reads-list">{calls.map((c) => card(c.call, c.at))}</div>}
+      <Fold open={open}>
+        <div className="reads-list">{calls.map((c) => card(c.call, c.at))}</div>
+      </Fold>
     </div>
   )
 }
@@ -724,6 +755,7 @@ const ToolCard = memo(function ToolCard(props: {
   denied?: boolean
   expandDefault: boolean
   who: string
+  fresh: boolean
   approval?: { request: PermissionRequest; onAnswer: (a: PermissionAnswer) => void }
   question?: { request: QuestionRequest; onAnswer: (text: string) => void }
   onRevertFile?: () => void
@@ -766,7 +798,12 @@ const ToolCard = memo(function ToolCard(props: {
                   {t('shell.tool.changed', { file: base(diff.path) })}
                 </span>
                 <span className="diffstat">
-                  <span className="add">+{diff.added}</span> <span className="del">−{diff.removed}</span>
+                  <span className="add">
+                    +<Count value={diff.added} from={props.fresh ? 0 : undefined} />
+                  </span>{' '}
+                  <span className="del">
+                    −<Count value={diff.removed} from={props.fresh ? 0 : undefined} />
+                  </span>
                 </span>
                 <span className="spacer" />
               </>
@@ -786,7 +823,7 @@ const ToolCard = memo(function ToolCard(props: {
         </div>
       )}
       {approval && <Approval key={approval.request.callId} request={approval.request} who={props.who} onAnswer={approval.onAnswer} />}
-      {open && !approval && (
+      <Fold open={open && !approval}>
         <div className="tool-body">
           {diff ? (
             <DiffView patch={diff.patch} />
@@ -808,7 +845,7 @@ const ToolCard = memo(function ToolCard(props: {
             </>
           )}
         </div>
-      )}
+      </Fold>
       {!open && !approval && pending && live?.progress && <pre className="tool-output tail">{live.progress.split('\n').slice(-4).join('\n')}</pre>}
       {media && <MediaPreview view={media} />}
     </div>
@@ -862,7 +899,7 @@ export function DiffView({ patch }: { patch: string }) {
         const note = l.startsWith('\\')
         const n = note ? '' : kind === 'del' ? before++ : kind === 'add' ? after++ : (before++, after++)
         return (
-          <div key={i} className={`d-${kind}`}>
+          <div key={i} className={`d-${kind}`} style={{ '--i': Math.min(i, 16) } as React.CSSProperties}>
             <span className="d-n" aria-hidden>
               {n}
             </span>
@@ -885,7 +922,7 @@ function Todos({ todos }: { todos: { content: string; status: string }[] }) {
       </div>
       {todos.map((x, i) => (
         <div key={i} className={`todo todo-${x.status}`}>
-          <span className="todo-box">{x.status === 'completed' ? '✓' : x.status === 'in_progress' ? '▸' : ''}</span>
+          <span key={x.status} className="todo-box">{x.status === 'completed' ? '✓' : x.status === 'in_progress' ? '▸' : ''}</span>
           {x.content}
         </div>
       ))}

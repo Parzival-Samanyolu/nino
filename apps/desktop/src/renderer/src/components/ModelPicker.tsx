@@ -3,7 +3,8 @@ import type { AppState, ModelInfo, ModelRef, Settings } from '../../../shared/ip
 import { displayName, matchesQuery, passesFilters, sortModels } from '@harness/core/catalog'
 import { api } from '../lib/api'
 import { perMillion, tokens } from '../lib/format'
-import { MakerLogo, ProviderLogo } from './ProviderLogo'
+import { AppIcon } from './icons'
+import { ModelLogo, ProviderLogo } from './ProviderLogo'
 import { useT } from '../lib/i18n'
 import { errorText } from '../lib/errors'
 
@@ -155,7 +156,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
   return (
     <div className="overlay" onMouseDown={onClose}>
       <div
-        className="picker"
+        className={`picker ${q ? 'searching' : ''}`}
         ref={dialog}
         role="dialog"
         aria-modal="true"
@@ -218,10 +219,10 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
                       title={t(r.collapsed ? 'chat.picker.showGroup' : 'chat.picker.hideGroup', { provider: r.header })}
                       onClick={() => savePicker({ collapsed: r.collapsed ? picker.collapsed.filter((x) => x !== id) : [...picker.collapsed, id] })}
                     >
-                      <span className="fold-caret" aria-hidden>
-                        {r.collapsed ? '▸' : '▾'}
+                      <span className="fold-caret turns" aria-hidden>
+                        <AppIcon name="right" size={14} />
                       </span>
-                      <ProviderLogo id={id} name={r.header} />
+                      <ProviderLogo id={id} name={r.header} size={16} />
                       <span>{r.header}</span>
                     </button>
                   ) : (
@@ -264,8 +265,10 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
                 >
                   ★
                 </button>
+                <span className="picker-logo">
+                  <ModelLogo modelId={m.id} providerId={m.providerId} size={20} />
+                </span>
                 <span className="picker-name" title={m.id} data-current={isCur ? t('chat.picker.currentMark') : undefined}>
-                  <MakerLogo modelId={m.id} providerId={m.providerId} size={13} />
                   {displayName(m)}
                   <span className="muted picker-id"> {m.id}</span>
                   {r.section !== 'all' && (

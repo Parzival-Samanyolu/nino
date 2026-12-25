@@ -3,6 +3,7 @@ import type { AppState } from '../../../shared/ipc'
 import { api } from '../lib/api'
 import { Listener, MicNotOpenError } from '../lib/listen'
 import { speaker, speakerFor } from '../lib/speech'
+import { setListening } from '../lib/motion'
 import { recordingToWav } from '../lib/wav'
 import { useT } from '../lib/i18n'
 import type { MessageKey } from '../../../shared/i18n/catalog'
@@ -55,6 +56,12 @@ export function HandsFree({ app, send, onError, control }: Props) {
     setPhase('off')
     setLevel(0)
   }
+
+  const hears = phase === 'listening' || phase === 'hearing'
+  useEffect(() => {
+    setListening(hears)
+    return () => setListening(false)
+  }, [hears])
 
   // Leaving the chat, or the voice engine going away, ends it.
   useEffect(() => stop, [sessionId])

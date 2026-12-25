@@ -3,8 +3,6 @@ import type en from '../en/media'
 
 export default {
   'media.panel.hint': 'Sağlayıcılarınızın anahtarlarıyla görsel, düzenleme, ses ve video oluşturun. Her biri ücretlidir.',
-  'media.title': 'Medya',
-  'media.kinds': 'Medya türleri',
   'media.close': 'Sohbete dön',
   'media.kind.image': 'Görsel',
   'media.kind.edit': 'Görseli düzenle',

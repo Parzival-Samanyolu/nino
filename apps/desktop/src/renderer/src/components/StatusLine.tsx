@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppState } from '../../../shared/ipc'
 import type { LiveState } from '../App'
+import { useAway, useListening } from '../lib/motion'
 import type { NinoMood } from '../lib/nino'
 import { useT } from '../lib/i18n'
 import { Nino } from './Nino'
@@ -12,31 +13,50 @@ interface Props {
   waiting: 'approval' | 'question' | null
 }
 
-/** How long she stays after a turn ends, happy or worried. */
+/** How long she stays after a turn ends, happy or worried; longer when she celebrates. */
 const LINGER = 4000
+const PARTY = 5200
+/** A turn this long, or that changed this many files, or finished a plan of this many steps, is a big job. */
+const BIG_MS = 60_000
+const BIG_FILES = 3
+const BIG_STEPS = 3
+
+type After = 'happy' | 'worried' | 'celebrating'
 
 /** Nino above the message box while the chat works: what she's doing, and a face to match. */
 export function StatusLine({ app, live, waiting }: Props) {
   const { t } = useT()
-  const id = app.session?.meta.id
+  const away = useAway()
+  const listening = useListening()
+  const session = app.session
+  const id = session?.meta.id
   const failed = live.notices.at(-1)?.level === 'error'
-  const [after, setAfter] = useState<'happy' | 'worried' | null>(null)
-  const was = useRef({ id, running: app.running })
+  const [after, setAfter] = useState<After | null>(null)
+  const was = useRef({ id, running: app.running, since: performance.now() })
   useEffect(() => {
     const before = was.current
-    was.current = { id, running: app.running }
+    was.current = { id, running: app.running, since: before.id === id && before.running === app.running ? before.since : performance.now() }
     if (before.id !== id || app.running) return setAfter(null)
     if (!before.running) return
-    setAfter(failed ? 'worried' : 'happy')
-    const timer = setTimeout(() => setAfter(null), LINGER)
-    return () => clearTimeout(timer)
-    // `failed` is read when the turn ends; a notice dismissed later doesn't change her face.
+    const lastAsk = session?.messages.findLastIndex((m) => m.role === 'user' && !m.synthetic) ?? -1
+    const files = Object.keys(session?.checkpoints.find((c) => c.at === lastAsk)?.files ?? {}).length
+    const plan = session?.todos ?? []
+    const big = performance.now() - before.since > BIG_MS || files >= BIG_FILES || (plan.length >= BIG_STEPS && plan.every((x) => x.status === 'completed'))
+    setAfter(failed ? 'worried' : big ? 'celebrating' : 'happy')
+    // The rest is read when the turn ends; a notice dismissed later doesn't change her face.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, app.running])
+  // She leaves after a moment, or once you are back to see how it went.
+  useEffect(() => {
+    if (!after || away) return
+    const timer = setTimeout(() => setAfter(null), after === 'celebrating' ? PARTY : LINGER)
+    return () => clearTimeout(timer)
+  }, [after, away])
 
-  if (!app.running && !waiting && !after) return null
+  const ears = listening && !app.running && !waiting
+  if (!app.running && !waiting && !after && !ears) return null
   const tool = Object.values(live.tools).find((x) => !x.done)
-  const mood: NinoMood = waiting ? 'idle' : app.running ? (live.streamText && !live.status ? 'talking' : 'thinking') : (after ?? 'idle')
+  const mood: NinoMood = waiting ? 'idle' : app.running ? (live.streamText && !live.status ? 'talking' : 'thinking') : ears ? 'listening' : away ? 'sleepy' : (after ?? 'idle')
   const text =
     waiting === 'approval'
       ? t('shell.status.waiting')
@@ -50,7 +70,9 @@ export function StatusLine({ app, live, waiting }: Props) {
             : live.status
               ? t(live.status.key, live.status.vars)
               : t(live.streamText ? 'shell.status.writing' : 'shell.status.thinking')
-          : t(after === 'worried' ? 'shell.status.failed' : 'common.done')
+          : ears
+            ? t('chat.handsfree.listening')
+            : t(after === 'worried' ? 'shell.status.failed' : 'common.done')
   const { show, move } = app.settings.appearance.nino
   return (
     <div className="status-line">
@@ -65,8 +87,8 @@ export function StatusLine({ app, live, waiting }: Props) {
           </span>
         )
       )}
-      {/* Announced by the chat's own live region. */}
-      <span className="muted" aria-hidden={app.running || !!waiting}>
+      {/* Announced by the chat's own live region. Keyed by the kind of work, so a counter in it doesn't jump. */}
+      <span key={live.status && app.running && !tool ? live.status.key : text} className={`status-text muted ${app.running && !waiting ? 'busy' : ''}`} aria-hidden={app.running || !!waiting}>
         {text}
       </span>
     </div>

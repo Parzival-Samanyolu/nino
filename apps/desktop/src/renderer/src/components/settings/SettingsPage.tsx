@@ -238,7 +238,7 @@ export function SettingsPage({ app, page, onPage, onState, onClose, update, onEd
       <main className="main so">
         <div className="so-content" ref={content} role="region" aria-labelledby="so-page-title">
           <div className="page-drag" />
-          <div className="so-page">
+          <div className="so-page" key={tab.id}>
             <h2 id="so-page-title">{t(tab.label)}</h2>
             <p className="muted so-desc">{t(tab.description)}</p>
             {tab.sections.length > 1 && (

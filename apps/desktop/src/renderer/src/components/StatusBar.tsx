@@ -8,6 +8,8 @@ import { cost, tokens } from '../lib/format'
 import { cpuText, useResources } from '../lib/resources'
 import { useFormat, useT } from '../lib/i18n'
 import { rich } from '../lib/rich'
+import { useCount } from '../lib/motion'
+import { Count } from './Count'
 
 interface Props {
   app: AppState
@@ -33,6 +35,8 @@ export function StatusBar({ app, live, onUsage, onResources, onPlan, onChanges }
   const showCost = app.settings.usage.showCost
   const ctx = live.context
   const pct = ctx ? Math.min(100, Math.round((ctx.tokens / ctx.length) * 100)) : null
+  const promptShown = useCount(live.lastUsage?.prompt ?? 0)
+  const completionShown = useCount(live.lastUsage?.completion ?? 0)
   const budget = app.settings.usage.sessionBudgetUsd
   const model = app.session?.meta.model
   const changed = new Set(app.session?.checkpoints.flatMap((c) => Object.keys(c.files))).size
@@ -53,7 +57,7 @@ export function StatusBar({ app, live, onUsage, onResources, onPlan, onChanges }
       )}
       {changed > 0 && (
         <button className="sb-item" onClick={onChanges}>
-          {tr('shell.bar.changed', { count: changed })}
+          <Count value={changed}>{(n) => tr('shell.bar.changed', { count: n })}</Count>
         </button>
       )}
       <div className="spacer" />
@@ -66,7 +70,7 @@ export function StatusBar({ app, live, onUsage, onResources, onPlan, onChanges }
       {live.lastUsage && app.settings.usage.showPerMessageUsage && (
         <span className="sb-item sb-last" title={tr('chat.statusbar.lastTitle')}>
           {tr('chat.statusbar.last', {
-            usage: `${tokens(lang, live.lastUsage.prompt)}↑ ${tokens(lang, live.lastUsage.completion)}↓${showCost && live.lastUsage.cost != null ? ` ${cost(lang, live.lastUsage.cost)}` : ''}`,
+            usage: `${tokens(lang, promptShown)}↑ ${tokens(lang, completionShown)}↓${showCost && live.lastUsage.cost != null ? ` ${cost(lang, live.lastUsage.cost)}` : ''}`,
           })}
         </span>
       )}
@@ -85,12 +89,14 @@ export function StatusBar({ app, live, onUsage, onResources, onPlan, onChanges }
       )}
       {s.requests > 0 && (
         <button className={`sb-item ${showCost && budget != null && s.cost >= budget ? 'warn' : ''}`} onClick={onUsage} title={usage}>
-          {showCost ? `${cost(lang, s.cost, s.costPartial)}${budget != null ? ` / ${cost(lang, budget)}` : ''}` : tr('chat.statusbar.requests', { count: s.requests })}
+          {showCost ? `${cost(lang, s.cost, s.costPartial)}${budget != null ? ` / ${cost(lang, budget)}` : ''}` : <Count value={s.requests}>{(n) => tr('chat.statusbar.requests', { count: n })}</Count>}
         </button>
       )}
       {pct != null && (
         <span className={`sb-item ${pct > 80 ? 'warn' : ''}`} title={tr('chat.statusbar.contextTitle', { used: tokens(lang, ctx!.tokens), total: tokens(lang, ctx!.length) })}>
-          {tr('shell.bar.context', { percent: percent(pct) })}
+          <Count value={pct} from={0}>
+            {(n) => tr('shell.bar.context', { percent: percent(n) })}
+          </Count>
         </span>
       )}
     </footer>

@@ -3,8 +3,6 @@ import type en from '../en/media'
 
 export default {
   'media.panel.hint': 'Provayderlərinizin açarları ilə şəkil, redaktə, səs və video yaradın. Hər biri ödənişlidir.',
-  'media.title': 'Media',
-  'media.kinds': 'Media növləri',
   'media.close': 'Söhbətə qayıt',
   'media.kind.image': 'Şəkil',
   'media.kind.edit': 'Şəkli redaktə et',

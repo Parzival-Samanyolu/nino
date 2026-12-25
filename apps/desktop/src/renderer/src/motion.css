@@ -1,0 +1,801 @@
+/*
+ * How the app moves. Loaded last.
+ *
+ * Rules: most moves take under 250 ms; entering things use only opacity and transform, so nothing
+ * shifts under the pointer; lists come in one after another, but a long list's tail doesn't wait.
+ * Settings › Appearance › Animation and the computer's reduced-motion setting turn it all off: see
+ * lib/motion.ts and the last rule here. Nino's own movement is in lib/nino.ts, bots' faces in
+ * avatar-motion.css, tool cards' status in tool-motion.css.
+ */
+
+:root {
+  interpolate-size: allow-keywords;
+  --out: cubic-bezier(0.22, 0.8, 0.3, 1);
+  /* Goes a little past the end and settles. */
+  --spring: linear(0, 0.22 9%, 0.63 21%, 0.9 31%, 1.02 41%, 1.05 51%, 1.03 66%, 1);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-35deg);
+  }
+}
+@keyframes roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(55%);
+  }
+}
+@keyframes write-in {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  to {
+    clip-path: inset(-4px -4px -4px 0);
+  }
+}
+
+/* ---------- buttons ---------- */
+
+.btn,
+.chip,
+.fchip,
+.icon-btn,
+.head-btn,
+.side-new,
+.side-act,
+.send,
+.composer-plus,
+.rail-tile,
+.card-act {
+  transition:
+    transform 0.18s var(--spring),
+    background-color 0.14s,
+    border-color 0.14s,
+    color 0.14s,
+    opacity 0.14s;
+}
+:is(.btn, .chip, .fchip, .icon-btn, .head-btn, .side-new, .side-act, .send, .composer-plus, .card-act):active:not(:disabled),
+.rail-item:active .rail-tile,
+.theme-card:active .theme-frame {
+  transform: scale(0.93);
+  transition-duration: 0.06s;
+}
+.side-new:hover svg {
+  transform: rotate(90deg);
+}
+.side-new svg,
+.composer-plus svg {
+  transition: transform 0.22s var(--spring);
+}
+.composer-plus[aria-expanded='true'] svg {
+  transform: rotate(45deg);
+}
+.chip > svg:last-child {
+  transition: transform 0.2s var(--out);
+}
+.chip[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+/* An arrow that turns down when its section is open. */
+.turns,
+.project-chev {
+  transition:
+    transform 0.2s var(--out),
+    opacity 0.12s;
+}
+.turns {
+  display: inline-grid;
+}
+[aria-expanded='true'] > :is(.turns, .project-chev) {
+  transform: rotate(90deg);
+}
+.project-tile {
+  transition: opacity 0.12s;
+}
+
+.toggle {
+  transition: background-color 0.2s;
+}
+.toggle span {
+  transition:
+    left 0.24s var(--spring),
+    width 0.12s;
+}
+.toggle:active:not(:disabled) span {
+  width: 24px;
+}
+.toggle.on:active:not(:disabled) span {
+  left: 19px;
+}
+
+/* ---------- highlights that glide to the chosen item ---------- */
+
+@supports (top: anchor(--x top)) {
+  .rail,
+  .segmented,
+  .themes,
+  .so-tree,
+  .picker-list,
+  .ptabs {
+    position: relative;
+  }
+  .rail::before,
+  .segmented::before,
+  .themes::before,
+  .so-tree::before,
+  .picker-list::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    transition:
+      top 0.26s var(--out),
+      bottom 0.26s var(--out),
+      left 0.26s var(--out),
+      right 0.26s var(--out);
+  }
+
+  /* The far edge leads and the near one catches up, so it stretches on the way. */
+  .rail::before {
+    position-anchor: --rail;
+    border-radius: 12px;
+    background: #fff;
+    transition:
+      top 0.24s var(--out),
+      bottom 0.34s var(--out);
+  }
+  .rail-item.on .rail-tile {
+    anchor-name: --rail;
+    background: none;
+  }
+  .rail-tile {
+    transition:
+      color 0.18s,
+      background-color 0.14s,
+      transform 0.18s var(--spring);
+  }
+
+  .segmented {
+    anchor-scope: --seg;
+  }
+  .segmented::before {
+    position-anchor: --seg;
+    border-radius: 8px;
+    background: var(--accent-strong);
+  }
+  .segmented button {
+    position: relative;
+    z-index: 1;
+    transition: color 0.18s;
+  }
+  .segmented button.on {
+    anchor-name: --seg;
+    background: none;
+  }
+
+  .themes {
+    anchor-scope: --theme;
+  }
+  .themes::before {
+    position-anchor: --theme;
+    margin: -3px;
+    border: 3px solid var(--accent);
+    border-radius: 17px;
+  }
+  .theme-card.on .theme-frame {
+    anchor-name: --theme;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .so-tree::before {
+    position-anchor: --group;
+    border-radius: 11px;
+    background: var(--selected);
+  }
+  .so-tree .so-row {
+    position: relative;
+    z-index: 1;
+  }
+  .so-tree .so-row.current {
+    anchor-name: --group;
+    background: none;
+  }
+
+  .picker-list {
+    anchor-scope: --pick;
+  }
+  .picker-list::before {
+    position-anchor: --pick;
+    border-radius: 9px;
+    background: var(--selected);
+    transition-duration: 0.09s;
+  }
+  .picker-list > * {
+    position: relative;
+    z-index: 1;
+  }
+  .picker-row.sel {
+    anchor-name: --pick;
+    background: none;
+  }
+}
+
+/* ---------- menus and dialogs ---------- */
+
+.pop-menu,
+.thinking-pop,
+.slash-menu {
+  animation: pop-in 0.22s var(--spring);
+  transform-origin: 12% 0;
+}
+.pop-menu.up,
+.thinking-pop,
+.slash-menu {
+  transform-origin: 12% 100%;
+}
+.pop-menu.end {
+  transform-origin: 88% 0;
+}
+.pop-menu > button,
+.thinking-pop [role='radio'],
+.slash-menu > button {
+  animation: rise-in 0.2s var(--out) backwards;
+  animation-delay: calc(min(sibling-index(), 10) * 16ms);
+}
+/* Menus that open upward fill from the bottom, where the pointer is. */
+:is(.pop-menu.up, .slash-menu) > button {
+  animation-delay: calc(min(sibling-count() - sibling-index(), 10) * 16ms);
+}
+.pop-menu > button > svg,
+.slash-menu .slash-name {
+  animation: logo-in 0.26s var(--spring) backwards;
+  animation-delay: calc(min(sibling-index(), 10) * 20ms + 40ms);
+}
+.pop-check > svg {
+  animation: logo-in 0.26s var(--spring) 0.08s backwards;
+}
+
+.overlay {
+  animation: fade-in 0.14s ease-out;
+}
+.overlay > * {
+  animation: dialog-in 0.26s var(--spring);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
+/* The model picker: logos pop in one after another. Only the rows in view, and not while searching. */
+.picker:not(.searching) .picker-list > :nth-child(-n + 22) {
+  animation: rise-in 0.2s var(--out) backwards;
+  animation-delay: calc(sibling-index() * 14ms + 30ms);
+}
+.picker:not(.searching) .picker-list > :nth-child(-n + 22) .provider-logo {
+  animation: logo-in 0.34s var(--spring) backwards;
+}
+.picker-list > :nth-child(1) .provider-logo {
+  --n: 1;
+}
+.picker:not(.searching) .picker-list > * {
+  --n: min(sibling-index(), 22);
+}
+.picker:not(.searching) .picker-list > :nth-child(-n + 22) .provider-logo {
+  animation-delay: calc(var(--n, 0) * 14ms + 70ms);
+}
+.picker-logo .provider-logo {
+  transition: transform 0.2s var(--spring);
+}
+.picker-row.sel .picker-logo .provider-logo {
+  transform: scale(1.18);
+}
+.star {
+  transition: transform 0.2s var(--spring);
+}
+.star.on {
+  animation: logo-in 0.3s var(--spring);
+}
+.star:active {
+  transform: scale(0.7);
+}
+
+/* ---------- message box ---------- */
+
+.composer-box {
+  transition:
+    border-color 0.18s,
+    background-color 0.18s;
+}
+.model-chip-in .provider-logo {
+  animation: logo-in 0.32s var(--spring);
+}
+.model-chip-in .provider-logo + .provider-logo {
+  animation-delay: 60ms;
+  animation-fill-mode: backwards;
+}
+.model-chip-in .model-chip-name {
+  animation: slide-in 0.22s var(--out);
+}
+.mode-chip-in {
+  animation: roll-in 0.2s var(--out);
+}
+.effort i {
+  transition:
+    height 0.22s var(--spring),
+    background-color 0.18s;
+  transition-delay: calc(sibling-index() * 18ms);
+}
+.attachments > .attachment {
+  animation: pop-in 0.22s var(--spring);
+}
+.drop-hint {
+  animation: fade-in 0.12s;
+}
+
+/* Send flies off and the stop square lands in its place. */
+.send {
+  position: relative;
+  overflow: clip;
+}
+.send-icon {
+  grid-area: 1 / 1;
+  display: grid;
+  transition:
+    transform 0.26s var(--out),
+    opacity 0.18s;
+}
+.send .stop-icon,
+.send.stop .send-icon:not(.stop-icon) {
+  opacity: 0;
+}
+.send .stop-icon {
+  transform: translateY(26px) scale(0.5);
+}
+.send.stop .stop-icon {
+  opacity: 1;
+  transform: none;
+}
+.send.stop .send-icon:not(.stop-icon) {
+  transform: translateY(-30px);
+}
+/* A light runs around the button while there is something to stop. */
+.send.stop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--turn), transparent 65%, var(--on-accent));
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation: turn 1.5s linear infinite;
+}
+@property --turn {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes turn {
+  to {
+    --turn: 360deg;
+  }
+}
+
+/* ---------- chat ---------- */
+
+.chat-inner {
+  animation: fade-in 0.18s ease-out;
+}
+.user-turn.fresh {
+  animation: send-in 0.3s var(--spring);
+  transform-origin: 100% 100%;
+}
+@keyframes send-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.94);
+  }
+}
+.live > .md {
+  animation: fade-in 0.2s;
+}
+/* A block at the end of the words being written. */
+.assistant.live > .md > p:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.12em;
+  border-radius: 2px;
+  background: var(--text);
+  animation: caret 1s ease-in-out infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0.15;
+  }
+}
+.nino-speaker > :is(.nino, .nino-spot),
+.bot-speaker {
+  transition: transform 0.24s var(--spring);
+}
+.fresh > :is(.tool, .reads, .mixed) {
+  animation: card-in 0.26s var(--spring) backwards;
+}
+.fresh > :is(.tool, .reads) + :is(.tool, .reads) {
+  animation-delay: 50ms;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+}
+.reads-what {
+  animation: roll-in 0.2s var(--out);
+}
+.reads-glyph > svg,
+.tool-glyph > svg {
+  stroke-dasharray: 24;
+  animation: draw 0.3s ease-out;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* Changed lines come in one by one. */
+.fresh .diff > div {
+  animation: slide-in 0.2s var(--out) backwards;
+  animation-delay: calc(var(--i, 0) * 16ms + 60ms);
+}
+.fresh .diff > :is(.d-add, .d-del) {
+  animation-name: line-in;
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+    background-color: color-mix(in srgb, currentColor 22%, transparent);
+  }
+}
+
+/* What needs your OK springs up, and its edge glows once. */
+.approval {
+  animation: none;
+}
+.fresh > .tool.asking,
+.chat-inner > .tool.asking {
+  animation:
+    card-in 0.32s var(--spring) backwards,
+    ask 0.9s ease-out 0.2s;
+}
+@keyframes ask {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+.approval-actions .btn {
+  animation: rise-in 0.24s var(--spring) backwards;
+  animation-delay: calc(sibling-index() * 40ms + 60ms);
+}
+.approval-note {
+  animation: rise-in 0.18s var(--out);
+}
+
+.notice,
+.revert-bar {
+  animation: rise-in 0.24s var(--spring);
+}
+.todo-box {
+  animation: logo-in 0.3s var(--spring);
+}
+.todo {
+  transition: color 0.2s;
+}
+.title-in {
+  animation: write-in 0.42s ease-out;
+}
+.tool-jump-btn {
+  animation: rise-in 0.24s var(--spring);
+}
+
+/* Folding: sections, file reads and code changes. */
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.fold > div {
+  min-width: 0;
+  min-height: 0;
+}
+.fold[data-open='false'] {
+  grid-template-rows: 0fr;
+}
+.fold.moves {
+  transition:
+    grid-template-rows 0.22s var(--out),
+    opacity 0.18s;
+}
+.fold.moves > div {
+  overflow: clip;
+  /* Rings around focused items stay visible. */
+  overflow-clip-margin: 3px;
+}
+.fold.moves[data-open='false'] {
+  opacity: 0;
+}
+@starting-style {
+  .fold.moves[data-open='true'] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+details::details-content {
+  height: 0;
+  overflow: clip;
+  overflow-clip-margin: 3px;
+  opacity: 0;
+  transition:
+    height 0.22s var(--out),
+    opacity 0.18s,
+    content-visibility 0.22s allow-discrete;
+}
+details[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+
+/* ---------- Nino ---------- */
+
+.empty > * {
+  animation: rise-in 0.36s var(--spring) backwards;
+  animation-delay: calc(sibling-index() * 55ms - 55ms);
+}
+.status-line {
+  animation: rise-in 0.24s var(--spring);
+}
+.status-text {
+  display: inline-block;
+  animation: roll-in 0.22s var(--out);
+}
+/* A light passes over the words while she works. */
+.status-text.busy {
+  color: transparent;
+  background: linear-gradient(100deg, var(--muted) 35%, var(--text) 50%, var(--muted) 65%) 0 0 / 250% 100%;
+  background-clip: text;
+  animation:
+    roll-in 0.22s var(--out),
+    shine 2.2s linear infinite;
+}
+@keyframes shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+[data-theme='contrast'] .status-text.busy {
+  color: var(--text);
+  background: none;
+}
+.nino-zs > i {
+  animation: snooze 3.6s ease-out infinite backwards;
+}
+.nino-zs > i:nth-child(2) {
+  animation-delay: 1.2s;
+}
+.nino-zs > i:nth-child(3) {
+  animation-delay: 2.4s;
+}
+@keyframes snooze {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.5) rotate(-12deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(14px, -26px) scale(1.25) rotate(14deg);
+  }
+}
+.nino-party > i {
+  animation: burst 0.9s cubic-bezier(0.1, 0.7, 0.3, 1) 3 backwards;
+  animation-delay: calc(sibling-index() * 12ms);
+}
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--r) * 0.75)) scaleY(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--r) * 1.45 * var(--d))) scaleY(1);
+  }
+}
+
+/* ---------- sidebar, pages and settings ---------- */
+
+.chat-row,
+.project-row,
+.so-row {
+  transition: background-color 0.13s;
+}
+.side-scroll,
+.side-panel,
+.sidebar > .side-title {
+  animation: slide-in 0.2s var(--out);
+}
+.chat-row {
+  animation: slide-in 0.22s var(--out) backwards;
+  animation-delay: calc(min(sibling-index(), 9) * 14ms);
+}
+.project {
+  animation: slide-in 0.22s var(--out) backwards;
+  animation-delay: calc(min(sibling-index(), 9) * 22ms);
+}
+.rail-dot,
+.side-dot.awaiting {
+  animation: logo-in 0.3s var(--spring);
+}
+.side-dot.awaiting {
+  animation:
+    logo-in 0.3s var(--spring),
+    nudge 2.4s ease-in-out 0.6s infinite;
+}
+@keyframes nudge {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+}
+.side-update {
+  animation: rise-in 0.3s var(--spring);
+}
+
+.project-head,
+.projects-head,
+.project-main > .composer {
+  animation: rise-in 0.26s var(--spring);
+}
+.project-side > .card,
+.projects-card {
+  animation: card-in 0.3s var(--spring) backwards;
+  animation-delay: calc(min(sibling-index(), 10) * 35ms);
+}
+.projects-card {
+  transition: border-color 0.15s;
+}
+.projects-card .project-tile {
+  transition: transform 0.24s var(--spring);
+}
+.projects-card:hover .project-tile {
+  transform: rotate(-6deg) scale(1.08);
+}
+.project-chats li {
+  animation: rise-in 0.24s var(--out) backwards;
+  animation-delay: calc(min(sibling-index(), 12) * 24ms + 40ms);
+}
+.project-files li,
+.project-memory li {
+  animation: slide-in 0.24s var(--spring) backwards;
+  animation-delay: calc(min(sibling-index(), 8) * 24ms + 90ms);
+}
+
+.so {
+  animation: fade-in 0.16s;
+}
+.so-tree li {
+  animation: slide-in 0.22s var(--out) backwards;
+  animation-delay: calc(sibling-index() * 18ms);
+}
+.so-page > * {
+  animation: rise-in 0.26s var(--spring) backwards;
+  animation-delay: calc(min(sibling-index(), 7) * 28ms - 28ms);
+}
+
+.side-right > .rpanel {
+  animation: panel-in 0.24s var(--out);
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+}
+.side-bottom > :last-child {
+  animation: rise-in 0.22s var(--out);
+}
+.ppane > * {
+  animation: fade-in 0.16s;
+}
+
+:is(.provider-card, .tool-item, .bot-list > *, .media-grid > *, .auto-list > *) {
+  animation: rise-in 0.24s var(--out) backwards;
+  animation-delay: calc(min(sibling-index(), 12) * 18ms);
+}
+
+/* ---------- a new theme spreads from the pointer ---------- */
+
+.theme-spreading::view-transition-old(root),
+.theme-spreading::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.theme-spreading::view-transition-new(root) {
+  animation: spread 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes spread {
+  from {
+    clip-path: circle(0 at var(--spread-x) var(--spread-y));
+  }
+  to {
+    clip-path: circle(var(--spread-r) at var(--spread-x) var(--spread-y));
+  }
+}
+
+/* ---------- off ---------- */
+
+[data-motion='off'],
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after,
+[data-motion='off'] *::details-content {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+/* These only make sense moving. */
+[data-motion='off'] :is(.nino-zs, .nino-party),
+[data-motion='off'] .send.stop::before {
+  display: none;
+}
+[data-motion='off'] .status-text.busy {
+  color: var(--muted);
+  background: none;
+}

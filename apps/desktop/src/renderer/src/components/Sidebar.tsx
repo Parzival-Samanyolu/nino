@@ -7,7 +7,9 @@ import { useFormat, useT } from '../lib/i18n'
 import { fold } from '../lib/text'
 import { AutomationsPanel } from './AutomationsPanel'
 import { BotsPanel } from './BotsPanel'
-import { AppIcon } from './icons'
+import { Fold } from './Fold'
+import { useChanged } from '../lib/motion'
+import { AppIcon, type AppIconName } from './icons'
 import { Menu } from './Menu'
 import { ProjectTile } from './ProjectTile'
 import type { Area } from './Rail'
@@ -35,7 +37,7 @@ interface Props {
   update: UpdateStatus
 }
 
-const MEDIA_ICON: Record<MediaKind, string> = { image: '▣', edit: '✎', speech: '♪', video: '▶' }
+const MEDIA_ICON: Record<MediaKind, AppIconName> = { image: 'media', edit: 'pencil', speech: 'speech', video: 'video' }
 
 /** The list beside the rail: projects and chats, or what the open area has. */
 export function Sidebar(props: Props) {
@@ -53,9 +55,7 @@ export function Sidebar(props: Props) {
               {MEDIA_KINDS.map((k) => (
                 <li key={k}>
                   <button className={`media-panel-item ${media === k ? 'on' : ''}`} aria-current={media === k ? 'page' : undefined} onClick={() => onMedia(k)}>
-                    <span className="media-panel-icon" aria-hidden>
-                      {MEDIA_ICON[k]}
-                    </span>
+                    <AppIcon name={MEDIA_ICON[k]} size={18} />
                     {t(`media.kind.${k}`)}
                   </button>
                 </li>
@@ -232,7 +232,7 @@ function Chats({ app, onState, onError, onChat, projectPage, onProject, onNewPro
                       <button className="project-fold" aria-expanded={open} aria-label={t(open ? 'shell.side.hideChats' : 'shell.side.showChats', { name: p.name })} onClick={() => setOpened((o) => ({ ...o, [p.id]: !open }))}>
                         <ProjectTile name={p.name} />
                         <span className="project-chev">
-                          <AppIcon name={open ? 'down' : 'right'} size={16} />
+                          <AppIcon name="right" size={16} />
                         </span>
                       </button>
                       <button
@@ -258,12 +258,12 @@ function Chats({ app, onState, onError, onChat, projectPage, onProject, onNewPro
                         <ProjectMenu project={p} app={app} onState={onState} onError={onError} onProject={onProject} />
                       </span>
                     </div>
-                    {open && (
+                    <Fold open={open}>
                       <ul className="chat-list nested">
                         {!p.sessions.length && <li className="muted small side-note">{t('bots.sidebar.noChats')}</li>}
                         {p.sessions.map((s) => row(s))}
                       </ul>
-                    )}
+                    </Fold>
                   </li>
                 )
               })}
@@ -338,12 +338,15 @@ function ChatRow({ app, chat: s, active, title, sub, onOpen, onDelete }: { app: 
   const fmt = useFormat()
   const awaiting = app.awaitingSessions.includes(s.id)
   const working = app.runningSessions.includes(s.id)
+  const renamed = useChanged(s.title)
   const status = awaiting ? t(app.questions.some((q) => q.sessionId === s.id) ? 'bots.sidebar.hasQuestion' : 'bots.sidebar.needsApproval') : working ? t('bots.sidebar.working') : ''
   return (
     <li className={`chat-row ${active ? 'active' : ''}`}>
       <button className="chat-open" aria-current={active ? 'page' : undefined} title={[title, status].filter(Boolean).join('\n')} onClick={onOpen}>
         <span className="chat-row-text">
-          <span className="chat-row-title">{s.title}</span>
+          <span key={s.title} className={`chat-row-title ${renamed ? 'title-in' : ''}`}>
+            {s.title}
+          </span>
           {sub && <span className="muted small ellipsis">{sub}</span>}
         </span>
         {status ? (

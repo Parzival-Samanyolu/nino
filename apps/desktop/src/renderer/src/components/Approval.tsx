@@ -1,7 +1,11 @@
+import { ASK_REASON } from '@harness/core/ask-reasons'
 import { useEffect, useRef, useState } from 'react'
 import type { PermissionAnswer, PermissionRequest } from '../../../shared/ipc'
 import { useT } from '../lib/i18n'
 import { rich } from '../lib/rich'
+
+/** Reasons that only repeat what the title says; the others (outside the folder, can't be undone) show. */
+const PLAIN: ReadonlySet<string> = new Set(Object.values(ASK_REASON))
 
 interface Props {
   request: PermissionRequest
@@ -43,7 +47,7 @@ export function Approval({ request, who, onAnswer }: Props) {
       <div className="approval-top">
         <div className="approval-q">
           <b>{wants(t, who, request)}</b>
-          {bash ? <code className="approval-cmd">{String(input.command)}</code> : <span className="muted">{request.reason}</span>}
+          {bash && <code className="approval-cmd">{String(input.command)}</code>}
         </div>
         <div className="approval-actions">
           <button className="btn" title="Esc" onClick={deny}>
@@ -59,8 +63,7 @@ export function Approval({ request, who, onAnswer }: Props) {
           </button>
         </div>
       </div>
-      {/* A command that can only be allowed once says why. */}
-      {bash && oneTime && <p className="approval-why">{request.reason}</p>}
+      {!PLAIN.has(request.reason) && <p className="approval-why">{request.reason}</p>}
       {!bash && <Preview tool={request.tool} input={input} subject={request.subject} />}
       <div className="approval-foot muted small">
         {!oneTime && <span>{rich(t('shell.approval.alwaysCovers'), { rule: <code>{request.suggestedRule}</code> })}</span>}
@@ -98,21 +101,22 @@ function wants(t: ReturnType<typeof useT>['t'], who: string, { tool, subject }: 
   return t('shell.approval.use', { name: who, tool })
 }
 
+/** Lines to show; the newline that ends the last one isn't a line. */
+const lines = (x: unknown) => String(x).replace(/\n$/, '').split('\n')
+
 function Preview({ tool, input, subject }: { tool: string; input: Record<string, unknown>; subject: string }) {
   const { t } = useT()
   if (tool === 'edit_file')
     return (
       <pre className="approval-preview diff" aria-label={t('chat.approval.proposed', { file: subject })}
 >
-        {String(input.old_string)
-          .split('\n')
+        {lines(input.old_string)
           .map((l, i) => (
             <div key={`o${i}`} className="d-del">
               -{l}
             </div>
           ))}
-        {String(input.new_string)
-          .split('\n')
+        {lines(input.new_string)
           .map((l, i) => (
             <div key={`n${i}`} className="d-add">
               +{l}

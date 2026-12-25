@@ -145,14 +145,7 @@ export function MediaStudio({ app, kind, onKind, onClose, onSettings, onError }:
   return (
     <section className="media-studio" aria-labelledby="media-title">
       <header className="media-head">
-        <h1 id="media-title">{t('media.title')}</h1>
-        <div className="media-kinds" role="tablist" aria-label={t('media.kinds')}>
-          {MEDIA_KINDS.map((k) => (
-            <button key={k} role="tab" aria-selected={kind === k} className={`chip ${kind === k ? 'on' : ''}`} onClick={() => pickKind(k)}>
-              {t(KIND_LABEL[k])}
-            </button>
-          ))}
-        </div>
+        <h1 id="media-title">{t(KIND_LABEL[kind])}</h1>
         <span className="spacer" />
         <button className="btn ghost" onClick={onClose}>
           {t('media.close')}
@@ -160,7 +153,7 @@ export function MediaStudio({ app, kind, onKind, onClose, onSettings, onError }:
       </header>
 
       <div className="media-body">
-        <div className="media-form" role="tabpanel">
+        <div className="media-form">
           {options && !targets.length ? (
             <div className="media-empty">
               <p>{t(kind === 'speech' || kind === 'video' ? 'media.noProvider.av' : 'media.noProvider.image')}</p>

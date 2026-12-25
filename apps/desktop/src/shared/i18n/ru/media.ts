@@ -3,8 +3,6 @@ import type en from '../en/media'
 
 export default {
   'media.panel.hint': 'Создавайте изображения, правки, речь и видео с ключами ваших провайдеров. Каждый запрос платный.',
-  'media.title': 'Медиа',
-  'media.kinds': 'Типы медиа',
   'media.close': 'Вернуться к чату',
   'media.kind.image': 'Изображение',
   'media.kind.edit': 'Правка изображения',

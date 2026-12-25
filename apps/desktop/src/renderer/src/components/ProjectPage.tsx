@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { AppState, ProjectView } from '../../../shared/ipc'
 import type { LiveState } from '../App'
 import { api } from '../lib/api'
-import { basename } from '../lib/format'
+import { basename, tilde } from '../lib/format'
 import { useFormat, useT } from '../lib/i18n'
 import { AppIcon } from './icons'
 import { Notices } from './Notices'
@@ -111,7 +111,7 @@ export function ProjectPage({ app, project: p, live, onDismiss, onState, onError
               <>
                 <button className="project-folder mono" title={t('shell.project.showFolder', { path: p.folder })} disabled={p.folderMissing} onClick={() => void api.app.openPath(p.folder!)}>
                   <AppIcon name="folder" size={20} />
-                  <span className="ellipsis">{p.folder}</span>
+                  <span className="ellipsis">{tilde(p.folder, app.home)}</span>
                 </button>
                 <p className="muted">
                   {t(app.settings.permissions.allowOutsideWorkspace ? 'shell.project.folderOpen' : 'shell.project.folderAsks')}{' '}
@@ -325,7 +325,7 @@ export function ProjectsPage({ app, live, onDismiss, onState, onError, onSetting
         <ProjectTile name={p.name} />
         <span className="project-chat-text">
           <b className="ellipsis">{p.name}</b>
-          <span className="muted projects-desc">{p.description || p.folder || t('shell.project.noFolderShort')}</span>
+          <span className="muted projects-desc">{p.description || (p.folder ? tilde(p.folder, app.home) : t('shell.project.noFolderShort'))}</span>
           <span className="muted small">
             {t('shell.project.chatCount', { count: p.sessions.length })}
             {p.sessions[0] && ` · ${fmt.ago(p.sessions[0].updatedAt)}`}

@@ -1,7 +1,7 @@
 // Nino, the app's mascot: a face drawn from paths and moved a little on every frame.
 // The art is approved; change how she moves here, not how she looks.
 
-export type NinoMood = 'idle' | 'thinking' | 'talking' | 'happy' | 'worried'
+export type NinoMood = 'idle' | 'thinking' | 'talking' | 'happy' | 'worried' | 'sleepy' | 'listening' | 'celebrating'
 
 /** Where the eyes look, how far they close, brows, mouth, wind in the hair and the head's tilt. */
 export interface Pose {
@@ -21,6 +21,10 @@ export const MOODS: Record<NinoMood, Pose> = {
   thinking: { gx: -5, gy: -4, squint: 0.12, brow: 2.5, worry: 0, smile: -0.25, talk: 0, wind: 0.8, tilt: -1.8 },
   talking: { gx: -6, gy: 2, squint: 0, brow: 1, worry: 0, smile: 0.35, talk: 1, wind: 1, tilt: 0.5 },
   happy: { gx: -5, gy: 1, squint: 0.3, brow: 3, worry: 0, smile: 1.1, talk: 0, wind: 1.7, tilt: 1.5 },
+  // Her eyes nearly close and open again by themselves (see the player).
+  sleepy: { gx: -2, gy: 5, squint: 0.8, brow: -2, worry: 0, smile: 0.15, talk: 0, wind: 0.4, tilt: -5 },
+  listening: { gx: -1, gy: 0, squint: 0, brow: 4, worry: 0, smile: 0.3, talk: 0, wind: 0.7, tilt: 4.5 },
+  celebrating: { gx: -3, gy: -1, squint: 0.45, brow: 4, worry: 0, smile: 1.3, talk: 0, wind: 2.4, tilt: 2 },
   worried: { gx: -7, gy: 3, squint: 0, brow: 1, worry: 1, smile: -1, talk: 0, wind: 0.5, tilt: -1 },
 }
 
@@ -92,11 +96,21 @@ export function drawNino(t: number, p: Pose, blink: number, id: string): string 
 }
 
 
-/** Plays one Nino: eases between moods and blinks now and then. `t` is in seconds. */
+/** Which way she looks: -1 to 1 across and down. */
+export interface Gaze {
+  x: number
+  y: number
+}
+
+/** Moods in which her eyes follow the pointer. In the others she looks at her work, or at you. */
+export const FOLLOWS: ReadonlySet<NinoMood> = new Set(['idle', 'happy'])
+
+/** Plays one Nino: eases between moods, follows `gaze` and blinks now and then. `t` is in seconds. */
 export function ninoPlayer(id: string) {
   let mood: NinoMood = 'idle'
   const p: Pose = { ...MOODS.idle }
   let last: number | null = null
+  let since = 0
   let next = 1.6
   let start = -9
   const rand = () => {
@@ -105,13 +119,30 @@ export function ninoPlayer(id: string) {
   }
   return {
     set(m: NinoMood) {
+      if (m === mood) return
       mood = m
+      since = last ?? 0
     },
-    frame(t: number): string {
-      const dt = last == null ? 0 : Math.min(0.1, t - last)
+    frame(t: number, gaze?: Gaze): string {
+      const dt = last == null ? 0 : Math.min(0.15, t - last)
       last = t
       const goal: Pose = { ...MOODS[mood] }
-      for (const k of Object.keys(p) as (keyof Pose)[]) p[k] += (goal[k] - p[k]) * (1 - Math.exp(-dt * 7))
+      let ease = 7
+      if (gaze && FOLLOWS.has(mood)) {
+        // She faces right already, so her eyes have less room that way.
+        goal.gx = gaze.x * (gaze.x > 0 ? 3.5 : 7)
+        goal.gy = gaze.y * 4.5
+        goal.tilt += gaze.x * 1.6 + gaze.y * 0.8
+      }
+      if (mood === 'sleepy') {
+        // Nods off: the eyes sink shut, the head drops, then both come up a little.
+        const nod = 0.5 - 0.5 * Math.cos((t - since) * 0.75)
+        goal.squint = 0.55 + 0.45 * nod
+        goal.tilt -= 3 * nod
+        ease = 2
+      } else if (mood === 'celebrating') goal.tilt += 3.5 * Math.sin((t - since) * 9)
+      else if (mood === 'listening') goal.tilt += 0.9 * Math.sin((t - since) * 2.1)
+      for (const k of Object.keys(p) as (keyof Pose)[]) p[k] += (goal[k] - p[k]) * (1 - Math.exp(-dt * ease))
       if (t >= next) {
         start = t
         next = t + 2.2 + rand() * 2.6

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {
   AFK_PHRASE,
@@ -2797,6 +2798,7 @@ export class AppController {
       version: this.version,
       platform: process.platform,
       systemLanguages: systemLanguages(),
+      home: os.homedir(),
       settings: this.settings,
       shareInfoOff: !!this.opts.shareInfoOff,
       keys,

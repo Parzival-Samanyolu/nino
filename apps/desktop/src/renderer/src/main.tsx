@@ -5,6 +5,7 @@ import { api } from './lib/api'
 import { EDITION } from '../../shared/edition'
 import './styles.css'
 import './shell.css'
+import './motion.css'
 
 // index.html is shared by both apps; the window title follows this build's app.
 document.title = EDITION.name
