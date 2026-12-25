@@ -83,6 +83,8 @@ export interface PermissionRequest {
   input: unknown
   reason: string
   suggestedRule: string
+  /** Another program asks (acp/chat.ts), under its own rules: its name. */
+  by?: string
 }
 
 export interface QuestionRequest extends UserQuestion {

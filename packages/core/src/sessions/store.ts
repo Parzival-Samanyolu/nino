@@ -25,6 +25,10 @@ export interface SessionMeta {
   lobbyId?: string
   /** Set on chats a gateway runs, e.g. "imessage:+15551234567" (one chat per sender) or "whatsapp:self". */
   gateway?: string
+  /** Another program's agent runs this chat (acp/programs.ts), and its own id for it. */
+  acp?: { program: string; session?: string }
+  /** What you chose of that program's settings for this chat. */
+  acpOptions?: Record<string, string>
   /** When you started a new gateway chat (/new): this one stays in history and gets no more messages. */
   gatewayEnded?: number
 }
