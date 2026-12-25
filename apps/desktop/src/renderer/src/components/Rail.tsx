@@ -1,4 +1,4 @@
-import type { AppState } from '../../../shared/ipc'
+import type { AppState, Settings } from '../../../shared/ipc'
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import { EDITION } from '../../../shared/edition'
 import { useT } from '../lib/i18n'
@@ -10,7 +10,11 @@ const LABELS: Record<Area, MessageKey> = { chats: 'shell.rail.chats', projects: 
 const TITLES: Partial<Record<Area, MessageKey>> = { automations: 'shell.rail.automations' }
 
 /** The areas this build has, in rail order. */
-export const AREAS: Area[] = EDITION.features.coding ? ['chats', 'projects', 'bots', 'automations', 'media'] : ['bots', 'automations', 'media']
+const AREAS: Area[] = EDITION.features.coding ? ['chats', 'projects', 'bots', 'automations', 'media'] : ['bots', 'automations', 'media']
+/** Where the app starts, and goes back to. */
+export const HOME = AREAS[0]
+/** The areas on show: Bots only once they're turned on (Settings, Bots). */
+export const areasFor = (s: Settings): Area[] => AREAS.filter((a) => a !== 'bots' || !EDITION.features.coding || s.botOptions.enabled)
 
 interface Props {
   app: AppState
@@ -33,7 +37,7 @@ export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
   }
   return (
     <nav className="rail" aria-label={t('shell.rail.label')}>
-      {AREAS.map((id) => (
+      {areasFor(app.settings).map((id) => (
         <button key={id} className={`rail-item ${area === id ? 'on' : ''}`} aria-current={area === id ? 'page' : undefined} title={TITLES[id] ? t(TITLES[id]) : undefined} onClick={() => onArea(id)}>
           <span className="rail-tile">
             <AppIcon name={id} size={22} />

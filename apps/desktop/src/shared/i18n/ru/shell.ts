@@ -24,8 +24,6 @@ export default {
   'shell.side.newLoose': 'Новый чат без проекта',
   'shell.side.more': { one: 'Показать ещё {count}', few: 'Показать ещё {count}', many: 'Показать ещё {count}', other: 'Показать ещё {count}' },
 
-  'shell.bots.off': 'Боты выключены',
-  'shell.bots.turnOn': 'Включить ботов',
 
   'shell.projects.new': 'Новый проект',
   'shell.projects.create': 'Создать проект',

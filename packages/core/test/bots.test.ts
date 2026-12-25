@@ -72,11 +72,11 @@ const system = (r: ChatRequest) => String(r.messages[0].content)
 const toolNames = (r: ChatRequest) => (r.tools ?? []).map((t) => t.name).sort()
 
 describe('bot settings', () => {
-  it('start with no bots, and the Bots tab on', () => {
+  it('start with no bots, and the Bots tab off', () => {
     const s = defaultSettings()
     expect(s.bots).toEqual([])
     expect(STARTER_BOTS).toEqual([])
-    expect(s.botOptions).toEqual({ enabled: true, muted: false })
+    expect(s.botOptions).toEqual({ enabled: false, muted: false })
     // A user who saved the old starter bots keeps them.
     const kept = parseSettings({ bots: [{ id: 'reviewer', name: 'Reviewer', avatar: '🔍', color: '#9b4d6e', mode: 'plan', tools: ['read_file'], memory: 'shared' }] }).bots
     expect(kept.map((b) => [b.name, b.mode, b.memory])).toEqual([['Reviewer', 'plan', 'shared']])
@@ -130,10 +130,18 @@ describe('bot settings', () => {
     // Every install saved `false` as the old default, so both values turn the tab on.
     for (const bots of [true, false]) {
       const s = parseSettings({ experimental: { bots } })
-      expect(s.botOptions.enabled).toBe(true)
+      // false was saved by every install, so it isn't a choice.
+      expect(s.botOptions.enabled).toBe(bots)
       expect(s).not.toHaveProperty('experimental')
     }
     // A saved choice wins.
+    // Bots or lobbies you already have keep the tab on, unless you turned it off.
+    const mine = [{ id: 'pal', name: 'Pal', systemPrompt: '' }]
+    expect(parseSettings({ bots: mine }).botOptions.enabled).toBe(true)
+    expect(parseSettings({ bots: mine, botOptions: { muted: true } }).botOptions).toEqual({ enabled: true, muted: true })
+    expect(parseSettings({ lobbies: [{ id: 'l1', name: 'Friends', members: [] }] }).botOptions.enabled).toBe(true)
+    expect(parseSettings({ bots: mine, botOptions: { enabled: false } }).botOptions.enabled).toBe(false)
+    expect(parseSettings({ botOptions: { enabled: true } }).botOptions.enabled).toBe(true)
     expect(parseSettings({ experimental: { bots: true }, botOptions: { enabled: false } }).botOptions.enabled).toBe(false)
     expect(parseSettings({ botOptions: { enabled: false } }).botOptions).toEqual({ enabled: false, muted: false })
   })

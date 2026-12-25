@@ -43,7 +43,6 @@ const MEDIA_ICON: Record<MediaKind, AppIconName> = { image: 'media', edit: 'penc
 export function Sidebar(props: Props) {
   const { app, area, onState, onError, onChat, media, onMedia, update } = props
   const { t } = useT()
-  const botsOn = !EDITION.features.coding || app.settings.botOptions.enabled
   return (
     <aside className="sidebar" aria-label={t(area === 'bots' ? 'shell.rail.bots' : area === 'automations' ? 'shell.rail.automations' : area === 'media' ? 'shell.rail.media' : 'shell.side.label')}>
       {area === 'media' ? (
@@ -71,31 +70,9 @@ export function Sidebar(props: Props) {
           </div>
         </>
       ) : area === 'bots' ? (
-        botsOn ? (
-          <div className="side-panel side-bots">
-            <BotsPanel app={app} onState={onState} onError={onError} onEditBot={props.onEditBot} onEditLobby={props.onEditLobby} onChat={onChat} settingsOpen={false} />
-          </div>
-        ) : (
-          <>
-            <h1 className="side-title">{t('shell.rail.bots')}</h1>
-            <div className="empty-box">
-              <b>{t('shell.bots.off')}</b>
-              <span className="muted small">{t('bots.panel.empty')}</span>
-              <div>
-                <button
-                  className="btn primary"
-                  onClick={() => {
-                    const s = structuredClone(app.settings)
-                    s.botOptions.enabled = true
-                    api.settings.set(s).then(onState, onError)
-                  }}
-                >
-                  {t('shell.bots.turnOn')}
-                </button>
-              </div>
-            </div>
-          </>
-        )
+        <div className="side-panel side-bots">
+          <BotsPanel app={app} onState={onState} onError={onError} onEditBot={props.onEditBot} onEditLobby={props.onEditLobby} onChat={onChat} settingsOpen={false} />
+        </div>
       ) : (
         <Chats {...props} />
       )}

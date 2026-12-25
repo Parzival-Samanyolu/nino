@@ -24,8 +24,6 @@ export default {
   'shell.side.newLoose': 'New chat with no project',
   'shell.side.more': { one: 'Show {count} more', other: 'Show {count} more' },
 
-  'shell.bots.off': 'Bots are off',
-  'shell.bots.turnOn': 'Turn on bots',
 
   'shell.projects.new': 'New project',
   'shell.projects.create': 'Create project',

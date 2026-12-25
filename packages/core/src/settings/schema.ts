@@ -472,7 +472,6 @@ export type Lobby = z.infer<typeof LobbySchema>
 /** Bots new installs start with: none. (Older versions shipped Reviewer, Explainer and Shipper; saved copies stay.) */
 export const STARTER_BOTS: Bot[] = []
 
-/** Drops `experimental.bots`; the Bots tab is now `botOptions.enabled`, on by default. */
 /** A project: chats that share instructions, files, memory and, when set, a code folder. See projects/projects.ts. */
 export const ProjectSchema = z.object({
   id: z.string().regex(/^[\w-]{1,64}$/),
@@ -499,15 +498,19 @@ function migrateTheme(raw: unknown): unknown {
   return next ? { ...raw, appearance: { ...a, theme: next } } : raw
 }
 
+/**
+ * Drops `experimental.bots`; the Bots tab is now `botOptions.enabled`, off by default. Settings with
+ * no saved choice keep it on when they already have bots or lobbies, so nobody's disappear. Old
+ * versions saved `experimental.bots: false` by themselves, so only true there was a choice.
+ */
 export function migrateSettings(input: unknown): unknown {
   const raw = migrateTheme(input)
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
-  const r = raw as Record<string, unknown>
-  if (!('experimental' in r)) return raw
-  const { experimental, ...rest } = r
-  // Every install saved `experimental.bots: false` as the old default, so false can't be told apart
-  // from a choice: both turn into the new default (on). A saved `botOptions` always wins.
-  if (!rest.botOptions && experimental && typeof experimental === 'object') rest.botOptions = { enabled: true }
+  const r = { ...(raw as Record<string, unknown>) }
+  const some = (v: unknown) => Array.isArray(v) && v.length > 0
+  const options = r.botOptions as { enabled?: unknown } | undefined
+  if (typeof options?.enabled !== 'boolean' && (some(r.bots) || some(r.lobbies) || (r.experimental as { bots?: unknown } | undefined)?.bots === true)) r.botOptions = { ...options, enabled: true }
+  const { experimental: _old, ...rest } = r
   return rest
 }
 
@@ -724,8 +727,8 @@ export const SettingsSchema = z.object({
   /** The Bots tab as a whole. */
   botOptions: z
     .object({
-      /** Shows the Bots tab. Off: bot chats open as plain chats in their folders; bots and their memories are kept. */
-      enabled: z.boolean().default(true),
+      /** Shows the Bots tab (Settings, Bots). Off: bot chats open as plain chats in their folders; bots and their memories are kept. */
+      enabled: z.boolean().default(false),
       /** No notifications from any bot. */
       muted: z.boolean().default(false),
     })

@@ -12,7 +12,7 @@ import { formatCombo, isMac, matchesShortcut, shortcutFor } from './lib/shortcut
 import { useSpeech } from './lib/speech'
 import { ChatHeader } from './components/ChatHeader'
 import { NewProjectDialog, ProjectPage, ProjectsPage } from './components/ProjectPage'
-import { AREAS, Rail, type Area } from './components/Rail'
+import { HOME, Rail, areasFor, type Area } from './components/Rail'
 import { Sidebar } from './components/Sidebar'
 import { StatusLine } from './components/StatusLine'
 import { isBotChat } from '@harness/core/bots'
@@ -250,7 +250,7 @@ export function App() {
   const [settingsPage, setSettingsPage] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   /** What the sidebar lists. */
-  const [area, setArea] = useState<Area>(AREAS[0])
+  const [area, setArea] = useState<Area>(HOME)
   /** What the main area shows in place of the chat: the Media studio, every project, or one project's page. */
   const [page, setPage] = useState<{ kind: 'media'; media: MediaKind } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
   const [newProject, setNewProject] = useState(false)
@@ -302,7 +302,7 @@ export function App() {
   useEffect(() => {
     if (!sessionId || sessionId === pageChat.current) return
     showChat()
-    setArea((a) => (inBots ? 'bots' : a === 'automations' ? a : AREAS[0]))
+    setArea((a) => (inBots ? 'bots' : a === 'automations' ? a : HOME))
   }, [sessionId, inBots, showChat])
   // Sending from a project page goes on in the chat.
   const pageBusy = !!app && sessionId === pageChat.current && (app.running || !!app.session?.messages.length)
@@ -516,6 +516,8 @@ export function App() {
   const showBottom = chat && !!app.workspace && !!panels?.bottomOpen
   const bots = !!app.session?.meta.lobbyId || (isBotChat(app.settings, app.session?.meta ?? {}) && !!app.session)
   const dismiss = (id: number) => dispatch({ type: 'dismiss', id })
+  // Turning Bots off while they're on screen goes back to the chats.
+  if (!areasFor(app.settings).includes(area)) setArea(HOME)
   const chooseArea = (a: Area) => {
     setSettingsPage(null)
     setArea(a)
@@ -556,7 +558,7 @@ export function App() {
           />
           <main className="main">
             {page?.kind === 'media' ? (
-              <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(AREAS[0])} onSettings={openSettings} onError={fail} />
+              <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(HOME)} onSettings={openSettings} onError={fail} />
             ) : page?.kind === 'projects' || (page && !shownProject) ? (
               <ProjectsPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onProject={openProject} onNew={() => setNewProject(true)} />
             ) : shownProject ? (

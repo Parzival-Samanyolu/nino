@@ -24,8 +24,6 @@ export default {
   'shell.side.newLoose': 'Layihəsiz yeni söhbət',
   'shell.side.more': { one: 'Daha {count} söhbəti göstər', other: 'Daha {count} söhbəti göstər' },
 
-  'shell.bots.off': 'Botlar söndürülüb',
-  'shell.bots.turnOn': 'Botları yandır',
 
   'shell.projects.new': 'Yeni layihə',
   'shell.projects.create': 'Layihə yarat',
