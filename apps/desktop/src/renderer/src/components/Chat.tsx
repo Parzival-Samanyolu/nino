@@ -11,11 +11,14 @@ import { LobbyView } from './LobbyView'
 import { Question } from './Question'
 import { ProviderLogo } from './ProviderLogo'
 import { basename, modelLabel } from '../lib/format'
+import { AppIcon } from './icons'
+import { Nino } from './Nino'
+import { Notices } from './Notices'
+import { EDITION } from '../../../shared/edition'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
 import { speakerFor, type SpeakAs } from '../lib/speech'
 import { useFormat, useT } from '../lib/i18n'
-import { CHATGPT_USAGE_URL } from './ChatGpt'
 import { rich } from '../lib/rich'
 import { MediaPreview } from './MediaPreview'
 import './tool-motion.css'
@@ -49,9 +52,38 @@ type UserMessage = Extract<ChatMessage, { role: 'user' }>
 type AssistantMessageT = Extract<ChatMessage, { role: 'assistant' }>
 type ToolMessage = Extract<ChatMessage, { role: 'tool' }>
 
-const FIX_LABEL = { providers: 'chat.notice.fixProviders', usage: 'chat.notice.fixUsage', agent: 'chat.notice.fixAgent', chatgptUsage: 'settings.chatgpt.manageUsage' } as const
-/** The Settings section each fix opens. */
-const FIX_TARGET = { providers: 'providers.keys', usage: 'usage', agent: 'advanced.limits', chatgptUsage: null } as const
+/** Tools that only look at files. Runs of them fold into one line. */
+const READS = new Set(['read_file', 'list_dir', 'glob', 'grep'])
+
+/** What an assistant message shows for its tool calls: a card each, or a folded run of reads (which may go on in later messages). */
+type Part = { kind: 'tool'; call: ToolCallT } | { kind: 'reads'; calls: { call: ToolCallT; at: number }[] }
+
+/**
+ * Splits each assistant message's tool calls into cards and folded runs of reads. A run goes on
+ * through messages that say nothing in between, and shows where it began. Calls in `open` (the
+ * ones waiting for you) keep their own card.
+ */
+function toolParts(messages: ChatMessage[], open: (id: string, at: number) => boolean, showReasoning: boolean): Map<number, Part[]> {
+  const parts = new Map<number, Part[]>()
+  let run: Extract<Part, { kind: 'reads' }> | null = null
+  messages.forEach((m, at) => {
+    if (m.role === 'user' && m.synthetic !== 'reminder') run = null
+    if (m.role !== 'assistant') return
+    if (m.content?.trim() || m.moa || (m.reasoning && showReasoning)) run = null
+    const mine: Part[] = []
+    for (const call of m.toolCalls ?? []) {
+      if (READS.has(call.name) && !open(call.id, at)) {
+        if (!run) mine.push((run = { kind: 'reads', calls: [] }))
+        run.calls.push({ call, at })
+      } else {
+        run = null
+        mine.push({ kind: 'tool', call })
+      }
+    }
+    parts.set(at, mine)
+  })
+  return parts
+}
 
 export function Chat(props: Props) {
   // A lobby is a group chat with its own view.
@@ -110,6 +142,13 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
   const denied = useMemo(() => new Set(session?.denied), [session?.denied])
   const turns = useMemo(() => turnLayout(messages ?? [], session?.checkpoints ?? [], session?.undone ?? []), [messages, session?.checkpoints, session?.undone])
 
+  const showReasoning = appearance.showReasoning
+  const waitingOn = approval?.request.callId ?? question?.request.callId
+  const parts = useMemo(
+    () => (appearance.expandToolCalls ? null : toolParts(messages ?? [], (id, at) => at === lastCalls && !!waitingOn && (waitingOn === id || waitingOn.startsWith(`${id}/`)), showReasoning)),
+    [messages, lastCalls, waitingOn, showReasoning, appearance.expandToolCalls],
+  )
+
   if (!session) return <div className="chat" />
 
   const empty = session.messages.length === 0 && !app.running
@@ -133,11 +172,17 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
 
   // In a bot chat, the bot's face and name start each of its replies (the first message after yours).
   const talking = app.running && !!live.streamText
+  const who = botOn ? bot.name : EDITION.name
   const speaker = () =>
-    botOn && (
+    botOn ? (
       <div className="bot-speaker" aria-hidden>
         <BotAvatar app={app} bot={bot} size={22} />
         <span>{bot.name}</span>
+      </div>
+    ) : (
+      <div className="nino-speaker" aria-hidden>
+        {appearance.nino.show && <Nino size={42} />}
+        <span>{EDITION.name}</span>
       </div>
     )
   const startsReply = (i: number) => {
@@ -167,7 +212,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
             </button>
           </div>
         )}
-        {empty && !botOn && <EmptyChat app={app} />}
+        {empty && !botOn && <EmptyChat app={app} project={app.projects.find((p) => p.id === app.projectId)?.name} />}
         {empty && botOn && (
           <div className="bot-intro">
             <BotAvatar app={app} bot={bot} size={72} mood="idle" />
@@ -211,6 +256,8 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
                 speakAs={chatVoice}
                 voices={botVoices}
                 message={m}
+                parts={parts?.get(i)}
+                who={who}
                 index={i}
                 tools={live.tools}
                 results={results}
@@ -232,68 +279,18 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         })}
         {approval && !owned(lastCalls, (session.messages[lastCalls] as AssistantMessageT | undefined)?.toolCalls) && (
           // Fallback: the tool card isn't rendered yet, so show the approval on its own.
-          <div className={`tool tool-awaiting`}>
-            <div className="tool-head static">
-              <span className="tool-name">{approval.request.tool}</span>
-              <span className="tool-subject">{approval.request.subject}</span>
-              <ToolStatus state="awaiting" />
-            </div>
-            <Approval key={approval.request.callId} request={approval.request} onAnswer={approval.onAnswer} />
+          <div className="tool tool-awaiting asking">
+            <Approval key={approval.request.callId} request={approval.request} who={who} onAnswer={approval.onAnswer} />
           </div>
         )}
         {app.running && !approval && !question && (
           <>
-            {lastVisible?.role === 'user' && speaker()}
-            <LiveReply live={live} showReasoning={appearance.showReasoning} botName={botOn ? bot.name : undefined} />
+            {lastVisible?.role === 'user' && (botOn || live.streamText || (live.streamReasoning && showReasoning)) && speaker()}
+            <LiveReply live={live} showReasoning={showReasoning} botName={botOn ? bot.name : undefined} />
           </>
         )}
         {session.todos.length > 0 && <Todos todos={session.todos} />}
-        {live.notices.map((n) => (
-          <div key={n.id} className={`notice notice-${n.level}`} role={n.level === 'error' ? 'alert' : 'status'}>
-            <span>{n.msg ? t(n.msg.key, n.msg.vars) : n.text}</span>
-            {n.retry && !app.running && (
-              <button
-                className="btn"
-                onClick={() => {
-                  onDismiss(n.id)
-                  onRetry()
-                }}
-              >
-                {t('common.retry')}
-              </button>
-            )}
-            {n.resume && !app.running && (
-              <button
-                className="btn primary"
-                onClick={() => {
-                  onDismiss(n.id)
-                  onContinue()
-                }}
-              >
-                {t('chat.notice.continue')}
-              </button>
-            )}
-            {n.memory && (
-              <button
-                className="btn"
-                onClick={() => {
-                  onDismiss(n.id)
-                  onUndoMemory(n.memory!)
-                }}
-              >
-                {t('chat.notice.undo')}
-              </button>
-            )}
-            {n.fix && (
-              <button className={n.fix === 'chatgptUsage' ? 'btn primary' : 'btn'} onClick={() => (n.fix === 'chatgptUsage' ? api.app.openExternal(CHATGPT_USAGE_URL) : onSettings(FIX_TARGET[n.fix!]!))}>
-                {t(FIX_LABEL[n.fix])}
-              </button>
-            )}
-            <button className="notice-close" aria-label={t('chat.notice.dismiss')} onClick={() => onDismiss(n.id)}>
-              ×
-            </button>
-          </div>
-        ))}
+        <Notices app={app} live={live} onDismiss={onDismiss} onSettings={onSettings} onRetry={onRetry} onContinue={onContinue} onUndoMemory={onUndoMemory} />
       </div>
       {away && (approval || question) && (
         <div className="tool-jump">
@@ -307,18 +304,19 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
   )
 }
 
-function EmptyChat({ app }: { app: AppState }) {
+function EmptyChat({ app, project }: { app: AppState; project?: string }) {
   const { t } = useT()
   const cmds = app.extensions.commands.filter((c) => c.source !== 'builtin')
+  const { show, move } = app.settings.appearance.nino
   return (
     <div className="empty">
-      <h2>{t('chat.empty.title')}</h2>
-      <p className="muted">{rich(t('chat.empty.intro'), { folder: <code>{app.workspace}</code> })}</p>
+      {show && <Nino whole size={200} move={move} />}
+      <h2>{project ? t('shell.empty.inProject', { name: project }) : t('chat.empty.title')}</h2>
+      {app.workspace && !app.ownFolder && <p className="muted">{rich(t('shell.empty.folder'), { folder: <code>{app.workspace}</code> })}</p>}
       <ul className="tips">
         <li>
           <kbd>{app.platform === 'darwin' ? '⌘K' : 'Ctrl+K'}</kbd> {t('chat.empty.tipModel')} · <kbd>/</kbd> {t('chat.empty.tipCommands')} · <kbd>Esc</kbd> {t('chat.empty.tipStop')}
         </li>
-        <li>{rich(t('chat.empty.agentsMd'), { file: <code>AGENTS.md</code> })}</li>
         {cmds.length > 0 && <li>{t('chat.empty.commands', { list: cmds.map((c) => `/${c.name}`).join(', ') })}</li>}
       </ul>
     </div>
@@ -505,6 +503,10 @@ const UserBubble = memo(function UserBubble({
 
 const AssistantMessage = memo(function AssistantMessage(props: {
   message: AssistantMessageT
+  /** Its tool calls as cards and folded reads; left out when every call shows as a card. */
+  parts?: Part[]
+  /** Who asks for approvals: Nino, or the chat's bot. */
+  who: string
   index: number
   tools: LiveState['tools']
   results: Map<string, ToolMessage>
@@ -525,33 +527,76 @@ const AssistantMessage = memo(function AssistantMessage(props: {
 }) {
   const { message: m, tools, results, displays, denied, approval, question, checkpoint, onRevert } = props
   const { t } = useT()
+  const card = (c: ToolCallT, at: number) => {
+    const display = displays[c.id]
+    const file = display?.kind === 'diff' && checkpoint && display.path in checkpoint.files ? display.path : undefined
+    return (
+      <ToolCard
+        key={`${at}:${c.id}`}
+        call={c}
+        live={tools[c.id]}
+        result={results.get(`${at}:${c.id}`)}
+        display={display}
+        denied={denied.has(c.id) || tools[c.id]?.denied}
+        expandDefault={props.expandDefault}
+        who={props.who}
+        approval={approval && owns(c.id, approval.request) ? approval : undefined}
+        question={question?.request.callId === c.id ? question : undefined}
+        onRevertFile={file && checkpoint ? () => confirm(t('chat.revert.confirmFile', { name: base(file) })) && onRevert(checkpoint.at, file) : undefined}
+      />
+    )
+  }
+  const parts: Part[] = props.parts ?? (m.toolCalls ?? []).map((call) => ({ kind: 'tool', call }))
+  // A message whose reads joined an earlier line has nothing left to show.
+  if (!parts.length && !m.content && !m.moa && !(m.reasoning && props.showReasoning)) return null
   return (
     <div className="assistant">
       {m.reasoning && props.showReasoning && <Reasoning text={m.reasoning} />}
       {m.content && <Markdown text={m.content} />}
       {m.moa && <MixedFrom info={m.moa} />}
       {m.content?.trim() && props.speakId && <SpeakButton id={props.speakId} text={m.content} as={m.speaker ? { botId: m.speaker.id, voice: props.voices?.[m.speaker.id] ?? null } : props.speakAs} />}
-      {m.toolCalls?.map((c) => {
-        const display = displays[c.id]
-        const file = display?.kind === 'diff' && checkpoint && display.path in checkpoint.files ? display.path : undefined
-        return (
-          <ToolCard
-            key={c.id}
-            call={c}
-            live={tools[c.id]}
-            result={results.get(`${props.index}:${c.id}`)}
-            display={display}
-            denied={denied.has(c.id) || tools[c.id]?.denied}
-            expandDefault={props.expandDefault}
-            approval={approval && owns(c.id, approval.request) ? approval : undefined}
-            question={question?.request.callId === c.id ? question : undefined}
-            onRevertFile={file && checkpoint ? () => confirm(t('chat.revert.confirmFile', { name: base(file) })) && onRevert(checkpoint.at, file) : undefined}
-          />
-        )
-      })}
+      {parts.map((p) => (p.kind === 'tool' ? card(p.call, props.index) : <Reads key={`reads:${p.calls[0].call.id}`} calls={p.calls} tools={tools} results={results} denied={denied} card={card} />))}
     </div>
   )
 })
+
+const argsOf = (call: ToolCallT): Record<string, unknown> => {
+  try {
+    return JSON.parse(call.arguments || '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
+
+/** A run of file reads and searches in one line: how many, and which files. Opens to a card for each. */
+function Reads({ calls, tools, results, denied, card }: { calls: { call: ToolCallT; at: number }[]; tools: LiveState['tools']; results: Map<string, ToolMessage>; denied: Set<string>; card: (c: ToolCallT, at: number) => React.ReactNode }) {
+  const { t } = useT()
+  const [open, setOpen] = useState(false)
+  const of = (...names: string[]) => calls.filter((c) => names.includes(c.call.name))
+  const files = [...new Set(of('read_file').map((c) => String(argsOf(c.call).path ?? '')).filter(Boolean))]
+  const searches = of('glob', 'grep').length
+  const folders = of('list_dir').length
+  const result = (c: (typeof calls)[number]) => results.get(`${c.at}:${c.call.id}`)
+  const running = calls.some((c) => !result(c))
+  const failed = calls.filter((c) => denied.has(c.call.id) || result(c)?.content.startsWith('Error:')).length
+  const what = [files.length && t('shell.reads.files', { count: files.length }), folders && t('shell.reads.folders', { count: folders }), searches && t('shell.reads.searches', { count: searches })].filter(Boolean).join(', ')
+  // The files' names, or what was searched for when nothing was opened.
+  const names = files.length ? files.map(base) : calls.map((c) => String(argsOf(c.call).pattern ?? base(String(argsOf(c.call).path ?? '')))).filter((x) => x && x !== '.')
+  const listed = names.slice(0, 2).join(', ')
+  const rest = names.length - 2
+  return (
+    <div className={`reads ${open ? 'open' : ''}`}>
+      <button className="reads-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="reads-glyph">{running ? <span className="spinner" aria-hidden /> : <AppIcon name="check" />}</span>
+        <span className="reads-what">{what || t('shell.reads.files', { count: calls.length })}</span>
+        <span className="muted ellipsis reads-names">{rest > 0 ? t('shell.reads.more', { names: listed, count: rest }) : listed}</span>
+        {failed > 0 && <span className="reads-failed">{t('shell.reads.failed', { count: failed })}</span>}
+        <AppIcon name={open ? 'down' : 'right'} size={18} />
+      </button>
+      {open && <div className="reads-list">{calls.map((c) => card(c.call, c.at))}</div>}
+    </div>
+  )
+}
 
 /** "Mixed from N models": who answered, and each answer on request. */
 function MixedFrom({ info }: { info: MixtureInfo }) {
@@ -593,15 +638,17 @@ function MixedFrom({ info }: { info: MixtureInfo }) {
   )
 }
 
+/** The reply being written. In a bot's chat it also says what the bot is doing; in others Nino does, above the message box. */
 function LiveReply({ live, showReasoning, botName }: { live: LiveState; showReasoning: boolean; botName?: string }) {
   const { t } = useT()
+  if (!botName && !live.streamText && !(live.streamReasoning && showReasoning)) return null
   const status = live.status ? t(live.status.key, live.status.vars) : botName ? t('chat.live.botThinking', { name: botName }) : undefined
   return (
     <div className="assistant live">
       {live.streamReasoning && showReasoning && <Reasoning text={live.streamReasoning} open />}
       {live.streamText && <Markdown text={live.streamText} />}
       {/* After some text, the model may still be writing a long tool call: show that it is. */}
-      {(!live.streamText || live.status) && <Thinking tools={live.tools} status={status} />}
+      {botName && (!live.streamText || live.status) && <Thinking tools={live.tools} status={status} />}
     </div>
   )
 }
@@ -626,7 +673,7 @@ function Thinking({ tools, status }: { tools: Record<string, ToolLive>; status?:
   const running = Object.values(tools).find((x) => !x.done)
   return (
     <div className="thinking">
-      <span className="dots">
+      <span className="dots" aria-hidden>
         <i />
         <i />
         <i />
@@ -676,6 +723,7 @@ const ToolCard = memo(function ToolCard(props: {
   display?: ToolDisplay
   denied?: boolean
   expandDefault: boolean
+  who: string
   approval?: { request: PermissionRequest; onAnswer: (a: PermissionAnswer) => void }
   question?: { request: QuestionRequest; onAnswer: (text: string) => void }
   onRevertFile?: () => void
@@ -704,31 +752,44 @@ const ToolCard = memo(function ToolCard(props: {
   if (call.name === 'ask_user') return <AskUserCard input={input} result={result} question={question} />
 
   return (
-    <div className={`tool tool-${state}`}>
-      <button className="tool-head" aria-expanded={open} onClick={() => setToggled(!open)}>
-        <span className="tool-name">{task ? (input.type === 'general' ? t('chat.tool.subagent') : t('chat.tool.subagentReadOnly')) : call.name}</span>
-        <span className="tool-subject">{subject}</span>
-        {diff && (
-          <span className="diffstat">
-            <span className="add">+{diff.added}</span> <span className="del">−{diff.removed}</span>
-          </span>
-        )}
-        <ToolStatus state={state} ask={!!question} seconds={live?.durationMs != null ? live.durationMs / 1000 : undefined} />
-      </button>
-      {approval && <Approval key={approval.request.callId} request={approval.request} onAnswer={approval.onAnswer} />}
+    <div className={`tool tool-${state}${diff ? ' tool-diff' : ''}${approval && !task ? ' asking' : ''}`}>
+      {/* The approval names the tool itself; a subagent's card keeps its name above what it asks. */}
+      {(!approval || task) && (
+        <div className="tool-top">
+          <button className="tool-head" aria-expanded={open} onClick={() => setToggled(!open)}>
+            {diff ? (
+              <>
+                <span className="tool-glyph" aria-hidden>
+                  {state === 'ok' ? <AppIcon name="check" /> : null}
+                </span>
+                <span className="tool-title" title={subject}>
+                  {t('shell.tool.changed', { file: base(diff.path) })}
+                </span>
+                <span className="diffstat">
+                  <span className="add">+{diff.added}</span> <span className="del">−{diff.removed}</span>
+                </span>
+                <span className="spacer" />
+              </>
+            ) : (
+              <>
+                <span className="tool-name">{task ? (input.type === 'general' ? t('chat.tool.subagent') : t('chat.tool.subagentReadOnly')) : call.name}</span>
+                <span className="tool-subject">{subject}</span>
+              </>
+            )}
+            {(!diff || state !== 'ok') && <ToolStatus state={state} ask={!!question} seconds={live?.durationMs != null ? live.durationMs / 1000 : undefined} />}
+          </button>
+          {diff && props.onRevertFile && (
+            <button className="tool-undo" title={t('chat.revert.file')} aria-label={`${t('chat.revert.file')}: ${base(diff.path)}`} onClick={props.onRevertFile}>
+              {t('chat.notice.undo')}
+            </button>
+          )}
+        </div>
+      )}
+      {approval && <Approval key={approval.request.callId} request={approval.request} who={props.who} onAnswer={approval.onAnswer} />}
       {open && !approval && (
         <div className="tool-body">
           {diff ? (
-            <>
-              <DiffView patch={diff.patch} />
-              {props.onRevertFile && (
-                <div className="tool-actions">
-                  <button className="link small" onClick={props.onRevertFile}>
-                    {t('chat.revert.file')}
-                  </button>
-                </div>
-              )}
-            </>
+            <DiffView patch={diff.patch} />
           ) : task ? (
             <>
               <div className="tool-prompt">{String(input.prompt ?? '')}</div>
@@ -775,16 +836,41 @@ function AskUserCard({ input, result, question }: { input: Record<string, unknow
   )
 }
 
+/** A unified diff with each line's number: the old file's for removed lines, the new one's for the rest. */
 export function DiffView({ patch }: { patch: string }) {
   // Drop the ===/---/+++ header and the trailing newline's empty line.
   const lines = patch.split('\n').slice(4).filter((l, i, all) => l !== '' || i < all.length - 1)
+  let before = 0
+  let after = 0
+  let hunks = 0
   return (
     <pre className="diff">
-      {lines.map((l, i) => (
-        <div key={i} className={l.startsWith('+') ? 'd-add' : l.startsWith('-') ? 'd-del' : l.startsWith('@@') ? 'd-hunk' : 'd-ctx'}>
-          {l || ' '}
-        </div>
-      ))}
+      {lines.map((l, i) => {
+        const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(l)
+        if (hunk) {
+          before = Number(hunk[1])
+          after = Number(hunk[2])
+          // A gap between two places in the file; the numbers say where each one is.
+          return hunks++ ? (
+            <div key={i} className="d-hunk" aria-hidden>
+              ⋯
+            </div>
+          ) : null
+        }
+        const kind = l.startsWith('+') ? 'add' : l.startsWith('-') ? 'del' : 'ctx'
+        // "\ No newline at end of file" is about the line above it.
+        const note = l.startsWith('\\')
+        const n = note ? '' : kind === 'del' ? before++ : kind === 'add' ? after++ : (before++, after++)
+        return (
+          <div key={i} className={`d-${kind}`}>
+            <span className="d-n" aria-hidden>
+              {n}
+            </span>
+            <span className="d-sign">{kind === 'add' ? '+' : kind === 'del' ? '-' : ' '}</span>
+            <span className="d-text">{note ? l : l.slice(1) || ' '}</span>
+          </div>
+        )
+      })}
     </pre>
   )
 }

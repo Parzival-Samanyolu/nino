@@ -53,7 +53,7 @@ export const languageOptions = (current: string, t: T, lang: string) => [
   ...(current && !LANGUAGES.includes(current) ? [{ value: current, label: current }] : []),
 ]
 
-/** What share info sends and never sends. Also on Settings › About › Privacy. */
+/** What share info sends and never sends. Also on Settings › System › Privacy. */
 export function ShareInfoText() {
   const { t } = useT()
   return (

@@ -11,6 +11,8 @@ import { ThinkingPicker } from './ThinkingPicker'
 import { moaOn, moaReady } from '@harness/core/moa'
 import { activeBot } from '@harness/core/bots'
 import { useFormat, useT } from '../lib/i18n'
+import { AppIcon } from './icons'
+import { Menu } from './Menu'
 
 type T = ReturnType<typeof useT>['t']
 
@@ -31,6 +33,11 @@ interface Pending extends AttachmentInput {
 }
 
 let attachId = 0
+
+/** What's typed but not sent in each chat, so looking at another chat, a project or Media loses nothing. */
+const drafts = new Map<string, { text: string; attachments: Pending[] }>()
+/** Sent messages, newest first, for the up arrow. */
+let sent: string[] = []
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/
 
 /** Descriptions of the built-in slash commands (main sends them in English). */
@@ -67,17 +74,27 @@ interface Props {
   onOpenPicker: () => void
   /** Undoes the latest turn that changed files (/undo), after asking. */
   onUndo: () => void
+  /** Shown while the box is empty, in place of "Ask Nino…". */
+  placeholder?: string
 }
 
-export function Composer({ app, onState, onError, onOpenPicker, onUndo }: Props) {
+/** The message box. Each chat gets its own, so give it the chat's id as `key`. */
+export function Composer({ app, onState, onError, onOpenPicker, onUndo, placeholder }: Props) {
   const { t } = useT()
   const fmt = useFormat()
   const MODE_LIST = modes(t)
-  const [text, setText] = useState('')
+  const chatId = app.session?.meta.id ?? ''
+  const [text, setText] = useState(() => drafts.get(chatId)?.text ?? '')
   const [sel, setSel] = useState(0)
-  const [history, setHistory] = useState<string[]>([])
+  const [history, setHistory] = useState(sent)
   const [hIdx, setHIdx] = useState(-1)
-  const [attachments, setAttachments] = useState<Pending[]>([])
+  const [attachments, setAttachments] = useState<Pending[]>(() => drafts.get(chatId)?.attachments ?? [])
+  useEffect(() => {
+    if (text || attachments.length) drafts.set(chatId, { text, attachments })
+    else drafts.delete(chatId)
+  }, [chatId, text, attachments])
+  useEffect(() => void (sent = history), [history])
+  const handsFree = useRef<(() => void) | null>(null)
   const [dragging, setDragging] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
   const sendWithEnter = app.settings.appearance.sendWithEnter
@@ -85,7 +102,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo }: Props)
   /** A lobby on screen: chat only, so no attachments, commands, model or mode; you can jump in while the bots talk. */
   const lobby = app.session?.meta.lobbyId ? (app.settings.lobbies.find((l) => l.id === app.session!.meta.lobbyId) ?? null) : undefined
 
-  useEffect(() => ref.current?.focus(), [app.session?.meta.id])
+  useEffect(() => ref.current?.focus(), [])
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -231,7 +248,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo }: Props)
     api.agent.send(msg).catch(onError)
   }
 
-  // Transcribed speech: typed in, or sent right away (Settings › Voice). A ref, because the
+  // Transcribed speech: typed in, or sent right away (Settings › Agent). A ref, because the
   // recording finishes long after the render that started it.
   const onVoice = useRef((_said: string) => {})
   onVoice.current = (said: string) => {
@@ -329,7 +346,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo }: Props)
                 ? t('chat.composer.working')
                 : bot
                   ? t('chat.composer.messageBot', { name: bot.name })
-                  : t('chat.composer.placeholder')
+                  : (placeholder ?? t('chat.composer.placeholder'))
           }
           onChange={(e) => {
             setText(e.target.value)
@@ -340,61 +357,70 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo }: Props)
         />
         <div className="composer-bar">
           <div className="composer-tools">
-          {lobby !== undefined ? (
-            <MicButton app={app} onText={(said) => onVoice.current(said)} onError={onError} />
-          ) : (
+          {lobby === undefined && (
             <>
-              <button className="icon-btn attach" onClick={pick} aria-label={t('chat.composer.attach')} title={t('chat.composer.attachTitle')}>
-                <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
-                  <path d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5.2 5.2a4.2 4.2 0 0 0 6 6l4.4-4.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-              <MicButton app={app} onText={(said) => onVoice.current(said)} onError={onError} />
-              <HandsFree app={app} send={(said) => void api.agent.send(said).catch(onError)} onError={onError} />
-              <button className="chip model-chip" onClick={onOpenPicker} title={t('chat.composer.switchModel', { key: app.platform === 'darwin' ? '⌘K' : 'Ctrl+K' })}>
-                <span className={`dot ${ready ? 'ok' : 'bad'}`} aria-label={t(ready ? 'chat.composer.providerReady' : 'chat.composer.providerSetup')} />
-                {model && <ProviderLogo id={model.providerId} size={13} />}
-                {model && <MakerLogo modelId={model.modelId} providerId={model.providerId} size={13} />}
+              <Menu
+                side="up"
+                label={t('shell.composer.add')}
+                className="composer-plus"
+                items={[
+                  { id: 'files', icon: 'clip', label: t('chat.composer.attach'), hint: t('shell.composer.attachHint'), onSelect: pick },
+                  !!app.voice.engine && { id: 'handsfree', icon: 'headset', label: t('chat.handsfree.start'), hint: t(app.settings.voice.tts.provider === 'off' ? 'chat.handsfree.silentTitle' : 'chat.handsfree.startTitle'), onSelect: () => handsFree.current?.() },
+                  !!model &&
+                    moaReady(app.settings) && {
+                      id: 'mix',
+                      icon: 'mix',
+                      kind: 'check',
+                      checked: mixing,
+                      label: t('chat.composer.mix'),
+                      hint: t('chat.composer.mixTitle', { count: moa.proposers.length, model: modelLabel(moa.aggregator!.modelId) }),
+                      onSelect: () => void api.agent.setMoa(!mixing).then(onState, onError),
+                    },
+                ]}
+              >
+                <AppIcon name="plus" />
+              </Menu>
+              <button className="chip model-chip" onClick={onOpenPicker} title={[t('chat.composer.switchModel', { key: app.platform === 'darwin' ? '⌘K' : 'Ctrl+K' }), model && `${model.providerId} · ${t(ready ? 'chat.composer.providerReady' : 'chat.composer.providerSetup')}`].filter(Boolean).join('\n')}>
+                {!ready && <span className="dot bad" role="img" aria-label={t('chat.composer.providerSetup')} />}
+                {model && <ProviderLogo id={model.providerId} size={15} />}
+                {model && <MakerLogo modelId={model.modelId} providerId={model.providerId} size={15} />}
                 <span className="model-chip-name">{model ? modelLabel(model.modelId) : t('chat.composer.pickModel')}</span>
-                <span className="muted small">{model?.providerId}</span>
+                <AppIcon name="down" size={14} />
               </button>
               {model && <ThinkingPicker app={app} model={model} onState={onState} onError={onError} />}
-              {model && moaReady(app.settings) && (
-                <button
-                  className={`chip mix ${mixing ? 'on' : ''}`}
-                  aria-pressed={mixing}
-                  onClick={() => api.agent.setMoa(!mixing).then(onState, onError)}
-                  title={t('chat.composer.mixTitle', { count: moa.proposers.length, model: modelLabel(moa.aggregator!.modelId) })}
-                >
-                  {mixing ? t('chat.composer.mixCount', { count: moa.proposers.length }) : t('chat.composer.mix')}
+              <Menu
+                side="up"
+                named
+                label={t('chat.composer.mode')}
+                title={t('chat.composer.modeTitle')}
+                className={`chip mode-chip mode-${app.mode}`}
+                items={MODE_LIST.map((m) => ({ id: m.id, kind: 'radio', checked: app.mode === m.id, label: m.label, hint: m.hint, onSelect: () => void api.agent.setMode(m.id).then(onState, onError) }))}
+              >
+                {MODE_LIST.find((m) => m.id === app.mode)?.label}
+                <AppIcon name="down" size={14} />
+              </Menu>
+              {mixing && (
+                <button className="chip mix on" onClick={() => api.agent.setMoa(false).then(onState, onError)} title={t('shell.composer.mixOff')}>
+                  {t('chat.composer.mixCount', { count: moa.proposers.length })} <AppIcon name="close" size={12} />
                 </button>
-            )}
+              )}
               {app.afk && (
                 <button className="chip afk" onClick={() => api.agent.setAfk(false).then(onState, onError)} title={t('chat.composer.afkTitle')}>
                   {t('chat.composer.afk')}
                 </button>
               )}
-              <div className="modes" title={t('chat.composer.modeTitle')}>
-                {MODE_LIST.map((m) => (
-                  <button key={m.id} aria-pressed={app.mode === m.id} className={`mode mode-${m.id} ${app.mode === m.id ? 'on' : ''}`} title={m.hint} onClick={() => api.agent.setMode(m.id).then(onState, onError)}>
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+              <HandsFree app={app} send={(said) => void api.agent.send(said).catch(onError)} onError={onError} control={handsFree} />
             </>
           )}
           </div>
-          {app.running && lobby !== undefined && text.trim() ? (
-            <button className="btn primary" onClick={() => submit()} title={t('chat.composer.interrupt')}>
-              {t('chat.composer.send')} ↵
-            </button>
-          ) : app.running ? (
-            <button className="btn stop" onClick={() => api.agent.stop()}>
-              ■ {t('common.stop')}
+          <MicButton app={app} onText={(said) => onVoice.current(said)} onError={onError} />
+          {app.running && !(lobby !== undefined && text.trim()) ? (
+            <button className="send stop" onClick={() => api.agent.stop()} aria-label={t('common.stop')} title={`${t('common.stop')} (Esc)`}>
+              <AppIcon name="stop" />
             </button>
           ) : (
-            <button className="btn primary" disabled={!text.trim() && !attachments.length} onClick={() => submit()}>
-              {t('chat.composer.send')} ↵
+            <button className="send" disabled={!text.trim() && !attachments.length} onClick={() => submit()} aria-label={t('chat.composer.send')} title={app.running ? t('chat.composer.interrupt') : t('chat.composer.send')}>
+              <AppIcon name="send" size={22} />
             </button>
           )}
         </div>

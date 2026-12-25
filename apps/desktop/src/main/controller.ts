@@ -1319,7 +1319,7 @@ export class AppController {
     }
     if (!running) {
       const cwd = path.resolve(cfg.cwd).normalize('NFC')
-      if (!cfg.cwd.trim() || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return `The folder for ${label} chats is missing. Choose one in ${EDITION.name} › Settings › Gateways › ${label}.`
+      if (!cfg.cwd.trim() || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return `The folder for ${label} chats is missing. Choose one in ${EDITION.name} › Settings › Bots › ${label}.`
       const bot = cfg.botId ? activeBot(this.settings, cfg.botId) : undefined
       const { model } = chatDefaults(this.settings, bot?.id, { model: this.settings.models.default, mode: this.mode })
       const session = newSession(cwd, model, { botId: bot?.id })
@@ -1374,7 +1374,7 @@ export class AppController {
     return ended
   }
 
-  /** Settings › Gateways › WhatsApp › New chat. */
+  /** Settings › Bots › WhatsApp › New chat. */
   whatsappNewChat(): AppState {
     this.endGatewayChat('whatsapp:self')
     return this.state()
@@ -1864,8 +1864,8 @@ export class AppController {
       notes: this.automations.notesFor(schedule),
       onSave: (s) => {
         if (!s.messages.length || this.removed.has(id)) return
-        // The Bots tab shows a line of each bot chat's last message.
-        if (s.meta.botId) s.meta.preview = chatPreview(s.messages)
+        // Lists of chats show a line of the last message.
+        s.meta.preview = chatPreview(s.messages)
         this.store.save(s)
         this.index?.set(id, { ...s.meta })
       },
@@ -2544,7 +2544,7 @@ export class AppController {
     })
   }
 
-  /** Copies a Media tab item into the open folder's media folder (Settings › Media). */
+  /** Copies a Media tab item into the open folder's media folder (Settings › Tools › Media). */
   mediaSaveToProject(id: string): string {
     if (!this.workspace) throw new AppError('main.error.mediaNoFolder')
     const folder = path.resolve(this.workspace, this.settings.media.folder || 'media')

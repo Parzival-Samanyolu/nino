@@ -14,7 +14,7 @@ export type FailoverKind = 'next' | 'skip' | 'context' | null
 /** The provider for a model isn't set up or is turned off. */
 export class ProviderUnavailableError extends Error {
   constructor(readonly providerId: string) {
-    super(`The provider "${providerId}" isn't connected. Add it in Settings › Providers.`)
+    super(`The provider "${providerId}" isn't connected. Add it in Settings › Models.`)
     this.name = 'ProviderUnavailableError'
   }
 }

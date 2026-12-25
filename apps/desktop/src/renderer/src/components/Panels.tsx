@@ -83,13 +83,14 @@ interface RightProps {
   onError: (e: unknown) => void
   /** Asks to undo every change a turn made. */
   onUndo: (at: number) => void
+  tab: RightTab
+  onTab: (tab: RightTab) => void
 }
 
-type RightTab = 'files' | 'changes'
+export type RightTab = 'files' | 'changes'
 
-export function RightPanel({ app, onState, onError, onUndo }: RightProps) {
+export function RightPanel({ app, onState, onError, onUndo, tab, onTab: setTab }: RightProps) {
   const { t } = useT()
-  const [tab, setTab] = useState<RightTab>('files')
   const tabs: { id: RightTab; label: string }[] = [
     { id: 'files', label: t('chat.panel.files') },
     { id: 'changes', label: t('chat.panel.changes') },
@@ -322,7 +323,7 @@ const STATUS: Record<FileChange['status'], { letter: string; label: MessageKey }
   deleted: { letter: 'D', label: 'chat.changes.deleted' },
 }
 
-function ChangesPanel({ app, onState, onError, onUndo }: RightProps) {
+function ChangesPanel({ app, onState, onError, onUndo }: Omit<RightProps, 'tab' | 'onTab'>) {
   const { t } = useT()
   const id = app.session?.meta.id
   const [changes, setChanges] = useState<FileChange[] | null>(null)

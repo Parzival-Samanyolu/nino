@@ -50,7 +50,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
   const list = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   const { picker } = app.settings.models
-  // Only connected providers (a key, or keyless and on) appear; the rest live in Settings › Providers › API keys.
+  // Only connected providers (a key, or keyless and on) appear; the rest live in Settings › Models › API keys.
   const providers = app.settings.providers.filter((p) => app.ready[p.id])
   const favorites = app.settings.models.favorites.filter((r) => app.ready[r.providerId])
   const recent = app.settings.models.recent.filter((r) => app.ready[r.providerId])

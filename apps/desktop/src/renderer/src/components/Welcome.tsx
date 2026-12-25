@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { AppState } from '../../../shared/ipc'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
-import { mark } from '../lib/mark'
+import { Nino } from './Nino'
 import { PluginDialog } from './PluginDialog'
 import { EDITION } from '../../../shared/edition'
 
@@ -17,9 +17,9 @@ export function Welcome({ app, onState, onError, onSettings }: Props) {
   const { t } = useT()
   const connected = Object.values(app.ready).some(Boolean)
   const coding = EDITION.features.coding
-  const hasFolder = !!app.workspace || !coding
+  const hasFolder = (!!app.workspace && !app.ownFolder) || !coding
   // The first unfinished step carries the primary action.
-  const next = !connected ? 'connect' : !hasFolder ? 'folder' : null
+  const next = !connected ? 'connect' : null
   const recents = app.settings.app.recentWorkspaces.filter((w) => w !== app.workspace)
   const [installing, setInstalling] = useState<string | null>(null)
   const skipped = app.settings.app.skippedPlugins
@@ -33,7 +33,7 @@ export function Welcome({ app, onState, onError, onSettings }: Props) {
 
   return (
     <div className="welcome">
-      <img className="welcome-mark" src={mark} alt="" width={96} height={76} />
+      <Nino whole size={150} move={app.settings.appearance.nino.move} />
       <h1>{EDITION.name}</h1>
       <p className="muted">{t('bots.welcome.tagline')}</p>
       <ol className="steps">
@@ -54,9 +54,9 @@ export function Welcome({ app, onState, onError, onSettings }: Props) {
         <li className={hasFolder ? 'done' : ''}>
           <div>
             <b>{t('bots.welcome.openProject')}</b>
-            <div className="muted small">{app.workspace ?? t('bots.welcome.oneFolder')}</div>
+            <div className="muted small">{hasFolder ? app.workspace : t('bots.welcome.oneFolder')}</div>
           </div>
-          <button className={`btn ${next === 'folder' ? 'primary' : ''}`} onClick={() => api.workspace.pick().then(onState, onError)}>
+          <button className="btn" onClick={() => api.workspace.pick().then(onState, onError)}>
             {hasFolder ? t('bots.welcome.changeFolder') : t('bots.sidebar.openFolder')}
           </button>
         </li>

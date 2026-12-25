@@ -11,7 +11,7 @@ const LABEL: Record<MediaKind, MessageKey> = {
   video: 'settings.media.video',
 }
 
-/** Settings › Media: whether the agent may make media, where files go, and the model for each kind. */
+/** Settings › Tools › Media: whether the agent may make media, where files go, and the model for each kind. */
 export function MediaPage({ app, save, go }: PageProps) {
   const { t } = useT()
   const m = app.settings.media

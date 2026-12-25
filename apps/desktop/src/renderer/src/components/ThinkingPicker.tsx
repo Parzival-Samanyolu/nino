@@ -5,6 +5,7 @@ import type { AppState, ModelRef, Settings } from '../../../shared/ipc'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
 import type { MessageKey } from '../../../shared/i18n/catalog'
+import { AppIcon } from './icons'
 
 const EFFORT_LABELS: Record<ReasoningEffort, MessageKey> = {
   none: 'chat.thinking.effort.none',
@@ -92,7 +93,7 @@ export function ThinkingPicker({ app, model, onState, onError }: Props) {
   const label = effort ? t(EFFORT_LABELS[effort]) : t('chat.thinking.default')
 
   return (
-    <div className="thinking">
+    <div className="thinking-picker">
       <button
         ref={trigger}
         className={`chip ${speed !== 'standard' ? 'fast' : ''}`}
@@ -103,6 +104,7 @@ export function ThinkingPicker({ app, model, onState, onError }: Props) {
       >
         <span className="thinking-label">{t('chat.thinking.chip', { level: label })}</span>
         {speed !== 'standard' && <span className="fast-tag">· {t(speed === 'fast' ? 'chat.thinking.fast' : 'chat.thinking.batch')}</span>}
+        <AppIcon name="down" size={14} />
       </button>
       {open && (
         <div className="thinking-pop" ref={pop} role="dialog" aria-label={t('chat.thinking.dialog')} onKeyDown={onKey}>

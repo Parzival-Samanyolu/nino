@@ -5,12 +5,17 @@ import { api } from './lib/api'
 import { Chat } from './components/Chat'
 import { Composer } from './components/Composer'
 import { ModelPicker } from './components/ModelPicker'
-import { Resizer, RightPanel } from './components/Panels'
-import { SettingsOverlay } from './components/settings/SettingsOverlay'
+import { Resizer, RightPanel, type RightTab } from './components/Panels'
+import { SettingsPage } from './components/settings/SettingsPage'
 import { pageEntry, resolvePage } from './components/settings/tree'
-import { isMac, matchesShortcut } from './lib/shortcuts'
+import { formatCombo, isMac, matchesShortcut, shortcutFor } from './lib/shortcuts'
 import { useSpeech } from './lib/speech'
+import { ChatHeader } from './components/ChatHeader'
+import { NewProjectDialog, ProjectPage, ProjectsPage } from './components/ProjectPage'
+import { AREAS, Rail, type Area } from './components/Rail'
 import { Sidebar } from './components/Sidebar'
+import { StatusLine } from './components/StatusLine'
+import { isBotChat } from '@harness/core/bots'
 import { StatusBar } from './components/StatusBar'
 import { TerminalPanel } from './components/Terminal'
 import { Onboarding } from './components/Onboarding'
@@ -67,7 +72,7 @@ export interface Notice {
   memory?: { sessionId: string; added: MemoryFact[]; removed: MemoryFact[] }
 }
 
-/** App errors from main (translated) whose fix is in Settings › Providers, by catalogue key. */
+/** App errors from main (translated) whose fix is in Settings › Models, by catalogue key. */
 const PROVIDER_FIXES: ReadonlySet<MessageKey> = new Set<MessageKey>(['main.error.providerOff', 'main.error.needsKey', 'main.error.addKey', 'main.error.noPainter'])
 
 /**
@@ -78,7 +83,7 @@ function fixFor(text: string, code?: MessageKey): Notice['fix'] {
   if (code) return PROVIDER_FIXES.has(code) ? 'providers' : undefined
   // The plan's limit is managed on chatgpt.com, not in this app.
   if (/ChatGPT usage limit reached/i.test(text)) return 'chatgptUsage'
-  if (/api key|providers ›|unauthori[sz]ed|\b401\b|turned off/i.test(text)) return 'providers'
+  if (/api key|(?:providers|models) ›|unauthori[sz]ed|\b401\b|turned off/i.test(text)) return 'providers'
   if (/budget/i.test(text)) return 'usage'
   if (/max steps/i.test(text)) return 'agent'
   return undefined
@@ -243,11 +248,19 @@ export function App() {
   /** The open settings page, or null while Settings is closed. */
   const [settingsPage, setSettingsPage] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
-  /** The Media tab's studio, in place of the chat; null when the chat shows. */
-  const [media, setMedia] = useState<MediaKind | null>(null)
-  // Opening or starting a chat shows it.
-  const sessionId = app?.session?.meta.id
-  useEffect(() => setMedia(null), [sessionId])
+  /** What the sidebar lists. */
+  const [area, setArea] = useState<Area>(AREAS[0])
+  /** What the main area shows in place of the chat: the Media studio, every project, or one project's page. */
+  const [page, setPage] = useState<{ kind: 'media'; media: MediaKind } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
+  const [newProject, setNewProject] = useState(false)
+  const [rightTab, setRightTab] = useState<RightTab>('files')
+  /** The empty chat behind a project page's message box. The page stays until something is sent in it. */
+  const pageChat = useRef<string | null>(null)
+  const showChat = useCallback(() => {
+    pageChat.current = null
+    setSettingsPage(null)
+    setPage(null)
+  }, [])
   /** The bot dialog: `{}` for a new bot, `{ botId }` to edit one; null while closed. */
   const [botDialog, setBotDialog] = useState<{ botId?: string } | null>(null)
   const editBot = useCallback((botId?: string) => setBotDialog({ botId }), [])
@@ -279,10 +292,48 @@ export function App() {
   }, [panels?.bottomOpen])
 
   const setState = useCallback((state: AppState | null | undefined) => state && dispatch({ type: 'state', state }), [])
+
+  // Opening or starting a chat shows it, with the list it belongs to (a notification click, ⌘1–9, a new chat).
+  const sessionId = app?.session?.meta.id
+  const inBots = !!app?.session && (isBotChat(app.settings, app.session.meta) || !!app.session.meta.lobbyId)
+  useEffect(() => {
+    if (!sessionId || sessionId === pageChat.current) return
+    showChat()
+    setArea((a) => (inBots ? 'bots' : a === 'automations' ? a : AREAS[0]))
+  }, [sessionId, inBots, showChat])
+  // Sending from a project page goes on in the chat.
+  const pageBusy = !!app && sessionId === pageChat.current && (app.running || !!app.session?.messages.length)
+  useEffect(() => {
+    if (!pageBusy) return
+    showChat()
+    setArea('chats')
+  }, [pageBusy, showChat])
+  /** Opens a project's page, with an empty chat of that project behind its message box. */
+  const openProject = useCallback(
+    (id: string) => {
+      const cur = latest.current
+      const p = cur?.projects.find((x) => x.id === id)
+      setSettingsPage(null)
+      setArea('projects')
+      setPage({ kind: 'project', id })
+      if (!cur || p?.archived || p?.folderMissing) return
+      const s = cur.session
+      if (cur.projectId === id && s && !s.messages.length && !cur.running && !s.meta.botId && !s.meta.lobbyId) return void (pageChat.current = s.meta.id)
+      api.projects.newChat(id).then(
+        (state) => {
+          pageChat.current = state.session?.meta.id ?? null
+          setState(state)
+        },
+        (e: unknown) => failRef.current(e),
+      )
+    },
+    [setState],
+  )
   const fail = useCallback((e: unknown) => {
     const { text, key } = errorInfo(e)
     dispatch({ type: 'notice', level: 'error', text, code: key })
   }, [])
+  const failRef = useRef(fail)
 
   // Read aloud: the speaker button on replies, automatic reading, and stopping on input.
   useSpeech(app, (level, text, msg, code) => dispatch({ type: 'notice', level, text, msg, code }))
@@ -312,6 +363,7 @@ export function App() {
     const apply = () => (root.dataset.theme = appearance.theme === 'system' ? (media.matches ? 'dark' : 'light') : appearance.theme)
     apply()
     root.dataset.density = appearance.density
+    root.dataset.diff = appearance.diffColors ? 'color' : 'plain'
     root.dataset.platform = app?.platform
     root.style.setProperty('--font-size', `${appearance.fontSize}px`)
     root.style.setProperty('--mono', appearance.codeFontFamily)
@@ -368,6 +420,10 @@ export function App() {
   )
   const toggleBottom = useCallback(() => panels && savePanels({ bottomOpen: !panels.bottomOpen }), [panels, savePanels])
   const toggleRight = useCallback(() => panels && savePanels({ rightOpen: !panels.rightOpen }), [panels, savePanels])
+  const showChanges = useCallback(() => {
+    setRightTab('changes')
+    if (panels && !panels.rightOpen) savePanels({ rightOpen: true })
+  }, [panels, savePanels])
 
   const answer = (a: PermissionAnswer) => {
     if (!approval) return
@@ -376,7 +432,7 @@ export function App() {
     api.agent.respond(sessionId, approval.callId, a)
   }
 
-  // Global shortcuts (rebindable ones come from Settings › Keyboard shortcuts).
+  // Global shortcuts (rebindable ones come from Settings › System › Keyboard shortcuts).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!app) return
@@ -390,10 +446,10 @@ export function App() {
       } else if (settingsPage) {
         // Settings is open and handles its own keys.
         return
-      } else if (is('terminal') && app.workspace) {
+      } else if (is('terminal') && app.workspace && !page) {
         e.preventDefault()
         toggleBottom()
-      } else if (is('filesPanel') && app.workspace) {
+      } else if (is('filesPanel') && app.workspace && !page) {
         e.preventDefault()
         toggleRight()
       } else if (is('modelPicker')) {
@@ -402,15 +458,17 @@ export function App() {
       } else if (is('undoTurn')) {
         e.preventDefault()
         onUndo()
-      } else if (is('newChat') && app.workspace) {
+      } else if (is('newChat')) {
         e.preventDefault()
+        showChat()
         api.sessions.create().then(setState, fail)
       } else if (mod && !e.altKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code) && app.sessions[Number(e.code.slice(5)) - 1]) {
         // ⌘/Ctrl+1–9 jumps to the nth chat in the sidebar.
         e.preventDefault()
         const target = app.sessions[Number(e.code.slice(5)) - 1]
+        showChat()
         if (target.id !== app.session?.meta.id) api.sessions.open(target.id).then(setState, fail)
-      } else if (e.key === 'Escape' && approval && !pickerOpen) {
+      } else if (e.key === 'Escape' && approval && !pickerOpen && !page) {
         // Esc denies this chat's pending approval.
         e.preventDefault()
         answer({ type: 'deny' })
@@ -421,7 +479,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [app?.settings, app?.platform, app?.workspace, app?.running, app?.sessions, app?.session?.meta.id, approval, pickerOpen, settingsPage, setState, fail, toggleBottom, toggleRight, onUndo])
+  }, [app?.settings, app?.platform, app?.workspace, app?.running, app?.sessions, app?.session?.meta.id, approval, pickerOpen, settingsPage, page, showChat, setState, fail, toggleBottom, toggleRight, onUndo])
 
   // Share info counts which Settings tabs get opened (tab ids only).
   const settingsTab = settingsPage ? pageEntry(settingsPage).tab.id : null
@@ -445,78 +503,123 @@ export function App() {
   /** Opens Settings at a tab id ('providers', 'usage', …) or a section id ('model.aux'). */
   const openSettings = (tab?: string) => setSettingsPage(resolvePage(tab, app.settings))
   const anyReady = Object.values(app.ready).some(Boolean)
-  // A lobby needs no folder: it only talks.
-  const welcome = (!app.workspace && !app.session?.meta.lobbyId) || !anyReady
-  const showRight = !!app.workspace && !!panels?.rightOpen
-  const showBottom = !!app.workspace && !!panels?.bottomOpen
+  const chat = !page
+  const shownProject = page?.kind === 'project' ? app.projects.find((p) => p.id === page.id) : undefined
+  const showRight = chat && !!app.workspace && !!panels?.rightOpen
+  const showBottom = chat && !!app.workspace && !!panels?.bottomOpen
+  const bots = !!app.session?.meta.lobbyId || (isBotChat(app.settings, app.session?.meta ?? {}) && !!app.session)
+  const dismiss = (id: number) => dispatch({ type: 'dismiss', id })
+  const chooseArea = (a: Area) => {
+    setSettingsPage(null)
+    setArea(a)
+    if (a === 'media') setPage((p) => (p?.kind === 'media' ? p : { kind: 'media', media: 'image' }))
+    else if (a === 'projects') setPage({ kind: 'projects' })
+    else showChat()
+  }
+  const composer = (placeholder?: string) => <Composer key={activeId(app)} app={app} onState={setState} onError={fail} onOpenPicker={() => setPickerOpen(true)} onUndo={onUndo} placeholder={placeholder} />
 
   return (
     <I18nProvider setting={language} system={system}>
-      <div className="app">
-        <Sidebar app={app} onState={setState} onError={fail} onSettings={() => openSettings()} onAutomations={() => openSettings('schedules')} settingsOpen={!!settingsPage} onChat={() => setSettingsPage(null)} onEditBot={editBot} onEditLobby={editLobby} media={media} onMedia={setMedia} />
-        <main className="main">
-          {media ? (
-            <MediaStudio app={app} kind={media} onKind={setMedia} onClose={() => setMedia(null)} onSettings={openSettings} onError={fail} />
-          ) : welcome ? (
-            <Welcome app={app} onState={setState} onError={fail} onSettings={openSettings} />
-          ) : (
-            <>
-              <Chat
-                app={app}
-                live={live}
-                onDismiss={(id) => dispatch({ type: 'dismiss', id })}
-                onSettings={openSettings}
-                approval={approval ? { request: approval, onAnswer: answer } : undefined}
-                question={question ? { request: question, onAnswer: answerQuestion } : undefined}
-                onRetry={onRetry}
-                onContinue={onContinue}
-                onRevert={onRevert}
-                onUndo={onUndo}
-                onEdit={onEdit}
-                onUndoMemory={onUndoMemory}
-                onState={setState}
-                onError={fail}
-                onEditBot={editBot}
-                onEditLobby={editLobby}
-              />
-              <Composer app={app} onState={setState} onError={fail} onOpenPicker={() => setPickerOpen(true)} onUndo={onUndo} />
-            </>
+      <div className={`app ${settingsPage ? 'in-settings' : ''}`}>
+        <Rail app={app} area={settingsPage ? null : area} onArea={chooseArea} onSettings={() => (settingsPage ? setSettingsPage(null) : openSettings())} shortcut={formatCombo(shortcutFor(app.settings, 'settings'), isMac(app.platform))} />
+        {/* The app stays as it is behind Settings: a half-written message, a recording, a running terminal. */}
+        <div className="app-body" hidden={!!settingsPage}>
+          <Sidebar
+            app={app}
+            area={area}
+            onState={setState}
+            onError={fail}
+            onAutomations={() => openSettings('schedules')}
+            onChat={showChat}
+            projectPage={page?.kind === 'project' ? page.id : null}
+            onProject={openProject}
+            onNewProject={() => setNewProject(true)}
+            onEditBot={editBot}
+            onEditLobby={editLobby}
+            media={page?.kind === 'media' ? page.media : null}
+            onMedia={(media) => setPage({ kind: 'media', media })}
+            update={update}
+          />
+          <main className="main">
+            {page?.kind === 'media' ? (
+              <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(AREAS[0])} onSettings={openSettings} onError={fail} />
+            ) : page?.kind === 'projects' || (page && !shownProject) ? (
+              <ProjectsPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onProject={openProject} onNew={() => setNewProject(true)} />
+            ) : shownProject ? (
+              <WithT>
+                {(t) => (
+                  <ProjectPage
+                    key={shownProject.id}
+                    app={app}
+                    project={shownProject}
+                    live={live}
+                    onDismiss={dismiss}
+                    onState={setState}
+                    onError={fail}
+                    onSettings={openSettings}
+                    onChat={() => (showChat(), setArea('chats'))}
+                    onGone={() => setPage({ kind: 'projects' })}
+                    composer={app.projectId === shownProject.id && app.session?.meta.id === pageChat.current ? composer(t('shell.composer.inProject', { name: shownProject.name })) : <button className="btn primary" onClick={() => openProject(shownProject.id)}>{t('bots.sidebar.newChat')}</button>}
+                  />
+                )}
+              </WithT>
+            ) : !anyReady && !app.session?.messages.length ? (
+              <Welcome app={app} onState={setState} onError={fail} onSettings={openSettings} />
+            ) : (
+              <>
+                {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, onBottom: toggleBottom, onRight: toggleRight }} onProject={openProject} bare={bots} />}
+                <Chat
+                  app={app}
+                  live={live}
+                  onDismiss={dismiss}
+                  onSettings={openSettings}
+                  approval={approval ? { request: approval, onAnswer: answer } : undefined}
+                  question={question ? { request: question, onAnswer: answerQuestion } : undefined}
+                  onRetry={onRetry}
+                  onContinue={onContinue}
+                  onRevert={onRevert}
+                  onUndo={onUndo}
+                  onEdit={onEdit}
+                  onUndoMemory={onUndoMemory}
+                  onState={setState}
+                  onError={fail}
+                  onEditBot={editBot}
+                  onEditLobby={editLobby}
+                />
+                <div className="chat-foot">
+                  {!bots && <StatusLine app={app} live={live} waiting={approval ? 'approval' : question ? 'question' : null} />}
+                  {composer()}
+                  <StatusBar app={app} live={live} onUsage={() => openSettings('usage')} onResources={() => openSettings('logs.performance')} onPlan={() => openSettings('providers.keys')} onChanges={showChanges} />
+                </div>
+              </>
+            )}
+          </main>
+          {showRight && panels && (
+            <WithT>{(t) => (
+            <aside className="side-right" style={{ width: panels.right }} aria-label={t('chat.app.filesPanel')}>
+              <Resizer axis="x" label={t('chat.app.resizeFiles')} value={panels.right} min={220} max={Math.max(220, Math.min(1200, window.innerWidth - 700))} onChange={(right) => setPanels({ ...panels, right })} onCommit={(right) => savePanels({ right })} />
+              <RightPanel app={app} onState={setState} onError={fail} onUndo={onUndo} tab={rightTab} onTab={setRightTab} />
+            </aside>
+            )}</WithT>
           )}
-        </main>
-        {showRight && panels && (
-          <WithT>{(t) => (
-          <aside className="side-right" style={{ width: panels.right }} aria-label={t('chat.app.filesPanel')}>
-            <Resizer axis="x" label={t('chat.app.resizeFiles')} value={panels.right} min={220} max={Math.max(220, Math.min(1200, window.innerWidth - 570))} onChange={(right) => setPanels({ ...panels, right })} onCommit={(right) => savePanels({ right })} />
-            <RightPanel app={app} onState={setState} onError={fail} onUndo={onUndo} />
-          </aside>
-          )}</WithT>
-        )}
-        {/* Stays mounted once used, so terminals keep running while the panel is closed. */}
-        {bottomUsed && panels && (
-          <WithT>{(t) => (
-          <section className="side-bottom" hidden={!showBottom} style={{ height: panels.bottom }} aria-label={t('chat.app.terminalPanel')}>
-            <Resizer axis="y" label={t('chat.app.resizeTerminal')} value={panels.bottom} min={120} max={Math.max(120, Math.min(1000, window.innerHeight - 220))} onChange={(bottom) => setPanels({ ...panels, bottom })} onCommit={(bottom) => savePanels({ bottom })} />
-            <TerminalPanel app={app} visible={showBottom} onError={fail} />
-          </section>
-          )}</WithT>
-        )}
-        <StatusBar
-          app={app}
-          live={live}
-          onOpenPicker={() => setPickerOpen(true)}
-          onUsage={() => openSettings('usage')}
-          onResources={() => openSettings('logs.performance')}
-          onPlan={() => openSettings('providers')}
-          update={update}
-          panels={app.workspace && panels ? { bottom: showBottom, right: showRight, onBottom: toggleBottom, onRight: toggleRight } : undefined}
-        />
+          {/* Stays mounted once used, so terminals keep running while the panel is closed. */}
+          {bottomUsed && panels && (
+            <WithT>{(t) => (
+            <section className="side-bottom" hidden={!showBottom} style={{ height: panels.bottom }} aria-label={t('chat.app.terminalPanel')}>
+              <Resizer axis="y" label={t('chat.app.resizeTerminal')} value={panels.bottom} min={120} max={Math.max(120, Math.min(1000, window.innerHeight - 220))} onChange={(bottom) => setPanels({ ...panels, bottom })} onCommit={(bottom) => savePanels({ bottom })} />
+              <TerminalPanel app={app} visible={showBottom && !settingsPage} onError={fail} />
+            </section>
+            )}</WithT>
+          )}
+        </div>
+        {settingsPage && <SettingsPage app={app} page={settingsPage} onPage={setSettingsPage} onState={setState} onClose={() => setSettingsPage(null)} update={update} onEditBot={editBot} />}
         {undoAsk && app.session?.meta.id === undoAsk.sessionId && (() => {
           const cp = app.session.checkpoints.find((c) => c.at === undoAsk.at && Object.keys(c.files).length)
           return cp ? <UndoDialog key={`${undoAsk.sessionId}:${undoAsk.at}`} checkpoint={cp} cwd={app.session.meta.cwd} onCancel={() => setUndoAsk(null)} onConfirm={() => confirmUndo(cp.at)} /> : null
         })()}
         {pickerOpen && <ModelPicker app={app} onClose={() => setPickerOpen(false)} onState={setState} onError={fail} />}
         <ChatGptWelcome app={app} onState={setState} />
-        {settingsPage && <SettingsOverlay app={app} page={settingsPage} onPage={setSettingsPage} onState={setState} onClose={() => setSettingsPage(null)} update={update} onEditBot={editBot} />}
+        {newProject && <NewProjectDialog onClose={() => setNewProject(false)} onState={setState} onError={fail} onMade={openProject} />}
         {lobbyDialog && <LobbyDialog key={lobbyDialog.lobbyId ?? 'new'} app={app} lobbyId={lobbyDialog.lobbyId} onClose={() => setLobbyDialog(null)} onState={setState} onError={fail} />}
         {botDialog && <BotDialog key={botDialog.botId ?? 'new'} app={app} botId={botDialog.botId} onClose={() => setBotDialog(null)} onState={setState} />}
       </div>

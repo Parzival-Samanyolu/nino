@@ -1,8 +1,9 @@
 import type { Bot, BotAvatar, Lobby, Settings } from '../settings/schema.js'
-import type { ChatMessage, ModelRef, PermissionMode } from '../types.js'
+import type { ModelRef, PermissionMode } from '../types.js'
 import { faceForName, type BotPet, type BotShape } from './faces.js'
 
 export * from './faces.js'
+export { chatPreview } from './preview.js'
 export * from './pixel.js'
 export * from './avatar-gen.js'
 
@@ -130,18 +131,6 @@ export function botThreads<T extends { botId?: string; updatedAt: number }>(meta
 /** The chat a bot opens to: its most recently active one. */
 export function latestBotThread<T extends { botId?: string; updatedAt: number }>(metas: T[], botId: string): T | undefined {
   return botThreads(metas, botId)[0]
-}
-
-/** One line of the last thing said in a chat, for the Bots tab (synthetic notes and tool output skipped). */
-export function chatPreview(messages: ChatMessage[], max = 100): string {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i]
-    if (m.role === 'tool' || m.role === 'system' || (m.role === 'user' && m.synthetic)) continue
-    const line = m.content.replace(/[`*_#>]+/g, '').replace(/\s+/g, ' ').trim()
-    if (!line) continue
-    return line.length > max ? `${line.slice(0, max - 1)}…` : line
-  }
-  return ''
 }
 
 // ---------------------------------------------------------------- lobbies

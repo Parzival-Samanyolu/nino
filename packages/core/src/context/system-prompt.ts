@@ -88,7 +88,7 @@ export interface SystemPromptInput {
   memory?: { global: string[]; project: string[]; bot?: string[] }
   /** The chat's bot persona, if any. */
   bot?: { name: string; persona: string }
-  /** Settings › Profile. */
+  /** Settings › Agent › Instructions. */
   profile?: UserProfile
   /** Skills the agent can load; undefined when there are none or skills are off. */
   skills?: { name: string; description: string }[]

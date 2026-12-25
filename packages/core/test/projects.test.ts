@@ -211,7 +211,7 @@ describe('what an agent is told', () => {
       ['logo.png', false],
       ['long.txt', false],
     ])
-    const prompt = buildSystemPrompt({ cwd: a, mode: 'ask', model: 'm', contextLength: 200_000, instructionFiles: [], customInstructions: '', override: '', toolNames: [], memory: { global: [], project: [] }, skills: [], env: { date: '2026-12-25', platform: 'linux', osRelease: '6', shell: 'bash', git: null }, project: ctx })
+    const prompt = buildSystemPrompt({ cwd: a, mode: 'ask', model: 'm', contextLength: 200_000, instructionFiles: [], customInstructions: '', override: '', toolNames: [], memory: { global: [], project: [] }, skills: [], env: { date: '2026-12-25', platform: 'linux', osRelease: '6', shell: 'bash' }, project: ctx })
     for (const part of ['Shop', 'An online shop', 'Answer in Turkish.', 'Our colors are black and white.', path.join(projectFilesDir(data, p.id), 'long.txt')]) expect(prompt).toContain(part)
     expect(chatProjectContext(settings, data, chat(folder('b')))).toBeUndefined()
   })

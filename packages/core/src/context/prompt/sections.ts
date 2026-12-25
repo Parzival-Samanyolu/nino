@@ -30,7 +30,7 @@ export interface PromptContext {
   memory?: { global: string[]; project: string[]; bot?: string[] }
   /** The persona the user picked for this chat (a bot). */
   bot?: { name: string; persona: string }
-  /** Who the user is (Settings › Profile); fields left empty are skipped. */
+  /** Who the user is (Settings › Agent › Instructions); fields left empty are skipped. */
   profile?: UserProfile
   skills?: { name: string; description: string }[]
   customInstructions: string
@@ -48,7 +48,7 @@ export interface UserProfile {
 
 export interface PromptSection {
   id: string
-  /** Part of the replaceable base (Settings › Chat › System prompt override). */
+  /** Part of the replaceable base (Settings › Agent › System prompt override). */
   base?: boolean
   when?: (c: PromptContext) => boolean
   render: (c: PromptContext) => string

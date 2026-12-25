@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 import type en from '../en/automations'
 
 export default {
-  'auto.inbox.tab': 'Avtomatlaşdırmalar',
   'auto.inbox.count': { one: '{count} işə salma', other: '{count} işə salma' },
   'auto.inbox.unread': { one: '{count} işə salmaya baxmalısınız', other: '{count} işə salmaya baxmalısınız' },
   'auto.inbox.markAllRead': 'Hamısını oxunmuş say',
@@ -89,7 +88,7 @@ export default {
   'settings.auto.tellMe': 'Mənə xəbər ver',
   'settings.auto.notifyDesktop': 'Bildirişlə',
   'settings.auto.notifyNone': 'Xəbər vermə',
-  'settings.auto.whatsappOff': 'WhatsApp qoşulmayıb. Onu Ayarlar › Şlüzlər › WhatsApp bölməsində quraşdırın.',
+  'settings.auto.whatsappOff': 'WhatsApp qoşulmayıb. Onu Ayarlar › Botlar › WhatsApp bölməsində quraşdırın.',
   'settings.auto.thenRun': 'Sonra',
   'settings.auto.thenNothing': 'Başqa heç nə',
   'settings.auto.thenRunName': '“{name}” işə sal',

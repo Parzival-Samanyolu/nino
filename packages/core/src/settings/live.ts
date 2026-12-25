@@ -34,6 +34,7 @@ const AppearancePatch = z
     expandToolCalls: z.boolean(),
     showReasoning: z.boolean(),
     sendWithEnter: z.boolean(),
+    motion: z.boolean(),
     layout: z.enum(['basic', 'elite']),
     language: z.enum(['system', 'en', 'az', 'tr', 'ru']),
   })
@@ -127,7 +128,7 @@ export interface LiveBot {
 }
 
 export interface LiveSettings {
-  appearance: Pick<Settings['appearance'], 'theme' | 'fontSize' | 'density' | 'expandToolCalls' | 'showReasoning' | 'sendWithEnter' | 'layout' | 'language'>
+  appearance: Pick<Settings['appearance'], 'theme' | 'fontSize' | 'density' | 'expandToolCalls' | 'showReasoning' | 'sendWithEnter' | 'motion' | 'layout' | 'language'>
   app: Pick<Settings['app'], 'notifications' | 'notify' | 'resumeLastChat' | 'showResources'>
   usage: Pick<Settings['usage'], 'showCost' | 'showPerMessageUsage'>
   models: { picker: Pick<Settings['models']['picker'], 'freeOnly' | 'toolsOnly' | 'sort'> }
@@ -169,6 +170,7 @@ export function readLiveSettings(settings: Settings): LiveSettings {
       expandToolCalls: a.expandToolCalls,
       showReasoning: a.showReasoning,
       sendWithEnter: a.sendWithEnter,
+      motion: a.motion,
       layout: a.layout,
       language: a.language,
     },

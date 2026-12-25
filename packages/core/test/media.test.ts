@@ -304,7 +304,7 @@ describe('media tools', () => {
   it('says what to set up when nothing makes that kind', async () => {
     const dir = tmpDir()
     const none = await generateVideoTool.execute(generateVideoTool.parse({ prompt: 'x' }), ctx(dir))
-    expect(none.content).toMatch(/Settings › Providers/)
+    expect(none.content).toMatch(/Settings › Models/)
     const noVideo = await generateVideoTool.execute(generateVideoTool.parse({ prompt: 'x' }), ctx(dir, { media: media(fetch, { target: () => null }).access }))
     expect(noVideo.content).toMatch(/makes video\. Add an OpenAI or Google AI Studio key/)
   })

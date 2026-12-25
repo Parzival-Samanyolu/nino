@@ -346,10 +346,10 @@ export function TerminalPanel({ app, visible, onError }: PanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, cwd])
 
-  // Folders closed in the sidebar: their terminals are killed in main; drop the tabs too.
-  const open = app.settings.app.openWorkspaces.join('\0')
+  // Projects archived or moved to another folder: their terminals are killed in main; drop the tabs too.
+  const open = app.roots.join('\0')
   useEffect(() => {
-    const folders = new Set(app.settings.app.openWorkspaces)
+    const folders = new Set(app.roots)
     setTabs((ts) => (ts.every((t) => folders.has(t.cwd)) ? ts : ts.filter((t) => folders.has(t.cwd))))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])

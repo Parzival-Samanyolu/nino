@@ -5,6 +5,8 @@ import { rich } from '../lib/rich'
 
 interface Props {
   request: PermissionRequest
+  /** Who asks: Nino, or the bot whose chat this is. */
+  who: string
   onAnswer: (a: PermissionAnswer) => void
 }
 
@@ -12,9 +14,10 @@ interface Props {
  * Inline approval, shown inside the tool card it's about so the chat and diff stay visible.
  * Keys: Enter allows once, Shift+Enter allows for the session, Esc denies (handled in App).
  */
-export function Approval({ request, onAnswer }: Props) {
+export function Approval({ request, who, onAnswer }: Props) {
   const { t } = useT()
   const [note, setNote] = useState('')
+  const [noting, setNoting] = useState(false)
   const allowRef = useRef<HTMLButtonElement>(null)
   const input = request.input as Record<string, unknown>
 
@@ -26,6 +29,7 @@ export function Approval({ request, onAnswer }: Props) {
   const deny = () => onAnswer({ type: 'deny', feedback: note.trim() || undefined })
   // Destructive commands come without a rule to remember: they can only be allowed once.
   const oneTime = !request.suggestedRule
+  const bash = request.tool === 'bash'
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && e.shiftKey && !oneTime) {
@@ -36,26 +40,38 @@ export function Approval({ request, onAnswer }: Props) {
 
   return (
     <div className={`approval${oneTime ? ' destructive' : ''}`} role="group" aria-label={t('chat.approval.group', { tool: request.tool })} onKeyDown={onKeyDown}>
-      <Preview tool={request.tool} input={input} subject={request.subject} />
-      <div className="approval-q">
-        <span>
-          {request.reason} <b>{t('chat.approval.allowIt')}</b>
-        </span>
+      <div className="approval-top">
+        <div className="approval-q">
+          <b>{wants(t, who, request)}</b>
+          {bash ? <code className="approval-cmd">{String(input.command)}</code> : <span className="muted">{request.reason}</span>}
+        </div>
+        <div className="approval-actions">
+          <button className="btn" title="Esc" onClick={deny}>
+            {note.trim() ? t('chat.approval.denyNote') : t('common.deny')}
+          </button>
+          {!oneTime && (
+            <button className="btn" title="⇧↵" onClick={() => onAnswer({ type: 'allowAlways' })}>
+              {t('shell.approval.always')}
+            </button>
+          )}
+          <button ref={allowRef} className="btn primary" title="↵" onClick={() => onAnswer({ type: 'allow' })}>
+            {t('common.allow')}
+          </button>
+        </div>
       </div>
-      <div className="approval-actions">
-        <button ref={allowRef} className="btn primary" onClick={() => onAnswer({ type: 'allow' })}>
-          {t('common.allow')} <kbd>↵</kbd>
-        </button>
-        {!oneTime && (
-          <button className="btn" onClick={() => onAnswer({ type: 'allowAlways' })}>
-            {rich(t('chat.approval.allowSession'), { rule: <code>{request.suggestedRule}</code> })} <kbd>⇧↵</kbd>
+      {/* A command that can only be allowed once says why. */}
+      {bash && oneTime && <p className="approval-why">{request.reason}</p>}
+      {!bash && <Preview tool={request.tool} input={input} subject={request.subject} />}
+      <div className="approval-foot muted small">
+        {!oneTime && <span>{rich(t('shell.approval.alwaysCovers'), { rule: <code>{request.suggestedRule}</code> })}</span>}
+        {!noting && (
+          <button className="link small" onClick={() => setNoting(true)}>
+            {t('shell.approval.instead', { name: who })}
           </button>
         )}
-        <button className="btn danger" onClick={deny}>
-          {note.trim() ? t('chat.approval.denyNote') : t('common.deny')} <kbd>Esc</kbd>
-        </button>
       </div>
-      <input
+      {noting && <input
+        autoFocus
         className="approval-note"
         value={note}
         aria-label={t('chat.approval.noteLabel')}
@@ -68,14 +84,22 @@ export function Approval({ request, onAnswer }: Props) {
             deny()
           }
         }}
-      />
+      />}
     </div>
   )
 }
 
+/** "Nino wants to run a command", by the kind of tool. */
+function wants(t: ReturnType<typeof useT>['t'], who: string, { tool, subject }: PermissionRequest): string {
+  const file = subject.split(/[\\/]/).pop() ?? subject
+  if (tool === 'bash') return t('shell.approval.run', { name: who })
+  if (tool === 'edit_file' || tool === 'write_file') return t('shell.approval.edit', { name: who, file })
+  if (tool === 'read_file') return t('shell.approval.read', { name: who, file })
+  return t('shell.approval.use', { name: who, tool })
+}
+
 function Preview({ tool, input, subject }: { tool: string; input: Record<string, unknown>; subject: string }) {
   const { t } = useT()
-  if (tool === 'bash') return <pre className="approval-preview cmd">$ {String(input.command)}</pre>
   if (tool === 'edit_file')
     return (
       <pre className="approval-preview diff" aria-label={t('chat.approval.proposed', { file: subject })}

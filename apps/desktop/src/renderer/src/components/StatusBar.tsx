@@ -4,7 +4,7 @@ import type { AppState, UpdateStatus } from '../../../shared/ipc'
 import { CHATGPT_PROVIDER_ID, UsingPlanNote } from './ChatGpt'
 import type { LiveState } from '../App'
 import { api } from '../lib/api'
-import { cost, modelLabel, tokens } from '../lib/format'
+import { cost, tokens } from '../lib/format'
 import { cpuText, useResources } from '../lib/resources'
 import { useFormat, useT } from '../lib/i18n'
 import { rich } from '../lib/rich'
@@ -12,24 +12,22 @@ import { rich } from '../lib/rich'
 interface Props {
   app: AppState
   live: LiveState
-  onOpenPicker: () => void
   onUsage: () => void
-  /** Opens Settings › Logs & performance. */
+  /** Opens Settings › System, at the app's memory and CPU use. */
   onResources: () => void
-  /** Opens Settings › Providers, where the Synapse plan row lives. */
+  /** Opens Settings › Models, where the Synapse plan row lives. */
   onPlan: () => void
-  update: UpdateStatus
-  /** Toggles for the bottom (terminal) and right (files, changes) panels; hidden without a folder. */
-  panels?: { bottom: boolean; right: boolean; onBottom: () => void; onRight: () => void }
+  /** Opens the files panel at the chat's changes. */
+  onChanges: () => void
 }
 
-export function StatusBar({ app, live, onOpenPicker, onUsage, onResources, onPlan, update, panels }: Props) {
+/** One quiet line under the message box: the branch and changed files, then plan, cost and context. */
+export function StatusBar({ app, live, onUsage, onResources, onPlan, onChanges }: Props) {
   const { t: tr, lang } = useT()
   const fmt = useFormat()
   const bytes = (n: number | null | undefined) => (n == null ? '—' : fmt.bytes(n))
   const percent = (n: number) => fmt.num(n / 100, { style: 'percent' })
   const res = useResources(app.settings.app.showResources, 3000)
-  const mac = app.platform === 'darwin'
   const s = app.usage.session
   const t = app.usage.today
   const showCost = app.settings.usage.showCost
@@ -37,42 +35,41 @@ export function StatusBar({ app, live, onOpenPicker, onUsage, onResources, onPla
   const pct = ctx ? Math.min(100, Math.round((ctx.tokens / ctx.length) * 100)) : null
   const budget = app.settings.usage.sessionBudgetUsd
   const model = app.session?.meta.model
+  const changed = new Set(app.session?.checkpoints.flatMap((c) => Object.keys(c.files))).size
+  // Tokens and requests are one hover (or a click) away.
+  const usage = [
+    `${tr('chat.statusbar.tokensTitle')}: ${tokens(lang, s.promptTokens)}↑ ${tokens(lang, s.completionTokens)}↓${s.cachedTokens > 0 ? ` ${tr('chat.statusbar.cached', { tokens: tokens(lang, s.cachedTokens) })}` : ''}`,
+    `${tr('chat.statusbar.requestsTitle')}: ${s.requests} / ${t.requests}`,
+    ...(showCost ? [`${tr('chat.statusbar.costTitle')}: ${cost(lang, s.cost, s.costPartial)} / ${cost(lang, t.cost, t.costPartial)}`] : []),
+  ].join('\n')
 
   return (
     <footer className="statusbar">
-      <button className="sb-item" onClick={onOpenPicker} title={tr('chat.picker.title')}>
-        {model ? modelLabel(model.modelId) : '—'}
-      </button>
+      {app.git && (
+        <span className="sb-item sb-branch" title={tr('shell.bar.branch')}>
+          <span className="sr-only">{tr('shell.bar.branch')} </span>
+          <span className="ellipsis">{app.git}</span>
+        </span>
+      )}
+      {changed > 0 && (
+        <button className="sb-item" onClick={onChanges}>
+          {tr('shell.bar.changed', { count: changed })}
+        </button>
+      )}
+      <div className="spacer" />
       {model?.providerId === CHATGPT_PROVIDER_ID && (
         <span className="sb-item">
           <UsingPlanNote />
         </span>
       )}
       {model?.providerId === SYNAPSE_PROVIDER_ID && <SynapseMeter refresh={t.requests} onClick={onPlan} />}
-      <span className="sb-sep" />
-      <button className="sb-item" onClick={onUsage} title={tr('chat.statusbar.tokensTitle')}>
-        <b>{tokens(lang, s.promptTokens)}</b>↑ <b>{tokens(lang, s.completionTokens)}</b>↓{s.cachedTokens > 0 && <span className="muted"> {tr('chat.statusbar.cached', { tokens: tokens(lang, s.cachedTokens) })}</span>}
-      </button>
-      <button className="sb-item" onClick={onUsage} title={tr('chat.statusbar.requestsTitle')}>
-        {/* The plural form needs the number; the number itself is then shown bold. */}
-        {rich(tr('chat.statusbar.requests', { count: s.requests }).replace(String(s.requests), '{n}'), { n: <b>{s.requests}</b> })}
-        <span className="muted sb-today"> · {tr('chat.statusbar.today', { value: t.requests })}</span>
-      </button>
-      {showCost && (
-        <button className={`sb-item ${budget != null && s.cost >= budget ? 'warn' : ''}`} onClick={onUsage} title={tr('chat.statusbar.costTitle')}>
-          <b>{cost(lang, s.cost, s.costPartial)}</b>
-          {budget != null && <span className="muted"> / {cost(lang, budget)}</span>}
-          <span className="muted sb-today"> · {tr('chat.statusbar.today', { value: cost(lang, t.cost, t.costPartial) })}</span>
-        </button>
-      )}
       {live.lastUsage && app.settings.usage.showPerMessageUsage && (
-        <span className="sb-item sb-last muted" title={tr('chat.statusbar.lastTitle')}>
+        <span className="sb-item sb-last" title={tr('chat.statusbar.lastTitle')}>
           {tr('chat.statusbar.last', {
             usage: `${tokens(lang, live.lastUsage.prompt)}↑ ${tokens(lang, live.lastUsage.completion)}↓${showCost && live.lastUsage.cost != null ? ` ${cost(lang, live.lastUsage.cost)}` : ''}`,
           })}
         </span>
       )}
-      <div className="spacer" />
       {res && (
         <button
           className="sb-item sb-res"
@@ -83,42 +80,41 @@ export function StatusBar({ app, live, onOpenPicker, onUsage, onResources, onPla
               : tr('chat.statusbar.resources', { app: bytes(res.app.memory), total: bytes(res.system.total), cpu: cpuText(lang, res.app.cpu + res.children.cpu) })
           }
         >
-          <span className="muted">{tr('chat.statusbar.ram')}</span> <b>{bytes(res.app.memory + res.children.memory)}</b>
-          <span className="muted"> · {tr('chat.statusbar.cpu')}</span> <b>{cpuText(lang, res.app.cpu + res.children.cpu)}</b>
+          {tr('chat.statusbar.ram')} {bytes(res.app.memory + res.children.memory)} · {tr('chat.statusbar.cpu')} {cpuText(lang, res.app.cpu + res.children.cpu)}
+        </button>
+      )}
+      {s.requests > 0 && (
+        <button className={`sb-item ${showCost && budget != null && s.cost >= budget ? 'warn' : ''}`} onClick={onUsage} title={usage}>
+          {showCost ? `${cost(lang, s.cost, s.costPartial)}${budget != null ? ` / ${cost(lang, budget)}` : ''}` : tr('chat.statusbar.requests', { count: s.requests })}
         </button>
       )}
       {pct != null && (
-        <span className="sb-item" title={tr('chat.statusbar.contextTitle', { used: tokens(lang, ctx!.tokens), total: tokens(lang, ctx!.length) })}>
-          <span className="meter">
-            <span className={`meter-fill ${pct > 80 ? 'hot' : ''}`} style={{ width: `${pct}%` }} />
-          </span>
-          {tr('chat.statusbar.context', { percent: percent(pct) })}
+        <span className={`sb-item ${pct > 80 ? 'warn' : ''}`} title={tr('chat.statusbar.contextTitle', { used: tokens(lang, ctx!.tokens), total: tokens(lang, ctx!.length) })}>
+          {tr('shell.bar.context', { percent: percent(pct) })}
         </span>
-      )}
-      {update.state === 'ready' && (
-        <button className="sb-item accent" onClick={() => api.app.installUpdate()}>
-          {tr('chat.statusbar.restart', { version: update.version ?? '' })}
-        </button>
-      )}
-      {update.state === 'manual' && (
-        <button className="sb-item accent" onClick={() => api.app.openExternal(update.url)}>
-          {tr('chat.statusbar.download', { version: update.version })}
-        </button>
-      )}
-      {update.state === 'downloading' && <span className="sb-item muted">{tr('chat.statusbar.downloading', { percent: percent(update.percent ?? 0) })}</span>}
-      {panels && (
-        <>
-          <span className="sb-sep" />
-          <button className={`sb-item sb-toggle ${panels.bottom ? 'on' : ''}`} aria-pressed={panels.bottom} onClick={panels.onBottom} title={tr('chat.statusbar.terminalTitle', { key: mac ? '⌘J' : 'Ctrl+J' })}>
-            {tr('chat.statusbar.terminal')}
-          </button>
-          <button className={`sb-item sb-toggle ${panels.right ? 'on' : ''}`} aria-pressed={panels.right} onClick={panels.onRight} title={tr('chat.statusbar.filesTitle', { key: mac ? '⌥⌘B' : 'Ctrl+Alt+B' })}>
-            {tr('chat.statusbar.files')}
-          </button>
-        </>
       )}
     </footer>
   )
+}
+
+/** A new version, at the foot of the sidebar: getting it, or how far the download is. */
+export function UpdateButton({ update }: { update: UpdateStatus }) {
+  const { t } = useT()
+  const fmt = useFormat()
+  if (update.state === 'ready')
+    return (
+      <button className="btn primary side-update" onClick={() => api.app.installUpdate()}>
+        {t('chat.statusbar.restart', { version: update.version ?? '' })}
+      </button>
+    )
+  if (update.state === 'manual')
+    return (
+      <button className="btn side-update" onClick={() => api.app.openExternal(update.url)}>
+        {t('chat.statusbar.download', { version: update.version })}
+      </button>
+    )
+  if (update.state === 'downloading') return <span className="muted small side-update">{t('chat.statusbar.downloading', { percent: fmt.num((update.percent ?? 0) / 100, { style: 'percent' }) })}</span>
+  return null
 }
 
 /** The Synapse plan's weekly allowance, re-read after each turn (today's request count changes). */

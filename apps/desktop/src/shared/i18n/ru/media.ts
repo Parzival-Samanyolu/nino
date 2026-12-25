@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 import type en from '../en/media'
 
 export default {
-  'media.tab': 'Медиа',
   'media.panel.hint': 'Создавайте изображения, правки, речь и видео с ключами ваших провайдеров. Каждый запрос платный.',
   'media.title': 'Медиа',
   'media.kinds': 'Типы медиа',

@@ -178,7 +178,7 @@ let exitHook = false
 /** Starts the browser with a throwaway profile and waits for its DevTools port. */
 export async function launchBrowser(o: BrowserOptions, signal?: AbortSignal): Promise<Launched> {
   const exe = findBrowser(o.path)
-  if (!exe) throw new Error(o.path ? `No browser at ${o.path}.` : 'No Chrome, Edge, Brave or Chromium found. Set its path in Settings › Browser.')
+  if (!exe) throw new Error(o.path ? `No browser at ${o.path}.` : 'No Chrome, Edge, Brave or Chromium found. Set its path in Settings › Agent › Browser.')
   const keep = !!o.profileDir && !profilesInUse.has(path.resolve(o.profileDir))
   const dir = keep ? path.resolve(o.profileDir!) : fs.mkdtempSync(path.join(os.tmpdir(), 'xari-browser-'))
   if (keep) {

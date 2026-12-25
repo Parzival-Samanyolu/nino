@@ -63,7 +63,7 @@ export default {
   'main.error.needsWav': 'Local transcription needs a WAV recording.',
   'main.error.noSttModel': 'Choose a transcription model in Settings › Agent › Speech to text, or download a local speech model.',
   'main.error.noSttEndpoint': '{name} has no transcription endpoint.',
-  'main.error.addKey': 'Add a {name} API key in Settings › Providers › API keys.',
+  'main.error.addKey': 'Add a {name} API key in Settings › Models › API keys.',
   'main.error.nothingToSay': 'Nothing to say.',
   'main.error.ttsOpenAI': 'Choose OpenAI under Settings › Agent › Text to speech.',
   'main.error.ttsProvider': 'Choose a provider for speech in Settings › Agent › Text to speech.',
@@ -107,28 +107,28 @@ export default {
   'main.error.lobbyGone': 'That lobby no longer exists.',
   'main.error.openLobby': 'Open a lobby first.',
   'main.error.providerGone': 'The provider “{id}” no longer exists. Pick another model (⌘/Ctrl+K).',
-  'main.error.providerOff': '{name} is turned off. Turn it on in Settings › Providers › API keys, or pick another model.',
-  'main.error.needsKey': '{name} needs an API key. Add one in Settings › Providers › API keys.',
+  'main.error.providerOff': '{name} is turned off. Turn it on in Settings › Models › API keys, or pick another model.',
+  'main.error.needsKey': '{name} needs an API key. Add one in Settings › Models › API keys.',
   'main.error.tooManyAttachments': { one: 'Attach up to {count} file at a time.', other: 'Attach up to {count} files at a time.' },
   'main.error.imageType': 'Choose a PNG, JPEG, GIF or WebP image.',
   'main.error.imageSize': 'Choose an image under 1 MB.',
-  'main.error.noPainter': 'No provider here can make pictures. Add an OpenAI or OpenRouter API key in Settings › Providers, or use a sprite.',
+  'main.error.noPainter': 'No provider here can make pictures. Add an OpenAI or OpenRouter API key in Settings › Models, or use a sprite.',
   'main.dialog.mediaImages': 'Pictures',
   'main.error.mediaInput': '“{name}” can’t be used: pick a PNG, JPEG or WebP picture up to 20 MB.',
   'main.error.mediaKind': 'Unknown kind of media.',
   'main.error.mediaPrompt': 'Write what to make first.',
-  'main.error.mediaNoProvider': 'No provider with an API key makes this. Add an OpenAI, Google AI Studio or OpenRouter key in Settings › Providers.',
+  'main.error.mediaNoProvider': 'No provider with an API key makes this. Add an OpenAI, Google AI Studio or OpenRouter key in Settings › Models.',
   'main.error.mediaNeedsImage': 'Add a picture to edit.',
   'main.error.mediaCancelled': 'Cancelled.',
   'main.error.mediaGone': 'That file was moved or deleted.',
-  'main.error.mediaNoFolder': 'Open a folder first, or check the media folder in Settings › Media.',
+  'main.error.mediaNoFolder': 'Open a folder first, or check the media folder in Settings › Tools › Media.',
   'main.error.paintTimeout': '{name} took too long to make the picture.',
   'main.error.avatarNotPng': 'That avatar is not a PNG image.',
   'main.error.avatarTooLarge': 'That avatar is too large.',
   'main.error.absolutePath': 'Expected an absolute path.',
   'main.error.outsideFolders': 'That path is outside the open folders.',
   'main.error.micOff': 'Microphone access is off. Turn it on for Nino in System Settings → Privacy & Security → Microphone.',
-  // Provider and endpoint tests in Settings › Providers
+  // Provider and endpoint tests in Settings › Models
   'main.test.off': 'This provider is turned off.',
   'main.test.noKey': 'No API key set.',
   'main.test.keyAccepted': {
@@ -152,7 +152,7 @@ export default {
   'main.probe.ok': { one: 'Connected. {count} model listed.', other: 'Connected. {count} models listed.' },
   'main.probe.noModels': 'Connected, but the endpoint lists no models. Type the model id.',
   'main.probe.noAnswer': 'No answer from that URL.',
-  // Settings › Data › Version
+  // Settings › System › Version
   'main.update.noSource': 'This build has no update source (built without a GitHub repo).',
   'main.update.installedOnly': 'Updates only work in the installed app.',
   // Notifications for chats that aren't on screen
@@ -166,7 +166,7 @@ export default {
   'main.notify.repeating': 'Stopped: it kept repeating itself.',
   'main.notify.untitled': 'Chat',
   'main.notify.newReplies': 'New replies.',
-  // Process names in Settings › Logs › Performance
+  // Process names in Settings › System › Performance
   'main.process.mainProcess': 'Main process',
   'main.process.window': 'Window',
   'main.process.gpu': 'Graphics (GPU process)',

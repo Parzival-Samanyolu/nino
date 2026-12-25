@@ -405,11 +405,11 @@ function migrateBot(raw: unknown): unknown {
  * back. These are stock voices with a speaking style, not copies of anyone's real voice.
  */
 export const BotVoiceSchema = z.object({
-  /** A system voice (its voice URI); null = the Settings › Voice one. */
+  /** A system voice (its voice URI); null = the Settings › Agent one. */
   system: z.string().max(200).nullable().default(null),
-  /** An OpenAI voice such as `coral`; null = the Settings › Voice one. */
+  /** An OpenAI voice such as `coral`; null = the Settings › Agent one. */
   openai: z.string().max(40).nullable().default(null),
-  /** Speed; null = the Settings › Voice rate. */
+  /** Speed; null = the Settings › Agent rate. */
   rate: z.number().min(0.5).max(2).nullable().default(null),
   /** System voices only. */
   pitch: z.number().min(0).max(2).default(1),
@@ -449,7 +449,7 @@ export const BotSchema = z.preprocess(
     muted: z.boolean().default(false),
     /** Folder its new chats run in. null = the folder on screen when the chat starts. */
     cwd: z.string().nullable().default(null),
-    /** How it sounds when replies are read aloud and in hands-free mode. Unset = Settings › Voice. */
+    /** How it sounds when replies are read aloud and in hands-free mode. Unset = Settings › Agent. */
     voice: BotVoiceSchema.optional().catch(undefined),
   }),
 )
@@ -855,7 +855,7 @@ export const SettingsSchema = z.object({
     })
     .prefault({}),
 
-  /** Who the user is, from onboarding or Settings › Profile. Shapes the prompt's `profile` section. */
+  /** Who the user is, from onboarding or Settings › Agent › Instructions. Shapes the prompt's `profile` section. */
   profile: z
     .object({
       /** What the agent calls the user; empty = no name. */
@@ -871,7 +871,7 @@ export const SettingsSchema = z.object({
 
   privacy: z
     .object({
-      /** Send anonymous usage counts and error reports (Settings › About › Privacy). Never prompts, code, file names, paths or keys. */
+      /** Send anonymous usage counts and error reports (Settings › System › Privacy). Never prompts, code, file names, paths or keys. */
       shareUsage: z.boolean().default(true),
     })
     .prefault({}),
@@ -900,6 +900,8 @@ export const SettingsSchema = z.object({
       sendWithEnter: z.boolean().default(true),
       /** Red and green behind changed lines; off = only the + and − signs. */
       diffColors: z.boolean().default(true),
+      /** Menus, messages and pages move. Off holds the whole app still; the computer's reduced-motion setting does too. */
+      motion: z.boolean().default(true),
       /** Nino, the face beside replies and in the status line. */
       nino: z
         .object({
@@ -936,14 +938,14 @@ export const SettingsSchema = z.object({
       resumeLastChat: z.boolean().default(true),
       /** Stop the computer from sleeping: never, while a chat is working, or while the app is open. */
       keepAwake: z.enum(['off', 'working', 'always']).default('off'),
-      /** The desktop status bar shows the app's memory and CPU (Settings › Logs & performance). */
+      /** The desktop status bar shows the app's memory and CPU (Settings › System). */
       showResources: z.boolean().default(false),
       lastWorkspace: z.string().nullable().default(null),
       /** Folders of the projects in the sidebar, kept for older versions and the panels' file access. `projects` is the source. */
       openWorkspaces: z.array(z.string()).default([]),
       /** Open folders were turned into projects (see foldersToProjects). */
       projectsMade: z.boolean().default(false),
-      /** Provider cards folded shut in Settings › Providers › API keys. */
+      /** Provider cards folded shut in Settings › Models › API keys. */
       collapsedProviders: z.array(z.string()).default([]),
       recentWorkspaces: z.array(z.string()).default([]),
       /** First-run setup was finished or skipped. Existing installs are marked onboarded at launch. */

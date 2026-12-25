@@ -1,358 +1,360 @@
-import { useEffect, useRef, useState } from 'react'
-import type { AppState, SessionMeta } from '../../../shared/ipc'
-import { isBotChat } from '@harness/core/bots'
+import { useEffect, useMemo, useState } from 'react'
+import type { AppState, ProjectView, SessionMeta, UpdateStatus } from '../../../shared/ipc'
+import { MEDIA_KINDS, type MediaKind } from '@harness/core/media'
+import { EDITION } from '../../../shared/edition'
 import { api } from '../lib/api'
-import { basename } from '../lib/format'
 import { useFormat, useT } from '../lib/i18n'
+import { fold } from '../lib/text'
 import { AutomationsPanel } from './AutomationsPanel'
 import { BotsPanel } from './BotsPanel'
-import { EDITION } from '../../../shared/edition'
-import { MEDIA_KINDS, type MediaKind } from '@harness/core/media'
+import { AppIcon } from './icons'
+import { Menu } from './Menu'
+import { ProjectTile } from './ProjectTile'
+import type { Area } from './Rail'
+import { UpdateButton } from './StatusBar'
 
 interface Props {
   app: AppState
+  area: Area
   onState: (s: AppState) => void
   onError: (e: unknown) => void
-  onSettings: () => void
-  /** Opens Settings at the Automations tab. */
+  /** Opens Settings at the Automations group. */
   onAutomations: () => void
+  /** Shows the chat on screen in the main area. */
   onChat: () => void
-  settingsOpen: boolean
+  /** The project whose page is open, if one is. */
+  projectPage: string | null
+  onProject: (id: string) => void
+  onNewProject: () => void
   /** Opens the bot dialog: a bot's id to edit it, nothing for a new one. */
   onEditBot: (id?: string) => void
   /** Opens the lobby dialog: a lobby's id to edit it, nothing for a new one. */
   onEditLobby: (id?: string) => void
-  /** The Media tab's studio on screen, and the kind it shows; null when closed. */
   media: MediaKind | null
-  onMedia: (kind: MediaKind | null) => void
+  onMedia: (kind: MediaKind) => void
+  update: UpdateStatus
 }
 
-type Tab = 'sessions' | 'bots' | 'automations' | 'media'
 const MEDIA_ICON: Record<MediaKind, string> = { image: '▣', edit: '✎', speech: '♪', video: '▶' }
 
-export function Sidebar({ app, onState, onError, onSettings, onAutomations, onChat, settingsOpen, onEditBot, onEditLobby, media, onMedia }: Props) {
+/** The list beside the rail: projects and chats, or what the open area has. */
+export function Sidebar(props: Props) {
+  const { app, area, onState, onError, onChat, media, onMedia, update } = props
   const { t } = useT()
-  const fmt = useFormat()
-  const [menu, setMenu] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const current = app.session?.meta.id
-  const openPaths = new Set(app.folders.map((f) => f.path))
-  const recents = app.settings.app.recentWorkspaces.filter((w) => !openPaths.has(w))
-  const mod = app.platform === 'darwin' ? '⌘' : 'Ctrl+'
-  // Bots show when they're switched on in settings.
-  const coding = EDITION.features.coding
-  const botsOn = EDITION.features.bots && (!coding || app.settings.botOptions.enabled)
-  const onBotChat = !!app.session && (isBotChat(app.settings, app.session.meta) || (!!app.session.meta.lobbyId && botsOn))
-  const home: Tab = coding ? 'sessions' : 'bots'
-  const [tab, setTab] = useState<Tab>(onBotChat ? 'bots' : home)
-  // Opening a chat shows the tab it belongs to (a notification click, ⌘1–9, a new chat).
-  useEffect(() => setTab((t) => (t === 'automations' || t === 'media' ? t : onBotChat ? 'bots' : home)), [current, onBotChat, home])
-  // The Automations tab shows once there is something to automate with or a run to look at.
-  const autoOn = app.settings.schedules.length > 0 || app.automations.runs.length > 0 || app.settings.mail.accounts.length > 0
-  const tabs: Tab[] = [...(coding ? (['sessions'] as const) : []), ...(botsOn ? (['bots'] as const) : []), ...(autoOn || !coding ? (['automations'] as const) : []), 'media']
-  const shownTab: Tab = tabs.includes(tab) ? tab : tabs[0]
-  const unread = app.bots.filter((b) => b.unread).length + app.lobbies.filter((l) => l.unread).length
-  const tabKeys = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-    e.preventDefault()
-    const i = tabs.indexOf(shownTab)
-    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]
-    choose(next)
-    document.getElementById(`side-tab-${next}`)?.focus()
-  }
-  // Closing the studio (or opening a chat) leaves the Media tab.
-  useEffect(() => {
-    if (!media) setTab((t) => (t === 'media' ? home : t))
-  }, [media, home])
-  // The Media tab opens the studio in the main area; any other tab puts the chat back.
-  function choose(next: Tab) {
-    setTab(next)
-    onMedia(next === 'media' ? (media ?? 'image') : null)
-  }
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem('sidebar.collapsed') ?? '[]')))
-  const toggle = (path: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(path)) next.add(path)
-      localStorage.setItem('sidebar.collapsed', JSON.stringify([...next]))
-      return next
-    })
-
-  // Folder reordering: drag a folder header, or Alt+↑/↓ on it.
-  const [drag, setDrag] = useState<{ from: string; over?: string; after?: boolean } | null>(null)
-  const move = (from: string, to: string, after: boolean) => {
-    const paths = app.folders.map((f) => f.path).filter((p) => p !== from)
-    const at = paths.indexOf(to)
-    if (at < 0) return
-    paths.splice(after ? at + 1 : at, 0, from)
-    if (paths.join('\0') !== app.folders.map((f) => f.path).join('\0')) api.workspace.reorder(paths).then(onState, onError)
-  }
-  const onFolderKey = (e: React.KeyboardEvent, i: number) => {
-    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
-    e.preventDefault()
-    const j = e.key === 'ArrowUp' ? i - 1 : i + 1
-    if (j < 0 || j >= app.folders.length) return
-    move(app.folders[i].path, app.folders[j].path, j > i)
-  }
-
-  const closeMenu = (refocus = true) => {
-    setMenu(false)
-    if (refocus) trigger.current?.focus()
-  }
-
-  // Menu: focus the first item on open; Esc/arrow keys; close when focus or a click leaves it.
-  useEffect(() => {
-    if (!menu) return
-    menuRef.current?.querySelector('button')?.focus()
-    const onDown = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) closeMenu(false)
-    }
-    window.addEventListener('mousedown', onDown)
-    return () => window.removeEventListener('mousedown', onDown)
-  }, [menu])
-
-  const onMenuKey = (e: React.KeyboardEvent) => {
-    const items = [...(menuRef.current?.querySelectorAll('button') ?? [])]
-    const i = items.indexOf(document.activeElement as HTMLButtonElement)
-    if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), closeMenu())
-    else if (e.key === 'ArrowDown') (e.preventDefault(), items[(i + 1) % items.length]?.focus())
-    else if (e.key === 'ArrowUp') (e.preventDefault(), items[(i - 1 + items.length) % items.length]?.focus())
-    else if (e.key === 'Tab') closeMenu(false)
-  }
-
-  const pick = (fn: () => Promise<AppState>) => {
-    closeMenu()
-    fn().then(onState, onError)
-  }
-
-  // `i` is the ⌘1–9 position; only chats in the current folder have one (-1 otherwise).
-  const renderSession = (s: SessionMeta, i: number) => {
-    const active = s.id === current && !settingsOpen
-    const awaiting = app.awaitingSessions.includes(s.id)
-    const working = app.runningSessions.includes(s.id)
-    return (
-      <li key={s.id} className={`session ${active ? 'active' : ''}`}>
-        <button
-          className="session-open"
-          aria-current={active ? 'page' : undefined}
-          title={i >= 0 && i < 9 ? `${s.title} (${mod}${i + 1})` : s.title}
-          onClick={() => {
-            onChat()
-            if (s.id !== current) api.sessions.open(s.id).then(onState, onError)
-          }}
-        >
-          <span className="session-title">{s.title}</span>
-          {awaiting ? (
-            <span className="session-meta session-status awaiting">{app.questions.some((q) => q.sessionId === s.id) ? t('bots.sidebar.hasQuestion') : t('bots.sidebar.needsApproval')}</span>
-          ) : working ? (
-            <span className="session-meta session-status">
-              <span className="spinner" aria-hidden />
-              {t('bots.sidebar.working')}
-            </span>
-          ) : (
-            <span className="session-meta">
-              {fmt.ago(s.updatedAt)} · {s.model.modelId.split('/').pop()}
-            </span>
-          )}
-        </button>
-        <button
-          className="session-del"
-          aria-label={t('bots.sidebar.deleteChatNamed', { title: s.title })}
-          title={t('bots.sidebar.deleteChat')}
-          onClick={() => {
-            if (confirm(t('bots.sidebar.confirmDelete', { title: s.title }))) api.sessions.remove(s.id).then(onState, onError)
-          }}
-        >
-          ×
-        </button>
-      </li>
-    )
-  }
-
+  const botsOn = !EDITION.features.coding || app.settings.botOptions.enabled
   return (
-    <aside className="sidebar" aria-label={t('bots.sidebar.chats')}>
-      <div className="sidebar-drag" />
-      {tabs.length > 1 && (
-        <div className="side-tabs" role="tablist" aria-label={t('bots.sidebar.tabs')}>
-          {tabs.map((id) => (
-            <button
-              key={id}
-              id={`side-tab-${id}`}
-              role="tab"
-              aria-selected={shownTab === id}
-              aria-controls={`side-panel-${id}`}
-              tabIndex={shownTab === id ? 0 : -1}
-              className={`side-tab ${shownTab === id ? 'on' : ''}`}
-              onClick={() => choose(id)}
-              onKeyDown={tabKeys}
-            >
-              {id === 'sessions' ? t('bots.sidebar.sessions') : id === 'bots' ? t('bots.sidebar.bots') : id === 'media' ? t('media.tab') : t('auto.inbox.tab')}
-              {id === 'bots' && unread > 0 && <span className="side-tab-dot" role="img" aria-label={t('bots.sidebar.newReplies', { count: unread })} />}
-              {id === 'automations' && app.automations.unread > 0 && <span className="side-tab-dot" role="img" aria-label={t('auto.inbox.unread', { count: app.automations.unread })} />}
-            </button>
-          ))}
-        </div>
-      )}
-      {shownTab === 'media' ? (
-        <div className="side-panel media-panel" id="side-panel-media" role="tabpanel" aria-labelledby="side-tab-media">
-          <p className="muted small pad">{t('media.panel.hint')}</p>
-          <ul className="media-panel-kinds">
-            {MEDIA_KINDS.map((k) => (
-              <li key={k}>
-                <button className={`media-panel-item ${media === k ? 'on' : ''}`} aria-current={media === k ? 'page' : undefined} onClick={() => onMedia(k)}>
-                  <span className="media-panel-icon" aria-hidden>
-                    {MEDIA_ICON[k]}
-                  </span>
-                  {t(`media.kind.${k}`)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : shownTab === 'automations' ? (
-        <div className="side-panel" id="side-panel-automations" role="tabpanel" aria-labelledby="side-tab-automations">
-          <AutomationsPanel app={app} onState={onState} onError={onError} onManage={onAutomations} onChat={onChat} />
-        </div>
-      ) : shownTab === 'bots' ? (
-        <div className="side-panel" id="side-panel-bots" role="tabpanel" aria-labelledby="side-tab-bots">
-          <BotsPanel app={app} onState={onState} onError={onError} onEditBot={onEditBot} onEditLobby={onEditLobby} onChat={onChat} settingsOpen={settingsOpen} />
-        </div>
-      ) : (
-        <div className="side-panel" id="side-panel-sessions" role={tabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={tabs.length > 1 ? 'side-tab-sessions' : undefined}>
-          <div className="workspace">
-            <button ref={trigger} className="workspace-btn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
-              <span className="workspace-name">{t('bots.sidebar.folders')}</span>
-              <span className="chev" aria-hidden>
-                ＋
-              </span>
-              <span className="sr-only">{t('bots.sidebar.openAFolder')}</span>
-            </button>
-            <div className="menu" role="menu" inert={!menu} ref={menuRef} onKeyDown={onMenuKey}>
-                <button role="menuitem" onClick={() => pick(() => api.workspace.pick())}>
-                  {t('bots.sidebar.openFolder')}
-                </button>
-                {recents.length > 0 && (
-                  <div className="menu-label" role="presentation">
-                    {t('bots.sidebar.recent')}
-                  </div>
-                )}
-                {recents.map((w) => (
-                  <button key={w} role="menuitem" title={w} onClick={() => pick(() => api.workspace.set(w))}>
-                    {basename(w)}
-                    <span className="muted small"> {w}</span>
+    <aside className="sidebar" aria-label={t(area === 'bots' ? 'shell.rail.bots' : area === 'automations' ? 'shell.rail.automations' : area === 'media' ? 'shell.rail.media' : 'shell.side.label')}>
+      {area === 'media' ? (
+        <>
+          <h1 className="side-title">{t('shell.rail.media')}</h1>
+          <div className="side-panel media-panel">
+            <p className="muted small pad">{t('media.panel.hint')}</p>
+            <ul className="media-panel-kinds">
+              {MEDIA_KINDS.map((k) => (
+                <li key={k}>
+                  <button className={`media-panel-item ${media === k ? 'on' : ''}`} aria-current={media === k ? 'page' : undefined} onClick={() => onMedia(k)}>
+                    <span className="media-panel-icon" aria-hidden>
+                      {MEDIA_ICON[k]}
+                    </span>
+                    {t(`media.kind.${k}`)}
                   </button>
-                ))}
-            </div>
+                </li>
+              ))}
+            </ul>
           </div>
-
-          <button
-            className="new-chat"
-            disabled={!app.workspace}
-            title={app.workspace ? t('bots.sidebar.newChatIn', { folder: basename(app.workspace) }) : undefined}
-            onClick={() => {
-              onChat()
-              api.sessions.create().then(onState, onError)
-            }}
-          >
-            + {t('bots.sidebar.newChat')} <kbd>{mod}N</kbd>
-          </button>
-
-          <nav className="sessions" aria-label={t('bots.sidebar.foldersAndChats')}>
-            {app.folders.length === 0 && <div className="muted small pad">{t('bots.sidebar.openToStart')}</div>}
-            {app.folders.map((f, fi) => {
-              const isCurrent = f.path === app.workspace
-              const shut = collapsed.has(f.path)
-              const busy = f.sessions.some((s) => app.awaitingSessions.includes(s.id)) ? 'awaiting' : f.sessions.some((s) => app.runningSessions.includes(s.id)) ? 'working' : null
-              return (
-                <section
-                  key={f.path}
-                  className={`folder ${isCurrent ? 'current' : ''} ${drag?.from === f.path ? 'dragging' : ''} ${drag?.over === f.path ? (drag.after ? 'drop-after' : 'drop-before') : ''}`}
-                  aria-label={basename(f.path)}
-                  onDragOver={(e) => {
-                    if (!drag) return
-                    e.preventDefault()
-                    const r = e.currentTarget.getBoundingClientRect()
-                    const after = e.clientY > r.top + r.height / 2
-                    if (drag.over !== f.path || drag.after !== after) setDrag({ ...drag, over: f.path, after })
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault()
-                    if (drag && drag.from !== f.path) move(drag.from, f.path, !!drag.after)
-                    setDrag(null)
+        </>
+      ) : area === 'automations' ? (
+        <>
+          <h1 className="side-title">{t('shell.rail.automations')}</h1>
+          <div className="side-panel">
+            <AutomationsPanel app={app} onState={onState} onError={onError} onManage={props.onAutomations} onChat={onChat} />
+          </div>
+        </>
+      ) : area === 'bots' ? (
+        botsOn ? (
+          <div className="side-panel side-bots">
+            <BotsPanel app={app} onState={onState} onError={onError} onEditBot={props.onEditBot} onEditLobby={props.onEditLobby} onChat={onChat} settingsOpen={false} />
+          </div>
+        ) : (
+          <>
+            <h1 className="side-title">{t('shell.rail.bots')}</h1>
+            <div className="empty-box">
+              <b>{t('shell.bots.off')}</b>
+              <span className="muted small">{t('bots.panel.empty')}</span>
+              <div>
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    const s = structuredClone(app.settings)
+                    s.botOptions.enabled = true
+                    api.settings.set(s).then(onState, onError)
                   }}
                 >
-                  <div
-                    className="folder-head"
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = 'move'
-                      e.dataTransfer.setData('text/plain', f.path)
-                      setDrag({ from: f.path })
-                    }}
-                    onDragEnd={() => setDrag(null)}
-                  >
-                    <button
-                      className="folder-toggle"
-                      aria-expanded={!shut}
-                      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                      title={`${f.path}\n${t('bots.sidebar.reorder')}`}
-                      onClick={() => toggle(f.path)}
-                      onKeyDown={(e) => onFolderKey(e, fi)}
-                    >
-                      <span className="chev" aria-hidden>
-                        {shut ? '▸' : '▾'}
-                      </span>
-                      <span className="folder-name">{basename(f.path)}</span>
-                      {shut && busy && <span className={`folder-dot ${busy}`} aria-label={busy === 'awaiting' ? t('bots.sidebar.folderAwaiting') : t('bots.sidebar.folderWorking')} />}
-                    </button>
-                    <button
-                      className="folder-act"
-                      aria-label={t('bots.sidebar.newChatIn', { folder: basename(f.path) })}
-                      title={t('bots.sidebar.newChat')}
-                      onClick={() => {
-                        onChat()
-                        if (shut) toggle(f.path)
-                        api.sessions.create(f.path).then(onState, onError)
-                      }}
-                    >
-                      ＋
-                    </button>
-                    <button
-                      className="folder-act"
-                      aria-label={t('bots.sidebar.closeNamed', { folder: basename(f.path) })}
-                      title={t('bots.sidebar.closeFolder')}
-                      onClick={() => {
-                        const running = f.sessions.filter((s) => app.runningSessions.includes(s.id)).length
-                        if (running && !confirm(t('bots.sidebar.confirmClose', { count: running, folder: basename(f.path) }))) return
-                        api.workspace.close(f.path).then(onState, onError)
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                  {!shut && (
-                    <ul>
-                      {f.sessions.length === 0 && <li className="muted small pad">{t('bots.sidebar.noChats')}</li>}
-                      {f.sessions.map((s) => (
-                        renderSession(s, isCurrent ? app.sessions.findIndex((x) => x.id === s.id) : -1)
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              )
-            })}
-          </nav>
-        </div>
+                  {t('shell.bots.turnOn')}
+                </button>
+              </div>
+            </div>
+          </>
+        )
+      ) : (
+        <Chats {...props} />
       )}
-
-      <button className={`sidebar-settings ${settingsOpen ? 'active' : ''}`} aria-pressed={settingsOpen} onClick={settingsOpen ? onChat : onSettings}>
-        <span>
-          <span aria-hidden>⚙ </span>
-          {t('bots.sidebar.settings')}
-        </span>
-        <kbd>{mod},</kbd>
-      </button>
+      <UpdateButton update={update} />
     </aside>
+  )
+}
+
+/** Chats with no project shown before "Show more". */
+const LOOSE = 6
+
+function Chats({ app, onState, onError, onChat, projectPage, onProject, onNewProject }: Props) {
+  const { t } = useT()
+  const mod = app.platform === 'darwin' ? '⌘' : 'Ctrl+'
+  const [query, setQuery] = useState('')
+  const [more, setMore] = useState(LOOSE)
+  const current = projectPage ? null : app.session?.meta.id
+  const projects = app.projects.filter((p) => !p.archived)
+
+  // The project on screen is open; others open and close with their arrow.
+  const here = projectPage ?? app.projectId
+  const [opened, setOpened] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    if (here) setOpened((o) => ({ ...o, [here]: true }))
+  }, [here])
+  const isOpen = (id: string) => opened[id] ?? id === here
+  // The "5m" times age while nothing else changes.
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const act = (p: Promise<AppState>) => void p.then(onState, onError)
+  const newChat = (project: string | null) => {
+    onChat()
+    act(api.projects.newChat(project))
+  }
+
+  // Reordering: drag a project, or Alt+↑/↓ on it.
+  const [drag, setDrag] = useState<{ from: string; over?: string; after?: boolean } | null>(null)
+  const move = (from: string, to: string, after: boolean) => {
+    const ids = projects.map((p) => p.id).filter((id) => id !== from)
+    const at = ids.indexOf(to)
+    if (at < 0) return
+    ids.splice(after ? at + 1 : at, 0, from)
+    if (ids.join() !== projects.map((p) => p.id).join()) act(api.projects.reorder(ids))
+  }
+
+  const found = useMemo(() => {
+    const terms = fold(query).split(/\s+/).filter(Boolean)
+    if (!terms.length) return null
+    const all = [...app.projects.flatMap((p) => p.sessions.map((s) => ({ s, project: p.name }))), ...app.looseChats.map((s) => ({ s, project: '' }))]
+    return all
+      .filter(({ s, project }) => {
+        const hay = fold(`${s.title} ${project} ${s.preview ?? ''}`)
+        return terms.every((x) => hay.includes(x))
+      })
+      .sort((a, b) => b.s.updatedAt - a.s.updatedAt)
+      .slice(0, 60)
+  }, [query, app.projects, app.looseChats])
+
+  // ⌘1–9 jumps to the first chats of the project on screen.
+  const hint = (s: SessionMeta) => {
+    const i = app.sessions.findIndex((x) => x.id === s.id)
+    return i >= 0 && i < 9 ? `${s.title} (${mod}${i + 1})` : s.title
+  }
+  const row = (s: SessionMeta, sub?: string) => <ChatRow key={s.id} app={app} chat={s} active={s.id === current} title={hint(s)} sub={sub} onOpen={() => (onChat(), s.id !== app.session?.meta.id && act(api.sessions.open(s.id)))} onDelete={() => act(api.sessions.remove(s.id))} />
+
+  return (
+    <>
+      <div className="side-head">
+        <h1 className="side-title">{EDITION.name}</h1>
+        <button className="side-new" aria-label={t('bots.sidebar.newChat')} title={`${t('bots.sidebar.newChat')} (${mod}N)`} onClick={() => newChat(app.projectId)}>
+          <AppIcon name="plus" />
+        </button>
+      </div>
+      <div className="side-search">
+        <AppIcon name="search" size={18} />
+        <input type="text" value={query} placeholder={t('shell.side.search')} aria-label={t('shell.side.search')} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && query && (e.stopPropagation(), setQuery(''))} />
+        {query && (
+          <button className="side-clear" aria-label={t('shell.side.clear')} onClick={() => setQuery('')}>
+            <AppIcon name="close" size={14} />
+          </button>
+        )}
+      </div>
+      <nav className="side-scroll" aria-label={t('shell.side.label')}>
+        {found ? (
+          <ul className="chat-list" aria-label={t('shell.side.results')}>
+            {found.map(({ s, project }) => row(s, project))}
+            {!found.length && <li className="muted small side-note">{t('shell.side.none', { query: query.trim() })}</li>}
+          </ul>
+        ) : (
+          <>
+            <div className="side-group">
+              <h2>{t('shell.rail.projects')}</h2>
+              <button className="side-act" aria-label={t('shell.projects.new')} title={t('shell.projects.new')} onClick={onNewProject}>
+                <AppIcon name="plus" size={18} />
+              </button>
+            </div>
+            {!projects.length && <p className="muted small side-note">{t('shell.side.noProjects')}</p>}
+            <ul className="project-list">
+              {projects.map((p, i) => {
+                const open = isOpen(p.id)
+                const busy = p.sessions.some((s) => app.awaitingSessions.includes(s.id)) ? 'awaiting' : p.sessions.some((s) => app.runningSessions.includes(s.id)) ? 'working' : null
+                return (
+                  <li
+                    key={p.id}
+                    className={`project ${drag?.from === p.id ? 'dragging' : ''} ${drag?.over === p.id ? (drag.after ? 'drop-after' : 'drop-before') : ''}`}
+                    onDragOver={(e) => {
+                      if (!drag) return
+                      e.preventDefault()
+                      const r = e.currentTarget.getBoundingClientRect()
+                      const after = e.clientY > r.top + r.height / 2
+                      if (drag.over !== p.id || drag.after !== after) setDrag({ ...drag, over: p.id, after })
+                    }}
+                    onDrop={(e) => {
+                      if (!drag) return
+                      e.preventDefault()
+                      if (drag.from !== p.id) move(drag.from, p.id, !!drag.after)
+                      setDrag(null)
+                    }}
+                  >
+                    <div
+                      className={`project-row ${projectPage === p.id ? 'active' : ''}`}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move'
+                        e.dataTransfer.setData('text/plain', p.name)
+                        setDrag({ from: p.id })
+                      }}
+                      onDragEnd={() => setDrag(null)}
+                    >
+                      <button className="project-fold" aria-expanded={open} aria-label={t(open ? 'shell.side.hideChats' : 'shell.side.showChats', { name: p.name })} onClick={() => setOpened((o) => ({ ...o, [p.id]: !open }))}>
+                        <ProjectTile name={p.name} />
+                        <span className="project-chev">
+                          <AppIcon name={open ? 'down' : 'right'} size={16} />
+                        </span>
+                      </button>
+                      <button
+                        className="project-open"
+                        aria-current={projectPage === p.id ? 'page' : undefined}
+                        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                        title={`${p.folder ?? p.name}\n${t('bots.sidebar.reorder')}`}
+                        onClick={() => onProject(p.id)}
+                        onKeyDown={(e) => {
+                          if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+                          e.preventDefault()
+                          const j = e.key === 'ArrowUp' ? i - 1 : i + 1
+                          if (projects[j]) move(p.id, projects[j].id, j > i)
+                        }}
+                      >
+                        <span className="project-name">{p.name}</span>
+                        {!open && busy && <span className={`side-dot ${busy}`} role="img" aria-label={t(busy === 'awaiting' ? 'bots.sidebar.folderAwaiting' : 'bots.sidebar.folderWorking')} />}
+                      </button>
+                      <span className="project-acts">
+                        <button className="side-act" aria-label={t('shell.side.newChatIn', { name: p.name })} title={t('bots.sidebar.newChat')} onClick={() => newChat(p.id)}>
+                          <AppIcon name="plus" size={16} />
+                        </button>
+                        <ProjectMenu project={p} app={app} onState={onState} onError={onError} onProject={onProject} />
+                      </span>
+                    </div>
+                    {open && (
+                      <ul className="chat-list nested">
+                        {!p.sessions.length && <li className="muted small side-note">{t('bots.sidebar.noChats')}</li>}
+                        {p.sessions.map((s) => row(s))}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {app.looseChats.length > 0 && (
+              <>
+                <div className="side-group">
+                  <h2>{t('shell.side.loose')}</h2>
+                  <button className="side-act" aria-label={t('shell.side.newLoose')} title={t('shell.side.newLoose')} onClick={() => newChat(null)}>
+                    <AppIcon name="plus" size={18} />
+                  </button>
+                </div>
+                <ul className="chat-list">
+                  {app.looseChats.slice(0, more).map((s) => row(s))}
+                </ul>
+                {app.looseChats.length > more && (
+                  <button className="link small side-more" onClick={() => setMore((n) => n + 20)}>
+                    {t('shell.side.more', { count: app.looseChats.length - more })}
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </nav>
+    </>
+  )
+}
+
+/** Archive or delete a project, from the sidebar and its page. */
+export function ProjectMenu({ project: p, app, onState, onError, onProject, onRemoved }: { project: ProjectView; app: AppState; onState: (s: AppState) => void; onError: (e: unknown) => void; onProject?: (id: string) => void; onRemoved?: () => void }) {
+  const { t } = useT()
+  const running = p.sessions.filter((s) => app.runningSessions.includes(s.id)).length
+  const act = (x: Promise<AppState>) => void x.then((s) => (onState(s), onRemoved?.()), onError)
+  return (
+    <Menu
+      label={t('shell.project.menu', { name: p.name })}
+      title={t('bots.panel.more')}
+      className="side-act"
+      align="end"
+      items={[
+        onProject && { id: 'open', label: t('shell.project.open'), icon: 'projects', onSelect: () => onProject(p.id) },
+        p.archived
+          ? { id: 'restore', label: t('shell.project.restore'), icon: 'undo', onSelect: () => act(api.projects.update(p.id, { archived: false })) }
+          : {
+              id: 'archive',
+              label: t('shell.project.archive'),
+              hint: t('shell.project.archiveHint'),
+              icon: 'archive',
+              onSelect: () => {
+                if (running && !confirm(t('shell.project.archiveRunning', { count: running, name: p.name }))) return
+                act(api.projects.update(p.id, { archived: true }))
+              },
+            },
+        {
+          id: 'delete',
+          label: t('shell.project.delete'),
+          icon: 'close',
+          danger: true,
+          onSelect: () => confirm(`${t('shell.project.confirmDelete', { name: p.name })}\n\n${t(p.folder ? 'shell.project.deleteFolderNote' : 'shell.project.deleteNote')}`) && act(api.projects.remove(p.id)),
+        },
+      ]}
+    >
+      <AppIcon name="more" size={16} />
+    </Menu>
+  )
+}
+
+/** One chat: its title and when it last changed, or what it is waiting for. */
+function ChatRow({ app, chat: s, active, title, sub, onOpen, onDelete }: { app: AppState; chat: SessionMeta; active: boolean; title: string; sub?: string; onOpen: () => void; onDelete: () => void }) {
+  const { t } = useT()
+  const fmt = useFormat()
+  const awaiting = app.awaitingSessions.includes(s.id)
+  const working = app.runningSessions.includes(s.id)
+  const status = awaiting ? t(app.questions.some((q) => q.sessionId === s.id) ? 'bots.sidebar.hasQuestion' : 'bots.sidebar.needsApproval') : working ? t('bots.sidebar.working') : ''
+  return (
+    <li className={`chat-row ${active ? 'active' : ''}`}>
+      <button className="chat-open" aria-current={active ? 'page' : undefined} title={[title, status].filter(Boolean).join('\n')} onClick={onOpen}>
+        <span className="chat-row-text">
+          <span className="chat-row-title">{s.title}</span>
+          {sub && <span className="muted small ellipsis">{sub}</span>}
+        </span>
+        {status ? (
+          <span className={`side-dot ${awaiting ? 'awaiting' : 'working'}`} role="img" aria-label={status} />
+        ) : (
+          <span className="chat-row-time">{fmt.ago(s.updatedAt)}</span>
+        )}
+      </button>
+      <button className="chat-del" aria-label={t('bots.sidebar.deleteChatNamed', { title: s.title })} title={t('bots.sidebar.deleteChat')} onClick={() => confirm(t('bots.sidebar.confirmDelete', { title: s.title })) && onDelete()}>
+        <AppIcon name="close" size={14} />
+      </button>
+    </li>
   )
 }

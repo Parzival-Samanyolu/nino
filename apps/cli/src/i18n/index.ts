@@ -1,5 +1,5 @@
 // The terminal app's interface language and messages. Same engine (@harness/core/i18n) and the
-// same setting as the desktop app, so both speak the language chosen in Settings › General.
+// same setting as the desktop app, so both speak the language chosen in Settings › Appearance.
 import { makeT, resolveLang, type Lang, type Message, type Vars } from '@harness/core/i18n'
 import az from './az.js'
 import en from './en.js'

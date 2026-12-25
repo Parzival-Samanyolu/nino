@@ -3,6 +3,7 @@ import { makeT, type Lang } from '@harness/core/i18n'
 import { CATALOGS, searchText, type MessageKey } from '../../../../shared/i18n/catalog'
 import type { Settings } from '../../../../shared/ipc'
 import { SHORTCUTS } from '../../lib/shortcuts'
+import { fold } from '../../lib/text'
 import { EDITION } from '../../../../shared/edition'
 import type { PageProps } from './common'
 import type { IconName } from './icons'
@@ -24,7 +25,7 @@ import { TextToSpeechPage } from './pages/speech'
 import { MediaPage } from './pages/media'
 import { ExtensionsPage, FindSkillsPage, InstalledSkillsPage, McpPage, SkillCatalogPage, SlashCommandsPage, ToolsListPage, WebSearchPage } from './pages/tools'
 
-// The Settings tabs: one flat list. A tab shows one or more sections, each an existing page
+// The Settings groups ("tabs" in the code): nine, in one flat list. A tab shows one or more sections, each an existing page
 // component; a tab with several stacks them under their own headings. To add settings: write a
 // component taking PageProps and add it as a section of the tab it belongs to, with the rows
 // search should find. Labels are message keys (shared/i18n). Each row label must be the label of
@@ -52,7 +53,9 @@ export interface TabDef {
   id: string
   label: MessageKey
   icon: IconName
-  /** One muted line under the breadcrumb. */
+  /** A few words under the name in the list of groups. */
+  summary: MessageKey
+  /** One muted line under the page's title. */
   description: MessageKey
   sections: PageDef[]
 }
@@ -61,29 +64,10 @@ const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform ||
 
 export const TABS: TabDef[] = [
   {
-    id: 'providers',
-    label: 'settings.tab.providers',
-    icon: 'providers',
-    description: 'settings.tab.providers.desc',
-    sections: [
-      { id: 'providers.accounts', label: 'settings.section.providers.accounts', description: 'settings.section.providers.accounts.desc', page: AccountsPage, rows: [] },
-      { id: 'providers.keys', label: 'settings.section.providers.keys', description: 'settings.section.providers.keys.desc', page: ApiKeysPage, rows: [] },
-      {
-        id: 'providers.custom',
-        label: 'settings.section.providers.custom',
-        description: 'settings.section.providers.custom.desc',
-        page: CustomEndpointsPage,
-        rows: [
-          ['settings.providers.quickAdd', 'settings.kw.quickAdd'],
-          ['settings.providers.newEndpoint', 'settings.kw.newEndpoint'],
-        ],
-      },
-    ],
-  },
-  {
     id: 'models',
     label: 'settings.tab.models',
     icon: 'model',
+    summary: 'shell.settings.models',
     description: 'settings.tab.models.desc',
     sections: [
       {
@@ -104,39 +88,16 @@ export const TABS: TabDef[] = [
           ['settings.model.overrides', 'settings.kw.overrides'],
         ],
       },
+      { id: 'providers.accounts', label: 'settings.section.providers.accounts', description: 'settings.section.providers.accounts.desc', page: AccountsPage, rows: [] },
+      { id: 'providers.keys', label: 'settings.section.providers.keys', description: 'settings.section.providers.keys.desc', page: ApiKeysPage, rows: [] },
       {
-        id: 'model.aux',
-        label: 'settings.section.model.aux',
-        description: 'settings.section.model.aux.desc',
-        page: AuxModelsPage,
+        id: 'providers.custom',
+        label: 'settings.section.providers.custom',
+        description: 'settings.section.providers.custom.desc',
+        page: CustomEndpointsPage,
         rows: [
-          ['settings.model.titleModel', 'settings.kw.titleModel'],
-          ['settings.model.memoryModel', 'settings.kw.memoryModel'],
-          ['settings.model.summaryModel', 'settings.kw.summaryModel'],
-        ],
-      },
-      {
-        id: 'model.fallback',
-        label: 'settings.section.model.fallback',
-        description: 'settings.section.model.fallback.desc',
-        page: FallbackPage,
-        rows: [
-          ['settings.fallback.models', 'settings.kw.fallbackModels'],
-          ['settings.fallback.order', 'settings.kw.fallbackOrder'],
-          ['settings.fallback.noSwitch', 'settings.kw.noSwitch'],
-        ],
-      },
-      {
-        id: 'model.moa',
-        label: 'settings.section.model.moa',
-        description: 'settings.section.model.moa.desc',
-        page: MoaPage,
-        rows: [
-          ['settings.moa.title', 'settings.kw.moa'],
-          ['settings.moa.onByDefault', 'settings.kw.moaDefault'],
-          ['settings.moa.proposers', 'settings.kw.proposers'],
-          ['settings.moa.aggregator', 'settings.kw.aggregator'],
-          ['settings.moa.cost', 'settings.kw.moaCost'],
+          ['settings.providers.quickAdd', 'settings.kw.quickAdd'],
+          ['settings.providers.newEndpoint', 'settings.kw.newEndpoint'],
         ],
       },
       {
@@ -153,12 +114,48 @@ export const TABS: TabDef[] = [
           ['settings.local.findMore', 'settings.kw.findMore'],
         ],
       },
+      {
+        id: 'model.fallback',
+        label: 'settings.section.model.fallback',
+        description: 'settings.section.model.fallback.desc',
+        page: FallbackPage,
+        rows: [
+          ['settings.fallback.models', 'settings.kw.fallbackModels'],
+          ['settings.fallback.order', 'settings.kw.fallbackOrder'],
+          ['settings.fallback.noSwitch', 'settings.kw.noSwitch'],
+        ],
+      },
+      {
+        id: 'model.aux',
+        label: 'settings.section.model.aux',
+        description: 'settings.section.model.aux.desc',
+        page: AuxModelsPage,
+        rows: [
+          ['settings.model.titleModel', 'settings.kw.titleModel'],
+          ['settings.model.memoryModel', 'settings.kw.memoryModel'],
+          ['settings.model.summaryModel', 'settings.kw.summaryModel'],
+        ],
+      },
+      {
+        id: 'model.moa',
+        label: 'settings.section.model.moa',
+        description: 'settings.section.model.moa.desc',
+        page: MoaPage,
+        rows: [
+          ['settings.moa.title', 'settings.kw.moa'],
+          ['settings.moa.onByDefault', 'settings.kw.moaDefault'],
+          ['settings.moa.proposers', 'settings.kw.proposers'],
+          ['settings.moa.aggregator', 'settings.kw.aggregator'],
+          ['settings.moa.cost', 'settings.kw.moaCost'],
+        ],
+      },
     ],
   },
   {
     id: 'agent',
     label: 'settings.tab.agent',
-    icon: 'advanced',
+    icon: 'sparkle',
+    summary: 'shell.settings.agent',
     description: 'settings.tab.agent.desc',
     sections: [
       {
@@ -167,6 +164,22 @@ export const TABS: TabDef[] = [
         description: 'settings.section.agent.instructions.desc',
         page: InstructionsPage,
         rows: [['settings.instructions.custom', 'settings.kw.customInstructions'], ['settings.instructions.systemPrompt', 'settings.kw.systemPrompt'], ['settings.instructions.override']],
+      },
+      {
+        id: 'memory.persistent',
+        label: 'settings.section.memory.persistent',
+        page: MemoryPage,
+        rows: [['settings.system.remember', 'settings.kw.remember'], ['settings.system.autoReview', 'settings.kw.memoryReview'], ['settings.system.sizeLimit']],
+      },
+      {
+        id: 'workspace',
+        label: 'settings.section.workspace',
+        description: 'settings.section.workspace.desc',
+        page: WorkspacePage,
+        rows: [
+                    ['settings.workspace.instructionFiles', 'settings.kw.instructionFiles'],
+          ['settings.workspace.loadProjectCode', 'settings.kw.projectCode'],
+        ],
       },
       {
         id: 'advanced.limits',
@@ -195,14 +208,6 @@ export const TABS: TabDef[] = [
         page: ContextPage,
         rows: [['settings.system.autoCompact', 'settings.kw.autoCompact'], ['settings.system.compactAt', 'settings.kw.compactAt']],
       },
-      { id: 'advanced.output', label: 'settings.section.advanced.output', description: 'settings.section.advanced.output.desc', page: OutputPage, rows: [['settings.advanced.maxToolOutput', 'settings.kw.toolOutput']] },
-      {
-        id: 'advanced.terminal',
-        label: 'settings.section.advanced.terminal',
-        description: 'settings.section.advanced.terminal.desc',
-        page: TerminalPage,
-        rows: [['settings.advanced.shell', 'settings.kw.shell'], ['settings.advanced.commandTimeout', 'settings.kw.commandTimeout']],
-      },
       {
         id: 'browser',
         label: 'settings.section.browser',
@@ -210,6 +215,14 @@ export const TABS: TabDef[] = [
         page: BrowserPage,
         rows: [['settings.system.useBrowser', 'settings.kw.browserUse'], ['settings.system.hideBrowser', 'settings.kw.browserHide'], ['settings.system.browserPath', 'settings.kw.browserPath']],
       },
+      {
+        id: 'advanced.terminal',
+        label: 'settings.section.advanced.terminal',
+        description: 'settings.section.advanced.terminal.desc',
+        page: TerminalPage,
+        rows: [['settings.advanced.shell', 'settings.kw.shell'], ['settings.advanced.commandTimeout', 'settings.kw.commandTimeout']],
+      },
+      { id: 'advanced.output', label: 'settings.section.advanced.output', description: 'settings.section.advanced.output.desc', page: OutputPage, rows: [['settings.advanced.maxToolOutput', 'settings.kw.toolOutput']] },
       {
         id: 'voice.conversation',
         label: 'settings.section.voice.conversation',
@@ -243,6 +256,7 @@ export const TABS: TabDef[] = [
     id: 'permissions',
     label: 'settings.tab.permissions',
     icon: 'safety',
+    summary: 'shell.settings.permissions',
     description: 'settings.tab.permissions.desc',
     sections: [
       {
@@ -260,6 +274,7 @@ export const TABS: TabDef[] = [
           ['settings.safety.alwaysDeny', 'settings.kw.denyRules'],
         ],
       },
+      { id: 'hooks', label: 'settings.section.hooks', page: HooksPage, rows: [['settings.safety.beforeTool', 'settings.kw.hookBefore'], ['settings.safety.afterTool', 'settings.kw.hookAfter']] },
       {
         id: 'passwords',
         label: 'settings.section.passwords',
@@ -270,26 +285,19 @@ export const TABS: TabDef[] = [
     ],
   },
   {
-    id: 'hooks',
-    label: 'settings.tab.hooks',
-    icon: 'terminal',
-    description: 'settings.tab.hooks.desc',
-    sections: [{ id: 'hooks', label: 'settings.section.hooks', page: HooksPage, rows: [['settings.safety.beforeTool', 'settings.kw.hookBefore'], ['settings.safety.afterTool', 'settings.kw.hookAfter']] }],
-  },
-  {
     id: 'tools',
     label: 'settings.tab.tools',
     icon: 'tools',
+    summary: 'shell.settings.tools',
     description: 'settings.tab.tools.desc',
     sections: [
       { id: 'tools.list', label: 'settings.section.tools.list', description: 'settings.section.tools.list.desc', page: ToolsListPage, rows: [] },
-      {
-        id: 'advanced.tools',
-        label: 'settings.section.advanced.tools',
-        description: 'settings.section.advanced.tools.desc',
-        page: ToolAccessPage,
-        rows: [['settings.advanced.checkAfterEdit', 'settings.kw.lint'], ['settings.advanced.checkTimeLimit'], ['settings.advanced.askUser', 'settings.kw.askUser']],
-      },
+      { id: 'tools.mcp', label: 'settings.section.tools.mcp', page: McpPage, rows: [['settings.tools.addServer', 'settings.kw.mcpAdd']] },
+      { id: 'skills.installed', label: 'settings.section.skills.installed', page: InstalledSkillsPage, rows: [['settings.tools.skills', 'settings.kw.skills']] },
+      { id: 'plugins', label: 'settings.section.plugins', description: 'settings.section.plugins.desc', page: PluginsPage, rows: [] },
+      { id: 'skills.catalog', label: 'settings.tools.skillCatalog', description: 'settings.tools.skillCatalogHint', page: SkillCatalogPage, rows: [] },
+      { id: 'skills.find', label: 'settings.tools.findSkills', description: 'settings.tools.findSkillsHint', page: FindSkillsPage, rows: [] },
+      { id: 'skills.commands', label: 'settings.tools.slashCommands', description: 'settings.tools.slashCommandsHint', page: SlashCommandsPage, rows: [['settings.tools.slashCommands', 'settings.kw.slash']] },
       {
         id: 'tools.search',
         label: 'settings.section.tools.search',
@@ -297,28 +305,6 @@ export const TABS: TabDef[] = [
         page: WebSearchPage,
         rows: [['settings.tools.searchWith', 'settings.kw.searchWith'], ['settings.tools.braveKey', 'settings.kw.searchKey'], ['settings.tools.tavilyKey', 'settings.kw.searchKey'], ['settings.tools.searxngUrl']],
       },
-      {
-        id: 'tools.extensions',
-        label: 'settings.section.tools.extensions',
-        description: 'settings.section.tools.extensions.desc',
-        page: ExtensionsPage,
-        rows: [['settings.tools.loadMine'], ['settings.tools.loadProject', 'settings.kw.trust', 'Load project tool code (extensions)']],
-      },
-    ],
-  },
-  {
-    id: 'mcp',
-    label: 'settings.tab.mcp',
-    icon: 'server',
-    description: 'settings.tab.mcp.desc',
-    sections: [{ id: 'tools.mcp', label: 'settings.section.tools.mcp', page: McpPage, rows: [['settings.tools.addServer', 'settings.kw.mcpAdd']] }],
-  },
-  {
-    id: 'media',
-    label: 'settings.tab.media',
-    icon: 'image',
-    description: 'settings.tab.media.desc',
-    sections: [
       {
         id: 'media',
         label: 'settings.section.media',
@@ -335,25 +321,27 @@ export const TABS: TabDef[] = [
           ['settings.media.videoSeconds'],
         ],
       },
-    ],
-  },
-  {
-    id: 'skills',
-    label: 'settings.tab.skills',
-    icon: 'plugins',
-    description: 'settings.tab.skills.desc',
-    sections: [
-      { id: 'skills.installed', label: 'settings.section.skills.installed', page: InstalledSkillsPage, rows: [['settings.tools.skills', 'settings.kw.skills']] },
-      { id: 'plugins', label: 'settings.section.plugins', description: 'settings.section.plugins.desc', page: PluginsPage, rows: [] },
-      { id: 'skills.catalog', label: 'settings.tools.skillCatalog', description: 'settings.tools.skillCatalogHint', page: SkillCatalogPage, rows: [] },
-      { id: 'skills.find', label: 'settings.tools.findSkills', description: 'settings.tools.findSkillsHint', page: FindSkillsPage, rows: [] },
-      { id: 'skills.commands', label: 'settings.tools.slashCommands', description: 'settings.tools.slashCommandsHint', page: SlashCommandsPage, rows: [['settings.tools.slashCommands', 'settings.kw.slash']] },
+      {
+        id: 'advanced.tools',
+        label: 'settings.section.advanced.tools',
+        description: 'settings.section.advanced.tools.desc',
+        page: ToolAccessPage,
+        rows: [['settings.advanced.checkAfterEdit', 'settings.kw.lint'], ['settings.advanced.checkTimeLimit'], ['settings.advanced.askUser', 'settings.kw.askUser']],
+      },
+      {
+        id: 'tools.extensions',
+        label: 'settings.section.tools.extensions',
+        description: 'settings.section.tools.extensions.desc',
+        page: ExtensionsPage,
+        rows: [['settings.tools.loadMine'], ['settings.tools.loadProject', 'settings.kw.trust', 'Load project tool code (extensions)']],
+      },
     ],
   },
   {
     id: 'schedules',
     label: 'settings.tab.schedules',
     icon: 'schedules',
+    summary: 'shell.settings.schedules',
     description: 'settings.tab.schedules.desc',
     sections: [
       { id: 'schedules', label: 'settings.section.schedules', description: 'settings.section.schedules.desc', page: AutomationsPage, rows: [] },
@@ -362,151 +350,18 @@ export const TABS: TabDef[] = [
     ],
   },
   {
-    id: 'memory',
-    label: 'settings.tab.memory',
-    icon: 'memory',
-    description: 'settings.tab.memory.desc',
+    id: 'bots',
+    label: 'settings.tab.bots',
+    icon: 'bot',
+    summary: 'shell.settings.bots',
+    description: 'settings.tab.bots.desc',
     sections: [
       {
-        id: 'memory.persistent',
-        label: 'settings.section.memory.persistent',
-        page: MemoryPage,
-        rows: [['settings.system.remember', 'settings.kw.remember'], ['settings.system.autoReview', 'settings.kw.memoryReview'], ['settings.system.sizeLimit']],
+        id: 'bots',
+        label: 'settings.section.bots',
+        page: BotsPage,
+        rows: [['settings.bots.showTab', 'settings.kw.botsTab'], ['settings.bots.mute', 'settings.kw.botsMute'], ['settings.bots.yourBots', 'settings.kw.yourBots']],
       },
-    ],
-  },
-  {
-    id: 'usage',
-    label: 'settings.tab.usage',
-    icon: 'usage',
-    description: 'settings.tab.usage.desc',
-    sections: [
-      {
-        id: 'usage',
-        label: 'settings.section.usage',
-        page: UsagePage,
-        rows: [
-          ['settings.data.showCost', 'settings.kw.showCost'],
-          ['settings.data.showLastRequest', 'settings.kw.lastRequest'],
-          ['settings.data.budgets', 'settings.kw.budgets'],
-          ['settings.data.chatBudget'],
-          ['settings.data.dailyBudget'],
-          ['settings.data.budgetReached'],
-        ],
-      },
-    ],
-  },
-  {
-    id: 'stats',
-    label: 'settings.tab.stats',
-    icon: 'stats',
-    description: 'settings.tab.stats.desc',
-    sections: [{ id: 'stats', label: 'settings.section.stats', page: StatsPage, rows: [] }],
-  },
-  {
-    id: 'appearance',
-    label: 'settings.tab.appearance',
-    icon: 'appearance',
-    description: 'settings.tab.appearance.desc',
-    sections: [
-      {
-        id: 'appearance',
-        label: 'settings.section.appearance',
-        description: 'settings.section.appearance.desc',
-        page: AppearancePage,
-        rows: [
-          ['settings.general.layout', 'settings.kw.layout'],
-          ['settings.general.language', 'settings.kw.language'],
-          ['settings.general.theme', 'settings.kw.theme'],
-          ['settings.general.fontSize'],
-          ['settings.general.uiFont', 'settings.kw.uiFont'],
-          ['settings.general.codeFont', 'settings.kw.codeFont'],
-          ['settings.general.density', 'settings.kw.density'],
-        ],
-      },
-      {
-        id: 'chat',
-        label: 'settings.section.chat',
-        description: 'settings.section.chat.desc',
-        page: ChatPage,
-        rows: [['settings.chat.enterSends', 'settings.kw.enterSends'], ['settings.chat.showReasoning', 'settings.kw.showReasoning'], ['settings.chat.expandTools']],
-      },
-      {
-        id: 'workspace',
-        label: 'settings.section.workspace',
-        description: 'settings.section.workspace.desc',
-        page: WorkspacePage,
-        rows: [
-          ['settings.workspace.openFolders', 'settings.kw.openFolders'],
-          ['settings.workspace.instructionFiles', 'settings.kw.instructionFiles'],
-          ['settings.workspace.loadProjectCode', 'settings.kw.projectCode'],
-        ],
-      },
-      {
-        id: 'notifications',
-        label: 'settings.section.notifications',
-        description: 'settings.section.notifications.desc',
-        page: NotificationsPage,
-        rows: [
-          ['settings.notify.notifyMe', 'settings.kw.notify'],
-          ['settings.notify.finishes', 'settings.kw.notifyDone'],
-          ['settings.notify.stopsEarly', 'settings.kw.notifyError'],
-          ['settings.notify.needsApproval', 'settings.kw.notifyApproval'],
-          ['settings.notify.hasQuestion', 'settings.kw.notify'],
-        ],
-      },
-      { id: 'shortcuts', label: 'settings.section.shortcuts', description: 'settings.section.shortcuts.desc', page: ShortcutsPage, rows: SHORTCUTS.map((s): RowDef => [shortcutLabel(s.id), 'settings.kw.shortcuts']) },
-      {
-        id: 'advanced.desktop',
-        label: 'settings.section.advanced.desktop',
-        description: 'settings.section.advanced.desktop.desc',
-        page: DesktopPage,
-        rows: [['settings.advanced.launchAtLogin', 'settings.kw.login'], ['settings.advanced.reopenLastChat', 'settings.kw.reopen'], ['settings.advanced.keepAwake', 'settings.kw.awake'], ['settings.advanced.dataFolder']],
-      },
-    ],
-  },
-  {
-    id: 'data',
-    label: 'settings.tab.data',
-    icon: 'about',
-    description: 'settings.tab.data.desc',
-    sections: [
-      {
-        id: 'sessions',
-        label: 'settings.section.sessions',
-        description: 'settings.section.sessions.desc',
-        page: SessionsPage,
-        rows: [['settings.data.deleteOldChats', 'settings.kw.retention'], ['settings.data.searchPastChats', 'settings.kw.sessionSearch'], ['settings.data.storedChats', 'settings.kw.chats'], ['settings.data.chats', 'settings.kw.chats']],
-      },
-      {
-        id: 'profile',
-        label: 'settings.section.profile',
-        description: 'settings.section.profile.desc',
-        page: ProfilePage,
-        rows: [
-          ['settings.profile.name', 'settings.kw.profileName'],
-          ['settings.profile.role', 'settings.kw.role'],
-          ['settings.profile.experience', 'settings.kw.experience'],
-          ['settings.profile.uses', 'settings.kw.uses'],
-          ['settings.profile.replyLanguage', 'settings.kw.replyLanguage'],
-        ],
-      },
-      { id: 'about.privacy', label: 'settings.section.about.privacy', description: 'settings.section.about.privacy.desc', page: PrivacyPage, rows: [['settings.privacy.share', 'settings.kw.share']] },
-      {
-        id: 'about.version',
-        label: 'settings.section.about.version',
-        description: 'settings.section.about.version.desc',
-        page: VersionPage,
-        rows: [['settings.data.version', 'settings.kw.version'], ['settings.data.autoUpdate', 'settings.kw.autoUpdate'], ['settings.data.sourceCode', 'settings.kw.source']],
-      },
-    ],
-  },
-  {
-    id: 'gateways',
-    label: 'settings.tab.gateways',
-    icon: 'gateway',
-    description: 'settings.tab.gateways.desc',
-    sections: [
       {
         id: 'gateways.imessage',
         label: 'settings.section.gateways.imessage',
@@ -538,25 +393,112 @@ export const TABS: TabDef[] = [
     ],
   },
   {
-    id: 'bots',
-    label: 'settings.tab.bots',
-    icon: 'bot',
-    description: 'settings.tab.bots.desc',
+    id: 'usage',
+    label: 'settings.tab.usage',
+    icon: 'usage',
+    summary: 'shell.settings.usage',
+    description: 'settings.tab.usage.desc',
     sections: [
       {
-        id: 'bots',
-        label: 'settings.section.bots',
-        page: BotsPage,
-        rows: [['settings.bots.showTab', 'settings.kw.botsTab'], ['settings.bots.mute', 'settings.kw.botsMute'], ['settings.bots.yourBots', 'settings.kw.yourBots']],
+        id: 'usage',
+        label: 'settings.section.usage',
+        page: UsagePage,
+        rows: [
+          ['settings.data.showCost', 'settings.kw.showCost'],
+          ['settings.data.showLastRequest', 'settings.kw.lastRequest'],
+          ['settings.data.budgets', 'settings.kw.budgets'],
+          ['settings.data.chatBudget'],
+          ['settings.data.dailyBudget'],
+          ['settings.data.budgetReached'],
+        ],
+      },
+      { id: 'stats', label: 'settings.section.stats', page: StatsPage, rows: [] },
+    ],
+  },
+  {
+    id: 'appearance',
+    label: 'settings.tab.appearance',
+    icon: 'appearance',
+    summary: 'shell.settings.appearance',
+    description: 'settings.tab.appearance.desc',
+    sections: [
+      {
+        id: 'appearance',
+        label: 'settings.section.appearance',
+        description: 'settings.section.appearance.desc',
+        page: AppearancePage,
+        rows: [
+          ['settings.general.layout', 'settings.kw.layout'],
+          ['settings.general.language', 'settings.kw.language'],
+          ['settings.general.theme', 'settings.kw.theme'],
+          ['settings.general.fontSize'],
+          ['settings.general.uiFont', 'settings.kw.uiFont'],
+          ['settings.general.codeFont', 'settings.kw.codeFont'],
+          ['settings.general.density', 'settings.kw.density'],
+          ['shell.look.motion', 'shell.look.kwMotion'],
+          ['shell.look.move', 'shell.look.kwNino'],
+          ['shell.look.show', 'shell.look.kwNino'],
+          ['shell.look.diff', 'shell.look.kwDiff'],
+        ],
+      },
+      {
+        id: 'chat',
+        label: 'settings.section.chat',
+        description: 'settings.section.chat.desc',
+        page: ChatPage,
+        rows: [['settings.chat.enterSends', 'settings.kw.enterSends'], ['settings.chat.showReasoning', 'settings.kw.showReasoning'], ['settings.chat.expandTools']],
       },
     ],
   },
   {
-    id: 'logs',
-    label: 'settings.tab.logs',
-    icon: 'gauge',
-    description: 'settings.tab.logs.desc',
+    id: 'system',
+    label: 'settings.tab.system',
+    icon: 'monitor',
+    summary: 'shell.settings.system',
+    description: 'settings.tab.system.desc',
     sections: [
+      {
+        id: 'notifications',
+        label: 'settings.section.notifications',
+        description: 'settings.section.notifications.desc',
+        page: NotificationsPage,
+        rows: [
+          ['settings.notify.notifyMe', 'settings.kw.notify'],
+          ['settings.notify.finishes', 'settings.kw.notifyDone'],
+          ['settings.notify.stopsEarly', 'settings.kw.notifyError'],
+          ['settings.notify.needsApproval', 'settings.kw.notifyApproval'],
+          ['settings.notify.hasQuestion', 'settings.kw.notify'],
+        ],
+      },
+      { id: 'shortcuts', label: 'settings.section.shortcuts', description: 'settings.section.shortcuts.desc', page: ShortcutsPage, rows: SHORTCUTS.map((s): RowDef => [shortcutLabel(s.id), 'settings.kw.shortcuts']) },
+      {
+        id: 'advanced.desktop',
+        label: 'settings.section.advanced.desktop',
+        description: 'settings.section.advanced.desktop.desc',
+        page: DesktopPage,
+        rows: [['settings.advanced.launchAtLogin', 'settings.kw.login'], ['settings.advanced.reopenLastChat', 'settings.kw.reopen'], ['settings.advanced.keepAwake', 'settings.kw.awake'], ['settings.advanced.dataFolder']],
+      },
+      {
+        id: 'sessions',
+        label: 'settings.section.sessions',
+        description: 'settings.section.sessions.desc',
+        page: SessionsPage,
+        rows: [['settings.data.deleteOldChats', 'settings.kw.retention'], ['settings.data.searchPastChats', 'settings.kw.sessionSearch'], ['settings.data.storedChats', 'settings.kw.chats'], ['settings.data.chats', 'settings.kw.chats']],
+      },
+      {
+        id: 'profile',
+        label: 'settings.section.profile',
+        description: 'settings.section.profile.desc',
+        page: ProfilePage,
+        rows: [
+          ['settings.profile.name', 'settings.kw.profileName'],
+          ['settings.profile.role', 'settings.kw.role'],
+          ['settings.profile.experience', 'settings.kw.experience'],
+          ['settings.profile.uses', 'settings.kw.uses'],
+          ['settings.profile.replyLanguage', 'settings.kw.replyLanguage'],
+        ],
+      },
+      { id: 'about.privacy', label: 'settings.section.about.privacy', description: 'settings.section.about.privacy.desc', page: PrivacyPage, rows: [['settings.privacy.share', 'settings.kw.share']] },
       {
         id: 'logs.performance',
         label: 'settings.section.logs.performance',
@@ -570,6 +512,13 @@ export const TABS: TabDef[] = [
         ],
       },
       { id: 'logs.app', label: 'settings.section.logs.app', description: 'settings.section.logs.app.desc', page: AppLogPage, rows: [['settings.row.log.log', 'settings.kw.log']] },
+      {
+        id: 'about.version',
+        label: 'settings.section.about.version',
+        description: 'settings.section.about.version.desc',
+        page: VersionPage,
+        rows: [['settings.data.version', 'settings.kw.version'], ['settings.data.autoUpdate', 'settings.kw.autoUpdate'], ['settings.data.sourceCode', 'settings.kw.source']],
+      },
     ],
   },
 ]
@@ -596,17 +545,24 @@ export interface PageEntry {
   section: PageDef | null
 }
 
-export const DEFAULT_PAGE = 'providers'
+export const DEFAULT_PAGE = 'models'
 
-/** Ids from older links (group ids of the old two-level tree) → a tab or section. The old flat tab ids are tab ids again. */
+/** Ids from older links (earlier versions had more tabs) → the tab or section that has their settings now. */
 const ALIASES: Record<string, string> = {
   model: 'models',
+  providers: 'providers.keys',
+  memory: 'memory.persistent',
   'advanced.experimental': 'bots',
   advanced: 'agent',
   voice: 'voice.stt',
-  about: 'about.version',
-  'about.data': 'data',
+  mcp: 'tools.mcp',
+  skills: 'skills.installed',
+  gateways: 'gateways.whatsapp',
   automations: 'schedules',
+  data: 'sessions',
+  'about.data': 'sessions',
+  about: 'about.version',
+  logs: 'logs.performance',
 }
 
 function find(id: string): PageEntry | null {
@@ -654,15 +610,6 @@ interface IndexItem extends SearchHit {
   hay: string
 }
 
-/** Lowercase without accents, so "sifre" finds "Şifrə" and "ежик" finds "ёжик". Turkish İ, I and ı all become i; Azerbaijani ə becomes e. */
-export const fold = (s: string) =>
-  s
-    .replace(/[İIı]/g, 'i')
-    .replace(/[əƏ]/g, 'e')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-
 const indexes = new Map<Lang, IndexItem[]>()
 
 /** The search index in one language. Each entry also matches its English words (`searchText`). */
@@ -673,7 +620,7 @@ function indexFor(lang: Lang): IndexItem[] {
   const en = makeT<MessageKey>('en', CATALOGS)
   const hay = (keys: (MessageKey | undefined)[]) => fold(searchText(keys.filter((k): k is MessageKey => !!k), lang))
   const index = VISIBLE.flatMap((tab): IndexItem[] => {
-    const own: IndexItem = { tabId: tab.id, sectionId: '', rows: [], label: t(tab.label), where: t('settings.title'), hay: hay([tab.label, tab.description]) }
+    const own: IndexItem = { tabId: tab.id, sectionId: '', rows: [], label: t(tab.label), where: t('settings.title'), hay: hay([tab.label, tab.summary, tab.description]) }
     const many = tab.sections.length > 1
     return [
       own,

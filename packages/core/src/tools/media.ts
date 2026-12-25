@@ -65,11 +65,11 @@ const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}
 
 async function make(ctx: ToolContext, kind: MediaKind, job: MediaJob, text: string, asked: string | undefined): Promise<ToolResult> {
   const media = ctx.media
-  if (!media) return { content: 'No provider that makes media has an API key. Add an OpenAI, Google AI Studio or OpenRouter key in Settings › Providers.', isError: true }
+  if (!media) return { content: 'No provider that makes media has an API key. Add an OpenAI, Google AI Studio or OpenRouter key in Settings › Models.', isError: true }
   const target: MediaTarget | null = media.target(kind)
   if (!target) {
     const what = { image: 'pictures', edit: 'picture edits', speech: 'speech', video: 'video' }[kind]
-    return { content: `None of the providers with a key makes ${what}. ${kind === 'speech' || kind === 'video' ? 'Add an OpenAI or Google AI Studio key' : 'Add an OpenAI, Google AI Studio or OpenRouter key'} in Settings › Providers.`, isError: true }
+    return { content: `None of the providers with a key makes ${what}. ${kind === 'speech' || kind === 'video' ? 'Add an OpenAI or Google AI Studio key' : 'Add an OpenAI, Google AI Studio or OpenRouter key'} in Settings › Models.`, isError: true }
   }
   ctx.progress(`${target.providerName} · ${target.model}`)
   let out: MediaOutput

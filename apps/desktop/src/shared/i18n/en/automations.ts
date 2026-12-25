@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 
 // Automations: the sidebar inbox and Settings › Automations (automations, mail accounts, notes).
 export default {
-  'auto.inbox.tab': 'Automations',
   'auto.inbox.count': { one: '{count} run', other: '{count} runs' },
   'auto.inbox.unread': { one: '{count} run needs a look', other: '{count} runs need a look' },
   'auto.inbox.markAllRead': 'Mark all read',
@@ -89,7 +88,7 @@ export default {
   'settings.auto.tellMe': 'Tell me',
   'settings.auto.notifyDesktop': 'With a notification',
   'settings.auto.notifyNone': 'Don’t tell me',
-  'settings.auto.whatsappOff': 'WhatsApp isn’t connected. Set it up under Settings › Gateways › WhatsApp.',
+  'settings.auto.whatsappOff': 'WhatsApp isn’t connected. Set it up under Settings › Bots › WhatsApp.',
   'settings.auto.thenRun': 'Then',
   'settings.auto.thenNothing': 'Nothing else',
   'settings.auto.thenRunName': 'Run “{name}”',

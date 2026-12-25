@@ -1,7 +1,7 @@
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import type { Settings } from '../../../shared/ipc'
 
-// Keyboard shortcuts the user can rebind (Settings › Keyboard shortcuts). Combos are stored as
+// Keyboard shortcuts the user can rebind (Settings › System › Keyboard shortcuts). Combos are stored as
 // "Mod+Alt+B": Mod is ⌘ on macOS and Ctrl elsewhere; the key comes from the physical key, so
 // Option on a Mac (which changes the typed character) still matches.
 

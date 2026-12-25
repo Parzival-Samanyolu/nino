@@ -26,13 +26,15 @@ interface Props {
   /** Sends a message in the chat on screen. */
   send: (text: string) => void
   onError: (e: unknown) => void
+  /** Filled in with a way to start and stop it: the message box's + menu starts it, and the button here shows only while it's on. */
+  control: { current: (() => void) | null }
 }
 
 /**
  * Hands-free: talk, and the reply is read back in the bot's voice, then it listens again. One
  * click starts it; the button, Esc, or saying "stop" ends it. It doesn't listen while it speaks.
  */
-export function HandsFree({ app, send, onError }: Props) {
+export function HandsFree({ app, send, onError, control }: Props) {
   const { t } = useT()
   const [phase, setPhase] = useState<Phase>('off')
   const [level, setLevel] = useState(0)
@@ -43,7 +45,6 @@ export function HandsFree({ app, send, onError }: Props) {
   sendRef.current = send
 
   const engine = app.voice.engine
-  const tts = app.settings.voice.tts.provider
   const sessionId = app.session?.meta.id
 
   const stop = () => {
@@ -133,25 +134,27 @@ export function HandsFree({ app, send, onError }: Props) {
   }
 
   const on = phase !== 'off'
-  const label = on ? t('chat.handsfree.stop') : t('chat.handsfree.start')
+  control.current = () => (on ? stop() : void start())
+  if (!on) return null
+  const label = t('chat.handsfree.stop')
   return (
     <>
       <button
-        className={`icon-btn attach handsfree ${on ? 'on' : ''} ${phase}`}
-        aria-pressed={on}
+        className={`icon-btn attach handsfree on ${phase}`}
+        aria-pressed
         aria-label={label}
-        title={on ? t('chat.handsfree.stopTitle') : tts === 'off' ? t('chat.handsfree.silentTitle') : t('chat.handsfree.startTitle')}
-        onClick={() => (on ? stop() : void start())}
+        title={t('chat.handsfree.stopTitle')}
+        onClick={stop}
       >
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
           <path d="M3 9.5V8a5 5 0 0 1 10 0v1.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          <rect x="2" y="9" width="3" height="4.5" rx="1.2" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.3" />
-          <rect x="11" y="9" width="3" height="4.5" rx="1.2" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.3" />
+          <rect x="2" y="9" width="3" height="4.5" rx="1.2" fill="currentColor" stroke="currentColor" strokeWidth="1.3" />
+          <rect x="11" y="9" width="3" height="4.5" rx="1.2" fill="currentColor" stroke="currentColor" strokeWidth="1.3" />
         </svg>
-        {on && <span className="handsfree-level" style={{ transform: `scaleY(${0.15 + level * 0.85})` }} aria-hidden />}
+        <span className="handsfree-level" style={{ transform: `scaleY(${0.15 + level * 0.85})` }} aria-hidden />
       </button>
       <span className="mic-status small" role="status">
-        {phase !== 'off' && t(PHASE_TEXT[phase])}
+        {t(PHASE_TEXT[phase])}
       </span>
     </>
   )

@@ -235,8 +235,8 @@ export class ChatGptAuth {
   /** A valid access token for plan usage, refreshed when it's about to expire. */
   async accessToken(): Promise<string> {
     const c = this.creds
-    if (!c) throw new ChatGptAuthError('Sign in to ChatGPT in Settings › Providers.', 'sign_in_again')
-    if (!c.scopes.includes(PLAN_SCOPE)) throw new ChatGptAuthError('ChatGPT plan use isn’t turned on. Turn it on in Settings › Providers.', 'sign_in_again')
+    if (!c) throw new ChatGptAuthError('Sign in to ChatGPT in Settings › Models.', 'sign_in_again')
+    if (!c.scopes.includes(PLAN_SCOPE)) throw new ChatGptAuthError('ChatGPT plan use isn’t turned on. Turn it on in Settings › Models.', 'sign_in_again')
     if (c.expires_at - this.now() > REFRESH_EARLY_MS) return c.access_token
     if (this.o.readOnly) {
       if (c.expires_at > this.now()) return c.access_token
@@ -250,7 +250,7 @@ export class ChatGptAuth {
   private async refresh(c: Credentials): Promise<string> {
     if (!c.refresh_token) {
       this.clearCreds()
-      throw new ChatGptAuthError('Your ChatGPT sign-in expired. Sign in again in Settings › Providers.', 'sign_in_again')
+      throw new ChatGptAuthError('Your ChatGPT sign-in expired. Sign in again in Settings › Models.', 'sign_in_again')
     }
     let tokens: TokenResponse
     try {
@@ -258,7 +258,7 @@ export class ChatGptAuth {
     } catch (e) {
       if (e instanceof TokenError && (TERMINAL_REFRESH.includes(e.code) || e.code === 'invalid_client')) {
         this.clearCreds()
-        throw new ChatGptAuthError('Your ChatGPT sign-in ended. Sign in again in Settings › Providers.', 'sign_in_again')
+        throw new ChatGptAuthError('Your ChatGPT sign-in ended. Sign in again in Settings › Models.', 'sign_in_again')
       }
       // Network trouble or a 5xx: keep the session and let the request fail for now.
       throw e instanceof TokenError ? new Error(`Couldn’t renew the ChatGPT sign-in: ${e.message}`) : e

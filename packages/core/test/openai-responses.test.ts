@@ -119,7 +119,7 @@ describe('OpenAIResponsesProvider', () => {
 
   it('surfaces a token error (signed out) without calling the API', async () => {
     const { p, seen } = provider(() => sseResponse([completed()]), async () => {
-      throw Object.assign(new Error('Sign in to ChatGPT in Settings › Providers.'), { kind: 'sign_in_again' })
+      throw Object.assign(new Error('Sign in to ChatGPT in Settings › Models.'), { kind: 'sign_in_again' })
     })
     await expect(collect(p.chat({ model: 'm', messages: [] }))).rejects.toMatchObject({ message: expect.stringMatching(/Sign in to ChatGPT/), status: 401, code: SIGN_IN_AGAIN_CODE })
     expect(seen).toHaveLength(0)

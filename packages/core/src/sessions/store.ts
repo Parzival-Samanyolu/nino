@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { chatPreview } from '../bots/preview.js'
 import type { ChatMessage, ModelRef, TodoItem } from '../types.js'
 import type { ToolDisplay } from '../tools/types.js'
 import type { TurnEndReason } from '../loop/agent.js'
@@ -16,7 +17,7 @@ export interface SessionMeta {
   projectId?: string
   /** The bot this chat was started with (Settings › Bots). Kept when bots are turned off. */
   botId?: string
-  /** One line of the last message, kept for bot chats (the Bots tab shows it). */
+  /** One line of the last message, shown in lists of chats. */
   preview?: string
   /** Mixture of Agents for this chat (the composer toggle). Unset follows `moa.enabled`. */
   moa?: boolean
@@ -120,7 +121,7 @@ export class SessionStore {
       try {
         const s = JSON.parse(fs.readFileSync(path.join(this.dir, name), 'utf8')) as Session
         // Compare in NFC: macOS can hand back the same folder name in a different Unicode form (ı, ü…).
-        if (!filter?.cwd || s.meta.cwd.normalize('NFC') === filter.cwd.normalize('NFC')) metas.push(s.meta)
+        if (!filter?.cwd || s.meta.cwd.normalize('NFC') === filter.cwd.normalize('NFC')) metas.push(s.meta.preview ? s.meta : { ...s.meta, preview: chatPreview(s.messages) || undefined })
       } catch {
         /* skip corrupt */
       }

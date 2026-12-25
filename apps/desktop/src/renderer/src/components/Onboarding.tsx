@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { AppState, PermissionMode, ProviderTestResult, Settings } from '../../../shared/ipc'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
-import { mark } from '../lib/mark'
+import { Nino } from './Nino'
+import { ThemePicker } from './ThemePicker'
 import { Toggle } from './fields'
 import { LayoutPicker, withLayout } from './LayoutPicker'
 import { PROFILE_EXPERIENCE, PROFILE_ROLES, PROFILE_USES, ShareInfoText, experienceLabels, languageOptions, purposeLabels, roleLabels } from './profile'
@@ -51,15 +52,6 @@ const providerChoices = (t: T): { id: string; badge: string; local: boolean; tex
   { id: 'lmstudio', badge: t('bots.onboard.badge.local'), local: true, text: t('bots.onboard.provider.lmstudio') },
 ]
 
-type Theme = Settings['appearance']['theme']
-const themes = (t: T): { value: Theme; label: string }[] => [
-  { value: 'system', label: t('bots.onboard.theme.system') },
-  { value: 'dark', label: t('bots.onboard.theme.dark') },
-  { value: 'light', label: t('bots.onboard.theme.light') },
-  { value: 'oled', label: t('bots.onboard.theme.oled') },
-  { value: 'sepia', label: t('bots.onboard.theme.sepia') },
-  { value: 'contrast', label: t('bots.onboard.theme.contrast') },
-]
 const FREE_TIER = new Set(['google', 'groq', 'cerebras'])
 
 
@@ -102,7 +94,7 @@ export function Onboarding({ app, onState, onError }: Props) {
       <div className="onboard onboard-welcome">
         <div className="onboard-drag" />
         <div className="onboard-hello">
-          <img className="welcome-mark" src={mark} alt="" width={96} height={76} />
+          <Nino whole size={220} move={app.settings.appearance.nino.move} />
           <h1>{EDITION.name}</h1>
           <p className="muted">{t('bots.welcome.tagline')}</p>
           <button className="btn primary onboard-start" autoFocus onClick={() => setStarted(true)}>
@@ -426,15 +418,9 @@ function HowStep({ app, save, heading }: StepProps) {
         </div>
         <p className="muted small">{t('bots.onboard.shiftTab')}</p>
       </fieldset>
-      <div className="onboard-row">
-        <label htmlFor="ob-theme">{t('bots.onboard.theme')}</label>
-        <select id="ob-theme" value={s.appearance.theme} onChange={(e) => save((x) => (x.appearance.theme = e.target.value as Settings['appearance']['theme']))}>
-          {themes(t).map((th) => (
-            <option key={th.value} value={th.value}>
-              {th.label}
-            </option>
-          ))}
-        </select>
+      <div className="onboard-field">
+        <div className="onboard-label">{t('bots.onboard.theme')}</div>
+        <ThemePicker value={s.appearance.theme} onChange={(v) => save((x) => (x.appearance.theme = v))} />
       </div>
       <div className="onboard-row">
         <span>
@@ -479,7 +465,7 @@ function DoneStep({ app, save, heading }: StepProps) {
     [t('bots.dialog.model'), app.ready[def.providerId] ? refText(def) : t('bots.onboard.notConnected')],
     [t('bots.onboard.layout'), s.appearance.layout === 'elite' ? t('bots.onboard.layoutElite') : t('bots.onboard.layoutBasic')],
     [t('bots.onboard.mode'), modeChoices(t).find((m) => m.id === s.permissions.mode)?.label ?? s.permissions.mode],
-    [t('bots.onboard.theme'), themes(t).find((th) => th.value === s.appearance.theme)?.label ?? s.appearance.theme],
+    [t('bots.onboard.theme'), t(`settings.theme.${s.appearance.theme}`)],
     [t('bots.onboard.replyLanguage'), languageOptions(p.language, t, lang).find((o) => o.value === p.language)?.label ?? p.language],
     [t('bots.onboard.voiceInput'), s.voice.enabled ? t('common.on') : t('common.off')],
   ]

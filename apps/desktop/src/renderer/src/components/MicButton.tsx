@@ -47,7 +47,7 @@ export function MicButton({ app, onText, onError }: Props) {
     return () => clearInterval(timer)
   }, [phase])
 
-  // The longest recording (Settings › Voice) ends it and transcribes what was said.
+  // The longest recording (Settings › Agent) ends it and transcribes what was said.
   const limit = app.settings.voice.maxRecordingSec
   useEffect(() => {
     if (phase === 'recording' && seconds >= limit && rec.current && rec.current.recorder.state !== 'inactive') rec.current.recorder.stop()

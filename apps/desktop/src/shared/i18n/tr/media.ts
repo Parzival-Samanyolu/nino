@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 import type en from '../en/media'
 
 export default {
-  'media.tab': 'Medya',
   'media.panel.hint': 'Sağlayıcılarınızın anahtarlarıyla görsel, düzenleme, ses ve video oluşturun. Her biri ücretlidir.',
   'media.title': 'Medya',
   'media.kinds': 'Medya türleri',

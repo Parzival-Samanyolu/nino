@@ -336,7 +336,7 @@ interface VeoOperation {
 // ---------- OpenRouter ----------
 
 async function openrouter(t: MediaTarget, job: MediaJob, o: MediaCallOptions): Promise<MediaOutput> {
-  if (job.kind !== 'image' && job.kind !== 'edit') throw new MediaError(`${t.providerName} can't make ${job.kind === 'speech' ? 'speech' : 'video'}. Choose OpenAI or Google AI Studio in Settings › Media.`)
+  if (job.kind !== 'image' && job.kind !== 'edit') throw new MediaError(`${t.providerName} can't make ${job.kind === 'speech' ? 'speech' : 'video'}. Choose OpenAI or Google AI Studio in Settings › Tools › Media.`)
   const f = o.fetch ?? fetch
   const base = t.baseUrl.replace(/\/+$/, '')
   const content =

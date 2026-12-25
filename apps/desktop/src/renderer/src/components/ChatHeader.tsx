@@ -1,0 +1,50 @@
+import type { AppState } from '../../../shared/ipc'
+import { basename } from '../lib/format'
+import { useT } from '../lib/i18n'
+import { AppIcon } from './icons'
+
+interface Props {
+  app: AppState
+  /** Whether the files panel (right) and the terminal (bottom) are open, and their switches. */
+  panels: { bottom: boolean; right: boolean; onBottom: () => void; onRight: () => void }
+  onProject: (id: string) => void
+  /** Bot and group chats have a header of their own: only the panel buttons show, in its corner. */
+  bare?: boolean
+}
+
+/** The chat's title and project, and the buttons for its files and terminal. */
+export function ChatHeader({ app, panels, onProject, bare }: Props) {
+  const { t } = useT()
+  const mac = app.platform === 'darwin'
+  const chat = app.session?.meta
+  const project = app.projects.find((p) => p.id === app.projectId)
+  const fresh = !app.session?.messages.length
+  return (
+    <header className={`main-head ${bare ? 'bare' : ''}`}>
+      {!bare && (
+        <div className="main-head-text">
+          <h1 className="ellipsis" title={chat?.title}>
+            {fresh ? t('bots.sidebar.newChat') : chat?.title}
+          </h1>
+          {project ? (
+            <button className="main-head-project ellipsis" title={project.folder ?? undefined} onClick={() => onProject(project.id)}>
+              {project.name}
+            </button>
+          ) : (
+            app.workspace && !app.ownFolder && (
+              <span className="muted ellipsis" title={app.workspace}>
+                {basename(app.workspace)}
+              </span>
+            )
+          )}
+        </div>
+      )}
+      <button className={`head-btn ${panels.right ? 'on' : ''}`} aria-pressed={panels.right} aria-label={t('chat.statusbar.files')} title={t('chat.statusbar.filesTitle', { key: mac ? '⌥⌘B' : 'Ctrl+Alt+B' })} onClick={panels.onRight}>
+        <AppIcon name="folder" size={22} />
+      </button>
+      <button className={`head-btn ${panels.bottom ? 'on' : ''}`} aria-pressed={panels.bottom} aria-label={t('chat.statusbar.terminal')} title={t('chat.statusbar.terminalTitle', { key: mac ? '⌘J' : 'Ctrl+J' })} onClick={panels.onBottom}>
+        <AppIcon name="terminal" size={22} />
+      </button>
+    </header>
+  )
+}

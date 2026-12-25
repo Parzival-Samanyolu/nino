@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { LANGS, LANGUAGE_NAMES } from '@harness/core/i18n'
 import type { MessageKey } from '../../../../../shared/i18n/catalog'
-import { api } from '../../../lib/api'
 import { useSystemLang, useT } from '../../../lib/i18n'
 import { FIXED_SHORTCUTS, SHORTCUTS, comboFromEvent, comboProblem, formatCombo, isMac, shortcutFor, type ShortcutId } from '../../../lib/shortcuts'
-import { ListField, Row, Section, Select, Slider, TextField, Toggle } from '../../fields'
+import { ListField, Row, Section, Segmented, Select, Slider, TextField, Toggle } from '../../fields'
 import { LayoutPicker, withLayout } from '../../LayoutPicker'
+import { ThemePicker } from '../../ThemePicker'
+import { EDITION } from '../../../../../shared/edition'
 import type { PageProps } from '../common'
 import { promptStyles } from './model'
-
-type T = ReturnType<typeof useT>['t']
 
 export function ChatPage({ app, save }: PageProps) {
   const { t } = useT()
@@ -69,45 +68,49 @@ export function InstructionsPage({ app, save }: PageProps) {
   )
 }
 
-export const THEMES = ['system', 'dark', 'light', 'oled', 'sepia', 'contrast'] as const
-
-/** THEMES with labels in the current language. */
-export const themes = (t: T) => THEMES.map((value) => ({ value, label: t(`settings.theme.${value}`) }))
+const SIZES = { small: 13, medium: 14, large: 16 } as const
+type Size = keyof typeof SIZES | 'custom'
 
 export function AppearancePage({ app, save }: PageProps) {
   const a = app.settings.appearance
   const { t } = useT()
-  // Each language is named in itself; "System" names the one it resolves to now.
+  // Each language is named in itself; "Match computer" names the one it resolves to now.
   const systemLang = useSystemLang()
   const languages = [
     { value: 'system' as const, label: t('settings.general.languageSystem', { lang: LANGUAGE_NAMES[systemLang] }) },
     ...LANGS.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] })),
   ]
+  const named = (Object.keys(SIZES) as (keyof typeof SIZES)[]).find((k) => SIZES[k] === a.fontSize)
+  const [custom, setCustom] = useState(!named)
+  const size: Size = custom || !named ? 'custom' : named
   return (
     <>
-      <Section title={t('settings.general.layout')}>
-        <Row label={t('settings.general.layout')} hint={t('settings.general.layoutHint')} wide>
-          <LayoutPicker value={a.layout} onChange={(v) => v !== a.layout && save((s) => withLayout(s, v))} />
-        </Row>
+      <Section title={t('settings.general.theme')}>
+        <ThemePicker value={a.theme} onChange={(v) => save((s) => ((s.appearance.theme = v), s))} />
       </Section>
-      <Section title={t('settings.general.look')}>
+      <Section title={t('shell.look.text')}>
         <Row label={t('settings.general.language')} search="Language" hint={t('settings.general.languageHint')}>
           <Select label={t('settings.general.language')} value={a.language} options={languages} onChange={(v) => save((s) => ((s.appearance.language = v), s))} />
         </Row>
-        <Row label={t('settings.general.theme')}>
-          <Select label={t('settings.general.theme')} value={a.theme} options={themes(t)} onChange={(v) => save((s) => ((s.appearance.theme = v), s))} />
+        <Row label={t('settings.general.fontSize')} hint={t('shell.look.fontHint')}>
+          <Segmented
+            label={t('settings.general.fontSize')}
+            value={size}
+            options={[
+              { value: 'small', label: t('shell.look.small') },
+              { value: 'medium', label: t('shell.look.medium') },
+              { value: 'large', label: t('shell.look.large') },
+              { value: 'custom', label: t('shell.look.custom') },
+            ]}
+            onChange={(v) => {
+              setCustom(v === 'custom')
+              if (v !== 'custom') save((s) => ((s.appearance.fontSize = SIZES[v]), s))
+            }}
+          />
+          {size === 'custom' && <Slider label={t('settings.general.fontSize')} value={a.fontSize} min={11} max={20} step={1} format={(v) => `${v}px`} onChange={(v) => save((s) => ((s.appearance.fontSize = v), s))} />}
         </Row>
-        <Row label={t('settings.general.fontSize')}>
-          <Slider label={t('settings.general.fontSize')} value={a.fontSize} min={11} max={20} step={1} format={(v) => `${v}px`} onChange={(v) => save((s) => ((s.appearance.fontSize = v), s))} />
-        </Row>
-        <Row label={t('settings.general.uiFont')} hint={t('settings.general.uiFontHint')} labelFor="ui-font">
-          <TextField id="ui-font" value={a.fontFamily} placeholder={t('settings.general.uiFontPlaceholder')} onChange={(v) => save((s) => ((s.appearance.fontFamily = v.trim()), s))} />
-        </Row>
-        <Row label={t('settings.general.codeFont')} hint={t('settings.general.codeFontHint')} labelFor="code-font">
-          <TextField id="code-font" mono value={a.codeFontFamily} onChange={(v) => save((s) => ((s.appearance.codeFontFamily = v), s))} />
-        </Row>
-        <Row label={t('settings.general.density')}>
-          <Select
+        <Row label={t('settings.general.density')} hint={t('shell.look.densityHint')}>
+          <Segmented
             label={t('settings.general.density')}
             value={a.density}
             options={[
@@ -117,46 +120,50 @@ export function AppearancePage({ app, save }: PageProps) {
             onChange={(v) => save((s) => ((s.appearance.density = v), s))}
           />
         </Row>
+        <Row label={t('settings.general.uiFont')} hint={t('settings.general.uiFontHint')} labelFor="ui-font">
+          <TextField id="ui-font" value={a.fontFamily} placeholder={t('settings.general.uiFontPlaceholder')} onChange={(v) => save((s) => ((s.appearance.fontFamily = v.trim()), s))} />
+        </Row>
+        <Row label={t('settings.general.codeFont')} hint={t('settings.general.codeFontHint')} labelFor="code-font">
+          <TextField id="code-font" mono value={a.codeFontFamily} onChange={(v) => save((s) => ((s.appearance.codeFontFamily = v), s))} />
+        </Row>
+        <Row label={t('settings.general.layout')} hint={t('settings.general.layoutHint')} wide>
+          <LayoutPicker value={a.layout} onChange={(v) => v !== a.layout && save((s) => withLayout(s, v))} />
+        </Row>
+      </Section>
+      <Section title={t('shell.look.motion')}>
+        <Row label={t('shell.look.motion')} hint={t('shell.look.motionHint')}>
+          <Toggle label={t('shell.look.motion')} value={a.motion} onChange={(v) => save((s) => ((s.appearance.motion = v), s))} />
+        </Row>
+      </Section>
+      <Section title={EDITION.name}>
+        <Row label={t('shell.look.move')} hint={t('shell.look.moveHint')}>
+          <Toggle label={t('shell.look.move')} value={a.nino.move} onChange={(v) => save((s) => ((s.appearance.nino.move = v), s))} />
+        </Row>
+        <Row label={t('shell.look.show')} hint={t('shell.look.showHint')}>
+          <Toggle label={t('shell.look.show')} value={a.nino.show} onChange={(v) => save((s) => ((s.appearance.nino.show = v), s))} />
+        </Row>
+      </Section>
+      <Section title={t('shell.look.code')}>
+        <Row label={t('shell.look.diff')} hint={t('shell.look.diffHint')}>
+          <Toggle label={t('shell.look.diff')} value={a.diffColors} onChange={(v) => save((s) => ((s.appearance.diffColors = v), s))} />
+        </Row>
       </Section>
     </>
   )
 }
 
-export function WorkspacePage({ app, save, onState, onError }: PageProps) {
+/** What the agent reads from a project's code folder. The projects themselves are in the sidebar. */
+export function WorkspacePage({ app, save }: PageProps) {
   const { t } = useT()
-  const open = app.settings.app.openWorkspaces
   return (
-    <>
-      <Section title={t('settings.workspace.folders')}>
-        <Row label={t('settings.workspace.openFolders')} hint={t('settings.workspace.openFoldersHint')} wide>
-          <div className="list-field">
-            {open.length === 0 && <p className="muted small">{t('settings.workspace.noFolder')}</p>}
-            {open.map((w) => (
-              <div key={w} className="list-item">
-                <code title={w}>{w}</code>
-                {w === app.workspace && <span className="badge ok">{t('settings.workspace.current')}</span>}
-                <button className="link danger small" aria-label={t('settings.workspace.closeFolder', { path: w })} onClick={() => api.workspace.close(w).then(onState, onError)}>
-                  {t('common.close')}
-                </button>
-              </div>
-            ))}
-          </div>
-          <div>
-            <button className="btn" onClick={() => api.workspace.pick().then(onState, onError)}>
-              {t('settings.workspace.openFolder')}
-            </button>
-          </div>
-        </Row>
-      </Section>
-      <Section title={t('settings.workspace.projectFiles')}>
-        <Row label={t('settings.workspace.instructionFiles')} hint={t('settings.workspace.instructionFilesHint')} wide>
-          <ListField label={t('settings.workspace.instructionFiles')} value={app.settings.agent.projectInstructionFiles} placeholder="AGENTS.md" onChange={(v) => save((s) => ((s.agent.projectInstructionFiles = v), s))} />
-        </Row>
-        <Row label={t('settings.workspace.loadProjectCode')} hint={t('settings.workspace.loadProjectCodeHint')}>
-          <Toggle label={t('settings.workspace.loadProjectCode')} value={app.settings.tools.loadProjectExtensions} onChange={(v) => save((s) => ((s.tools.loadProjectExtensions = v), s))} />
-        </Row>
-      </Section>
-    </>
+    <Section>
+      <Row label={t('settings.workspace.instructionFiles')} hint={t('settings.workspace.instructionFilesHint')} wide>
+        <ListField label={t('settings.workspace.instructionFiles')} value={app.settings.agent.projectInstructionFiles} placeholder="AGENTS.md" onChange={(v) => save((s) => ((s.agent.projectInstructionFiles = v), s))} />
+      </Row>
+      <Row label={t('settings.workspace.loadProjectCode')} hint={t('settings.workspace.loadProjectCodeHint')}>
+        <Toggle label={t('settings.workspace.loadProjectCode')} value={app.settings.tools.loadProjectExtensions} onChange={(v) => save((s) => ((s.tools.loadProjectExtensions = v), s))} />
+      </Row>
+    </Section>
   )
 }
 

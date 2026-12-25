@@ -536,7 +536,7 @@ export interface AttachmentInput {
   size?: number
 }
 
-/** An endpoint to try before it's saved (Settings › Providers › Custom endpoints). */
+/** An endpoint to try before it's saved (Settings › Models › Custom endpoints). */
 export interface EndpointProbeInput {
   /** The provider id; a saved key for it is used when `key` is blank. */
   id?: string
@@ -916,7 +916,7 @@ export interface HarnessApi {
     export(): Promise<boolean>
   }
   media: {
-    /** Providers with a key for each kind, their models and voices, and the defaults from Settings › Media. */
+    /** Providers with a key for each kind, their models and voices, and the defaults from Settings › Tools › Media. */
     options(): Promise<MediaOptions>
     /** Everything made in the Media tab, newest first. */
     list(): Promise<MediaItem[]>

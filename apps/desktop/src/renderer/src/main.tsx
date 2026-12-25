@@ -4,6 +4,7 @@ import { App } from './App'
 import { api } from './lib/api'
 import { EDITION } from '../../shared/edition'
 import './styles.css'
+import './shell.css'
 
 // index.html is shared by both apps; the window title follows this build's app.
 document.title = EDITION.name
@@ -18,7 +19,7 @@ window.addEventListener('unhandledrejection', (e) => report('rejection', e.reaso
 
 // Main passes the window's theme in the URL, so the loading screen paints in it before settings arrive.
 const theme = new URLSearchParams(location.search).get('theme')
-document.documentElement.dataset.theme = theme && /^(dark|light|oled|sepia|contrast)$/.test(theme) ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+document.documentElement.dataset.theme = theme && /^(dark|light|oled|contrast)$/.test(theme) ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 
 // Endless animations (bot faces, typing dots, spinners) pause while the window isn't focused,
 // so the app sits nearly idle behind other apps and saves battery.

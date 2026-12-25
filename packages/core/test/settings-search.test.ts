@@ -10,24 +10,26 @@ interface SearchHit {
   label: string
 }
 interface Tree {
-  fold(s: string): string
   searchSettings(query: string, lang: Lang, limit?: number): SearchHit[]
 }
 const TREE = new URL('../../../apps/desktop/src/renderer/src/components/settings/tree.tsx', import.meta.url).href
+const TEXT = new URL('../../../apps/desktop/src/renderer/src/lib/text.ts', import.meta.url).href
 let tree: Tree
+let fold: (s: string) => string
 
 beforeAll(async () => {
   ;(globalThis as { window?: unknown }).window ??= { harness: {} }
   tree = (await import(/* @vite-ignore */ TREE)) as Tree
+  fold = ((await import(/* @vite-ignore */ TEXT)) as { fold: typeof fold }).fold
 })
 
 const labels = (q: string, lang: Lang) => tree.searchSettings(q, lang, 50).map((h) => h.label)
 
 describe('settings search fold', () => {
   it('maps Azerbaijani ə to e and Turkish dotted and dotless i to i', () => {
-    expect(tree.fold('Şifrə')).toBe('sifre')
-    expect(tree.fold('Əmrlər')).toBe('emrler')
-    expect(tree.fold('İzinler Kullanım')).toBe('izinler kullanim')
+    expect(fold('Şifrə')).toBe('sifre')
+    expect(fold('Əmrlər')).toBe('emrler')
+    expect(fold('İzinler Kullanım')).toBe('izinler kullanim')
   })
 })
 
@@ -38,7 +40,7 @@ describe('settings search', () => {
 
   it('finds Turkish labels typed without İ or ı', () => {
     expect(labels('izinler', 'tr')).toContain('İzinler')
-    expect(labels('kullanim', 'tr')).toContain('Kullanım ve bütçeler')
+    expect(labels('kullanim', 'tr')).toContain('Kullanım')
   })
 
   it('finds a Russian label', () => {

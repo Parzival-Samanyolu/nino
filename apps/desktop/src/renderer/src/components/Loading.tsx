@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { mark } from '../lib/mark'
+import { Nino } from './Nino'
 import { useT } from '../lib/i18n'
 
 /** How long startup may take before the loading screen shows, so a quick start never flashes it. */
@@ -17,7 +17,7 @@ export function Loading({ error, onRetry }: { error: string | null; onRetry: () 
   if (error)
     return (
       <div className="loading" role="alert">
-        <img className="loading-mark" src={mark} alt="" width={40} height={40} />
+        <Nino size={48} />
         <p className="loading-error-title">{t('chat.loading.failed')}</p>
         <p className="loading-error muted">{error}</p>
         <button className="btn primary" onClick={onRetry} autoFocus>
@@ -29,7 +29,7 @@ export function Loading({ error, onRetry }: { error: string | null; onRetry: () 
     <div className={`loading ${shown ? 'shown' : ''}`} role="status" aria-live="polite">
       {shown && (
         <>
-          <img className="loading-mark" src={mark} alt="" width={40} height={40} />
+          <Nino size={48} />
           <span className="loading-label">{t('chat.loading.waking')}</span>
         </>
       )}

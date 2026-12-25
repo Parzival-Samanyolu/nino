@@ -818,7 +818,7 @@ export class Agent {
         this.emit({
           type: 'notice',
           level: 'warn',
-          text: `Stopped after ${this.settings.agent.maxStepsPerTurn} steps (Settings › Advanced › Agent limits). Send "continue" to keep going.`,
+          text: `Stopped after ${this.settings.agent.maxStepsPerTurn} steps (Settings › Agent › Agent limits). Send "continue" to keep going.`,
         })
       }
     } catch (err) {

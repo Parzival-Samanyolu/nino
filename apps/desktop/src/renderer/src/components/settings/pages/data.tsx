@@ -168,7 +168,7 @@ const retention = (t: T) => [
 export function SessionsPage({ app, save, onState, onError }: PageProps) {
   const { t } = useT()
   const days = app.settings.sessions.retentionDays
-  const total = app.folders.reduce((n, f) => n + f.sessions.length, 0)
+  const total = app.looseChats.length + app.projects.reduce((n, p) => n + p.sessions.length, 0)
   const base = retention(t)
   const options = days == null || base.some((r) => r.value === String(days)) ? base : [...base, { value: String(days), label: t('settings.data.afterDays', { count: days }) }]
   return (

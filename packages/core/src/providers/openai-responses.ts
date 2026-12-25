@@ -273,10 +273,10 @@ function explain(code: string | undefined, message: string | undefined, param: s
     case 'subscription_sharing_unsupported_capability':
       return new ProviderError(`ChatGPT plan requests don’t support ${param ? `“${param}”` : 'part of this request'}${message ? `: ${message}` : ''}.`, 400, false, undefined, code)
     case 'subscription_sharing_invalid_user':
-      return new ProviderError('ChatGPT didn’t accept this sign-in. Sign in to ChatGPT again in Settings › Providers.', 401, false, undefined, SIGN_IN_AGAIN_CODE)
+      return new ProviderError('ChatGPT didn’t accept this sign-in. Sign in to ChatGPT again in Settings › Models.', 401, false, undefined, SIGN_IN_AGAIN_CODE)
   }
   const text = message || 'unknown error'
-  if (status === 401) return new ProviderError(`ChatGPT didn’t accept this sign-in (${text}). Sign in to ChatGPT again in Settings › Providers.`, 401, false, undefined, SIGN_IN_AGAIN_CODE)
+  if (status === 401) return new ProviderError(`ChatGPT didn’t accept this sign-in (${text}). Sign in to ChatGPT again in Settings › Models.`, 401, false, undefined, SIGN_IN_AGAIN_CODE)
   const retryable = status == null || status === 408 || status === 429 || status >= 500
   return new ProviderError(`ChatGPT error${status ? ` ${status}` : ''}: ${text}`, status, retryable, undefined, code)
 }

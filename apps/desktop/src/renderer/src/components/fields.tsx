@@ -56,6 +56,27 @@ export function Select<T extends string>({ value, options, onChange, label }: { 
   )
 }
 
+/** A few choices side by side, one of them on. Arrow keys move the choice. */
+export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const i = (options.findIndex((o) => o.value === value) + step + options.length) % options.length
+    onChange(options[i].value)
+    e.currentTarget.querySelectorAll('button')[i]?.focus()
+  }
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={onKey}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} tabIndex={o.value === value ? 0 : -1} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Number input that commits on blur/Enter; empty = null when `nullable`. */
 export function NumberField({
   value,
