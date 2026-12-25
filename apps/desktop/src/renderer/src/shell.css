@@ -1116,7 +1116,7 @@ button.sb-item:hover {
   margin: 0 auto;
   padding: 64px 48px 48px 60px;
 }
-@container (max-width: 900px) {
+@container (max-width: 1000px) {
   .project-page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'head' 'main' 'side';
@@ -1905,4 +1905,7 @@ input.editable {
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--control-border) transparent;
+}
+.model-chip-name {
+  min-width: 5ch;
 }

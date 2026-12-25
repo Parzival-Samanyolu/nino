@@ -3,7 +3,7 @@ import { ChatGptWelcome } from './components/ChatGpt'
 import type { AgentEvent, AppState, MemoryFact, PermissionAnswer, PermissionRequest, UpdateStatus } from '../../shared/ipc'
 import { api } from './lib/api'
 import { Chat } from './components/Chat'
-import { Composer } from './components/Composer'
+import { Composer, hasDraft } from './components/Composer'
 import { ModelPicker } from './components/ModelPicker'
 import { Resizer, RightPanel, type RightTab } from './components/Panels'
 import { SettingsPage } from './components/settings/SettingsPage'
@@ -257,6 +257,8 @@ export function App() {
   const [rightTab, setRightTab] = useState<RightTab>('files')
   /** The empty chat behind a project page's message box. The page stays until something is sent in it. */
   const pageChat = useRef<string | null>(null)
+  /** The chat that was open before a project page put its empty one in place. */
+  const beforePage = useRef<string | null>(null)
   const showChat = useCallback(() => {
     pageChat.current = null
     setSettingsPage(null)
@@ -320,6 +322,7 @@ export function App() {
       if (!cur || p?.archived || p?.folderMissing) return
       const s = cur.session
       if (cur.projectId === id && s && !s.messages.length && !cur.running && !s.meta.botId && !s.meta.lobbyId) return void (pageChat.current = s.meta.id)
+      if (s?.messages.length) beforePage.current = s.meta.id
       api.projects.newChat(id).then(
         (state) => {
           pageChat.current = state.session?.meta.id ?? null
@@ -517,7 +520,14 @@ export function App() {
     setArea(a)
     if (a === 'media') setPage((p) => (p?.kind === 'media' ? p : { kind: 'media', media: 'image' }))
     else if (a === 'projects') setPage({ kind: 'projects' })
-    else showChat()
+    else {
+      // Back from a project page without writing anything: the chat you left.
+      const back = beforePage.current
+      const unused = sessionId === pageChat.current && !app.session?.messages.length && !hasDraft(sessionId ?? '')
+      showChat()
+      if (unused && back && [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].some((s) => s.id === back)) api.sessions.open(back).then(setState, fail)
+      beforePage.current = null
+    }
   }
   const composer = (placeholder?: string) => <Composer key={activeId(app)} app={app} onState={setState} onError={fail} onOpenPicker={() => setPickerOpen(true)} onUndo={onUndo} placeholder={placeholder} />
 

@@ -36,6 +36,8 @@ let attachId = 0
 
 /** What's typed but not sent in each chat, so looking at another chat, a project or Media loses nothing. */
 const drafts = new Map<string, { text: string; attachments: Pending[] }>()
+/** Whether something is written in a chat's message box but not sent. */
+export const hasDraft = (chatId: string) => drafts.has(chatId)
 /** Sent messages, newest first, for the up arrow. */
 let sent: string[] = []
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/

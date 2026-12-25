@@ -29,7 +29,7 @@ The chosen translation of each recurring term in the app. Use these every time, 
 | conversation | söhbət | konuşma | разговор | The messages within a chat. az has no separate word, so use *söhbət*. |
 | message | mesaj | mesaj | сообщение | |
 | reply | cavab | yanıt | ответ | The model's answer. Avoid tr *cevap* for consistency. |
-| bot | bot | bot | бот | A companion persona in the Bots tab. |
+| bot | bot | bot | бот | A companion persona, under Bots. |
 | lobby | qrup söhbəti | grup sohbeti | групповой чат | A chat where several bots talk with you and each other. Use the group-chat wording in labels and hints too: "New lobby" is *Yeni qrup söhbəti* / *Yeni grup sohbeti* / *Новый групповой чат*. Do not transliterate (*lobbi*, *lobi*, *лобби*). |
 | agent | agent | ajan | агент | The assistant that runs tools. |
 | subagent | köməkçi agent | yardımcı ajan | субагент | Started by the `task` tool. |
@@ -42,8 +42,10 @@ The chosen translation of each recurring term in the app. Use these every time, 
 | tool call | alət çağırışı | araç çağrısı | вызов инструмента | |
 | command | əmr | komut | команда | A shell command. |
 | file | fayl | dosya | файл | |
-| folder | qovluq | klasör | папка | Also used for "workspace" in the UI. Do not say "work area". |
-| project | layihə | proje | проект | |
+| folder | qovluq | klasör | папка | A folder on disk. Do not say "work area". |
+| project | layihə | proje | проект | Instructions, files, memory and chats kept together. Not the folder: that is its *code folder*. |
+| code folder | kod qovluğu | kod klasörü | папка с кодом | One setting of a project; a project can have none. |
+| archive (a project) | arxivləşdir | arşivle | архивировать | Leaves the sidebar, nothing is deleted. |
 | changes | dəyişikliklər | değişiklikler | изменения | File edits made in a chat (the diff panel). |
 | undo (a turn's changes) | geri qaytar | geri al | отменить | Puts back the files a turn changed (`/undo`). "Undo changes": *Dəyişiklikləri geri qaytar* / *Değişiklikleri geri al* / *Отменить изменения*. "Put back N files" (done): *N fayl geri qaytarıldı* / *N dosya geri yüklendi* / *Восстановлено N файлов*. A turn is *sorğu* / *istek* / *запрос* in this wording. |
 | approval | təsdiq | onay | подтверждение | The request to allow a tool call. "Needs approval": *Təsdiq gözləyir* / *Onay bekliyor* / *Ждёт подтверждения*. |
@@ -109,6 +111,6 @@ The chosen translation of each recurring term in the app. Use these every time, 
 | request (status bar) | sorğu | istek | запрос | One model call. |
 | cached (tokens) | keşdən | önbellekten | из кэша | |
 | speech to text / text to speech (Settings sections) | Nitqdən mətnə / Mətndən nitqə | Konuşmadan metne / Metinden konuşmaya | Распознавание речи / Озвучивание текста | Cite them as Settings › Agent › … . |
-| tab (sidebar) | bölmə | sekme | вкладка | The Sessions and Bots tabs: *Söhbətlər*, *Botlar* / *Sohbetler*, *Botlar* / *«Чаты»*, *«Боты»*. |
+| tab (left edge) | bölmə | sekme | вкладка | Chats, Projects, Bots, Auto and Media: *Söhbətlər*, *Botlar* / *Sohbetler*, *Botlar* / *«Чаты»*, *«Боты»*. |
 | Settings path | Ayarlar › … | Ayarlar › … | Настройки › … | Use the real tab and section titles, joined by ›. az adds *bölməsində*, tr *bölümünde*, ru *в разделе*. |
 | copy / copied | kopyala / kopyalandı | kopyala / kopyalandı | копировать / скопировано | |

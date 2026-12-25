@@ -1,8 +1,8 @@
-import { ASK_REASON } from './reasons.js'
 import path from 'node:path'
 import type { PermissionMode } from '../types.js'
 import { destructiveReason, outsideWriteReason } from './destructive.js'
-import { isInside, resolvePath, toPosix, type Tool, type ToolKind } from '../tools/types.js'
+import { ASK_REASON } from './reasons.js'
+import { isInside, resolvePath, toPosix, type Tool } from '../tools/types.js'
 
 export interface PermissionConfig {
   mode: PermissionMode
