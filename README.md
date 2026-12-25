@@ -6,7 +6,7 @@
 
 ![The Nino desktop app: a prompt, the reply streaming, and an edit shown as a diff](docs/media/xari-desktop.gif)
 
-Nino was called Xarı until version 6 (and Xarı Bülbül before that). Updating keeps your chats, settings and keys: the repo, the data folder and the `xari` command keep their names.
+Nino was called Xarı (and Xarı Bülbül before that); Nino 1.0 comes after Xarı 5.14. Installing Nino over Xarı keeps your chats, settings and keys: the repo, the data folder and the `xari` command keep their names.
 
 ## Why Nino
 
@@ -65,7 +65,7 @@ The CLI's Markdown, code and diff display uses components from [Gemini CLI](http
 - **Subagents:** wide searches and independent jobs go to Ali, who starts each one as a subagent with a fresh context, in parallel. Only their reports come back. Set their model, how many run at once, and whether they may edit.
 - **Memory:** `remember` / `forget` tools keep facts across chats. Review or delete them in **Settings › Agent › Memory**.
 - **Context compaction:** long chats are summarized when the window fills. `AGENTS.md`, `HARNESS.md` and `CLAUDE.md` project instructions load automatically.
-- **Projects:** each has a name, a description, instructions, files, its own memory and its chats, on a page of its own. The code folder is optional. Folders you had open before version 6 became projects by themselves, with every chat.
+- **Projects:** each has a name, a description, instructions, files, its own memory and its chats, on a page of its own. The code folder is optional. Folders you had open in Xarı became projects by themselves, with every chat.
 - **Several chats at once:** background chats keep working, and you get a notification when one finishes.
 - **Undo:** put back the files a turn changed, from the chat, with `/undo`, a shortcut or the changes panel.
 - **Stats:** streaks, a calendar of your year, when you work, badges, model by model and fun facts, in **Settings › Usage** or `/stats` in the terminal.

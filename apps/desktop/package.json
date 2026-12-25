@@ -2,7 +2,7 @@
   "name": "@harness/desktop",
   "productName": "Xari Bulbul",
   "desktopName": "xari-bulbul.desktop",
-  "version": "6.0.0",
+  "version": "1.0.0",
   "description": "Nino, a desktop AI coding agent",
   "author": "Nino contributors",
   "license": "MIT",
