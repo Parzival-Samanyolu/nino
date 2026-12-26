@@ -2,14 +2,21 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { AcpChat, findProgram, newSession, type AcpProgram, type AgentEvent, type PermissionAnswer, type PermissionRequest, type Session } from '../src/index.js'
 
-const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'acp-agent.mjs')
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'acp-agent.mjs')
+/** Windows starts no .mjs by itself: there it's a command file, as npm makes them, in a folder with a space. */
+let file = script
 const program: AcpProgram = { id: 'antigravity', name: 'Antigravity', maker: 'Google', command: 'agy', args: [], installUrl: 'https://example.com' }
 
 let dir: string
 let chats: AcpChat[] = []
+beforeAll(() => {
+  if (process.platform !== 'win32') return
+  file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'acp bin-')), 'agy.cmd')
+  fs.writeFileSync(file, `@"${process.execPath}" "${script}" %*\r\n`)
+})
 beforeEach(() => (dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'acp-')))))
 afterEach(() => {
   for (const c of chats) c.dispose()
@@ -153,11 +160,17 @@ describe('a chat run by another program (ACP)', () => {
     expect(events.at(-1)).toEqual({ type: 'turn_end', reason: 'done' })
   })
 
-  it('finds a program on the PATH', () => {
+  it.skipIf(process.platform === 'win32')('finds a program on the PATH', () => {
     const bin = path.join(dir, 'agy')
     fs.writeFileSync(bin, '#!/bin/sh\n')
     expect(findProgram('agy', { PATH: dir }, 'linux', '/nobody')).toBeNull()
     fs.chmodSync(bin, 0o755)
     expect(findProgram('agy', { PATH: `/nowhere:${dir}` }, 'linux', '/nobody')).toBe(bin)
+  })
+
+  it.runIf(process.platform === 'win32')('finds a Windows command file on the PATH', () => {
+    const bin = path.join(dir, 'agy.cmd')
+    fs.writeFileSync(bin, '')
+    expect(findProgram('agy', { Path: `C:\\nowhere;${dir}` }, 'win32', 'C:\\nobody')).toBe(bin)
   })
 })

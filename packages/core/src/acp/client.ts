@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
+import { killTree } from '../tools/jobs.js'
 
 // The Agent Client Protocol, version 1, from the client's side: JSON-RPC 2.0, one message per line,
 // over the stdin and stdout of a program that runs its own agent (https://agentclientprotocol.com).
@@ -84,7 +85,9 @@ export class AcpClient {
     if (this.closed) return
     this.settle(new AcpError(0, 'Closed.'))
     this.child.stdin.end()
-    this.child.kill()
+    // On Windows the child can be the shell of a command file: end what it started too.
+    if (process.platform === 'win32') killTree(this.child.pid)
+    else this.child.kill()
   }
 
   private write(message: Json) {
