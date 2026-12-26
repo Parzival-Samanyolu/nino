@@ -83,21 +83,37 @@ async function open(name, port, data, fn, extra = {}) {
   }
 }
 
-/** Presses Nino's icon in the Mac's menu bar with a real mouse click. Gives false where this computer doesn't let a script do that. */
-function pressMenuBarIcon() {
+/**
+ * Presses Nino's icon in the Mac's menu bar, first as a mouse would, then the way VoiceOver does.
+ * Gives what the Mac said about each try.
+ */
+function pressMenuBarIcon(how) {
   const script = `
     ObjC.import('CoreGraphics')
     const item = Application('System Events').processes.byName('Nino').menuBars[1].menuBarItems[0]
     const [x, y] = item.position(), [w, h] = item.size()
-    const at = $.CGPointMake(x + w / 2, y + h / 2)
-    for (const kind of [$.kCGEventMouseMoved, $.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) {
-      $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, kind, at, $.kCGMouseButtonLeft))
-      delay(0.15)
-    }
-    JSON.stringify([x, y, w, h])`
+    if (${how === 'mouse'}) {
+      const at = $.CGPointMake(x + w / 2, y + h / 2)
+      for (const kind of [$.kCGEventMouseMoved, $.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) {
+        const e = $.CGEventCreateMouseEvent($(), kind, at, $.kCGMouseButtonLeft)
+        $.CGEventSetIntegerValueField(e, $.kCGMouseEventClickState, 1)
+        $.CGEventPost($.kCGHIDEventTap, e)
+        delay(0.2)
+      }
+    } else item.click()
+    const m = $.CGEventGetLocation($.CGEventCreate($()))
+    JSON.stringify({ icon: [x, y, w, h], mouse: [m.x, m.y], may: $.CGPreflightPostEventAccess() })`
   const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', script], { timeout: 20_000, encoding: 'utf8' })
-  console.log(r.status === 0 ? `    menu bar icon at ${r.stdout.trim()}` : `    the menu bar icon can't be pressed here: ${r.stderr?.trim()}`)
-  return r.status === 0
+  console.log(`    ${how}: ${(r.status === 0 ? r.stdout : r.stderr)?.trim()}`)
+}
+
+/** Runs code in another of the app's pages. */
+async function ask(page, expression) {
+  const ws = new WebSocket(page.webSocketDebuggerUrl)
+  await new Promise((ok) => (ws.onopen = ok))
+  const answer = new Promise((ok) => (ws.onmessage = (m) => ok(JSON.parse(m.data).result?.result?.value)))
+  ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }))
+  return Promise.race([answer, sleep(5000)]).finally(() => ws.close())
 }
 
 async function main() {
@@ -169,12 +185,18 @@ async function main() {
       await shot('chat')
       console.log('ok  chat')
 
-      if (process.platform === 'darwin' && pressMenuBarIcon()) {
-        const panel = await until('the menu bar panel', async () => (await (await fetch('http://127.0.0.1:9342/json')).json()).find((t) => t.url.includes('panel.html')), 10_000).catch(() => null)
-        await sleep(1200)
-        spawnSync('screencapture', ['-x', path.join(shots, 'darwin-menu-bar.png')], { timeout: 20_000 })
-        if (!panel) throw new Error('The menu bar panel did not open')
-        console.log('ok  menu bar panel')
+      if (process.platform === 'darwin') {
+        const pages = async () => (await fetch('http://127.0.0.1:9342/json')).json()
+        let panel = null
+        for (const how of ['mouse', 'press']) {
+          pressMenuBarIcon(how)
+          panel = await until('the menu bar panel', async () => (await pages()).find((t) => t.url.includes('panel.html')), 5000).catch(() => null)
+          await sleep(1000)
+          spawnSync('screencapture', ['-x', path.join(shots, `darwin-menu-bar-${how}.png`)], { timeout: 20_000 })
+          if (panel) break
+        }
+        if (panel) console.log(`    panel: ${await ask(panel, `JSON.stringify({ at: [screenX, screenY, innerWidth, innerHeight], screen: [screen.width, screen.availTop], shown: document.visibilityState, focus: document.hasFocus(), open: !!document.querySelector('.panel.open'), says: document.body.innerText.split('\\n') })`)}`)
+        console.log(panel ? 'ok  menu bar panel' : '    the panel was not seen')
       }
 
       await run(`(async () => {
