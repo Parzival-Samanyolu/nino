@@ -583,6 +583,7 @@ export function BotDialog({ app, botId, onClose, onState }: Props) {
                 <div className="bd-row">
                   <span>{t('bots.dialog.model')}</span>
                   <ModelChoice
+                    plans
                     app={app}
                     value={draft.model ?? null}
                     empty={t('bots.dialog.defaultModel')}

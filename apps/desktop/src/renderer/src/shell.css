@@ -2105,3 +2105,148 @@ input.editable {
   outline: 2px solid var(--accent);
   outline-offset: 6px;
 }
+
+/* ---------- the main chat ---------- */
+
+.rail-tile > :is(.nino, .nino-spot) {
+  flex: none;
+}
+.home-hello .quick-replies {
+  justify-content: center;
+  margin: 20px 0 14px;
+}
+.home-hello > p {
+  max-width: 52ch;
+  margin: 8px auto 0;
+}
+.home-offer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  max-width: 760px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.home-offer > svg {
+  flex: none;
+}
+.home-offer-text {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.home-offer .inline {
+  flex: none;
+}
+input[type='time'] {
+  height: 34px;
+  padding: 0 10px;
+  color-scheme: light;
+}
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='contrast']) input[type='time'] {
+  color-scheme: dark;
+}
+.home-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: calc(var(--column) + var(--gutter) + 48px);
+  margin: 0 auto 10px;
+  padding: 0 24px;
+}
+.home-strip .chip {
+  max-width: 260px;
+  height: 32px;
+  gap: 8px;
+}
+.home-strip .chip svg,
+.home-strip .chip b,
+.home-strip .chip .dots {
+  flex: none;
+}
+.home-strip .chip.needs {
+  border-color: var(--text);
+}
+.home-strip .chip b {
+  font-size: 12px;
+}
+.work-card {
+  max-width: 760px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.work-card.fresh {
+  animation: rise-in 0.24s var(--spring);
+}
+.work-card > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.work-card > header b {
+  min-width: 0;
+}
+.work-card > header .btn {
+  margin-left: auto;
+}
+.work-report {
+  margin: 8px 0 0 42px;
+}
+.work-report.cut {
+  max-height: 180px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.work-card > .link {
+  margin: 6px 0 0 42px;
+}
+.brief-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.earlier {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+.earlier > .link {
+  align-self: center;
+}
+.earlier-end {
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+.earlier .assistant {
+  opacity: 0.85;
+}
+.aside-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chat-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+}
+.chat-drafts .draft-card {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.onboard-row > span.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}

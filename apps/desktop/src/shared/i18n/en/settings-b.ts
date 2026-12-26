@@ -631,4 +631,9 @@ export default {
   'settings.chatgpt.manageHint': 'Your plan’s limits and this app’s share are in ChatGPT settings.',
   'settings.chatgpt.planCost': 'Plan',
   'settings.chatgpt.planApiCost': 'Plan · ≈{value} at API prices',
+  'settings.advanced.keepRunning': 'Keep running when the window is closed',
+  'settings.advanced.keepRunningHint': 'Nino stays one click away in the tray, and automations go on.',
+  'settings.advanced.keepRunningMac': 'Nino stays one click away in the menu bar, and automations go on.',
+  'settings.advanced.startHome': 'Open in the main chat',
+  'settings.advanced.startHomeHint': 'Off: open where you left off.',
 } as const satisfies Record<string, Message>

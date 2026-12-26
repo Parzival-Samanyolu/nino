@@ -58,6 +58,7 @@ export function MainModelPage({ app, save, onState, onError }: PageProps) {
       <Section title={t('settings.model.defaults')}>
         <Row label={t('settings.model.defaultModel')} hint={t('settings.model.defaultModelHint', { keys: mod })}>
           <ModelChoice
+            plans
             app={app}
             value={m.default}
             empty={t('settings.model.choose')}

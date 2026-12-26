@@ -407,4 +407,6 @@ export default {
   'bots.fields.addTo': '{list} listesine ekle',
   'bots.onboard.badge.chatgptPlan': 'Plus veya Pro',
   'bots.onboard.provider.chatgpt': 'ChatGPT planınızdan ödenen OpenAI modelleri. Giriş yapın, API anahtarı gerekmez.',
+  'bots.onboard.badge.geminiPlan': 'Google AI planı',
+  'bots.onboard.provider.gemini': 'Google AI planınızla, Google’ın kendi programı üzerinden Gemini modelleri. API anahtarı gerekmez.',
 } satisfies Record<keyof typeof en, Message>

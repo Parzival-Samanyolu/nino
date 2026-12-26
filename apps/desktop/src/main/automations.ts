@@ -155,6 +155,8 @@ export class Automations {
   private chatRun(sessionId: string, name: string) {
     const run = this.runs.start({ automationId: '', name: name || 'Chat', sessionId, trigger: 'chat' })
     this.runs.finish(run.id, { status: 'done' })
+    // Its emails show in the chat itself.
+    this.runs.markRead(run.id)
     return run
   }
 
@@ -183,7 +185,9 @@ export class Automations {
       disclose: schedule?.send.discloseAi ?? false,
     })
     this.d.onChange()
-    const review = `Saved to the Automations inbox for the user to review and send (to ${to.join(', ')}). Don't ask the user to send it or repeat it; they'll see it there.`
+    const review = schedule
+      ? `Saved to the Automations inbox for the user to review and send (to ${to.join(', ')}). Don't ask the user to send it or repeat it; they'll see it there.`
+      : `Not sent yet. The user now sees it right here in the chat (to ${to.join(', ')}), where they can change it, send it or drop it. Don't repeat its text or ask them to send it. You will be told what they did.`
     if (schedule?.send.mode !== 'auto') return { status: 'pending', message: review }
     const why = autoSendBlock(draft, {
       blocklist: settings.mail.blocklist,

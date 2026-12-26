@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CATALOGS, searchText } from '../../../apps/desktop/src/shared/i18n/catalog'
+import { catalogsFor } from '../../../apps/desktop/src/shared/i18n/named'
 import { LANGS, placeholders, type Message } from '../src/i18n'
 
 const en = CATALOGS.en as Record<string, Message>
@@ -55,4 +56,22 @@ describe('settings search', () => {
   it('search text has each English word once for English', () => {
     expect(searchText(['settings.general.language'], 'en')).toBe('Language')
   })
+})
+
+describe("the app under the character's name", () => {
+  const ali = catalogsFor('ali')
+  /** Places that quote the name the system, ChatGPT or GitHub knows the app by. */
+  const fixed = ['main.menu.github', 'main.error.micOff', 'settings.notes.appleHint', 'settings.gateways.automationStep2', 'settings.gateways.diskStep2', 'settings.chatgpt.notRevoked']
+  for (const lang of LANGS)
+    it(`${lang}: says Ali everywhere else, with his endings`, () => {
+      for (const [key, m] of Object.entries(ali[lang] as Record<string, Message>)) {
+        if (fixed.includes(key)) continue
+        for (const s of texts(m)) {
+          expect(s, `${lang} ${key}`).not.toMatch(/Nino/)
+          expect(s, `${lang} ${key}`).not.toMatch(/Ali([’']|-)(yu|ya|nun|dan|da|nu)\b/)
+        }
+      }
+    })
+
+  it('is Nino for Nino', () => expect(catalogsFor('nino')).toBe(CATALOGS))
 })

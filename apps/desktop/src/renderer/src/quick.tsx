@@ -1,9 +1,9 @@
-import { StrictMode, useEffect, useRef, useState } from 'react'
+import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { QuickApi, QuickState } from '../../shared/quick'
 import { AppIcon } from './components/icons'
 import { Nino } from './components/Nino'
-import { CastContext, castOf } from './lib/cast'
+import { CastContext, castOf, useCast } from './lib/cast'
 import { I18nProvider, useT } from './lib/i18n'
 import './styles.css'
 import './shell.css'
@@ -12,28 +12,59 @@ import './quick.css'
 
 const quick = (window as unknown as { quick: QuickApi }).quick
 
-/** The quick entry box: write, pick a project, Enter. */
+/** What the main chat is doing with what you asked here. */
+interface Reply {
+  text: string
+  state: 'working' | 'needs' | 'done' | 'failed'
+}
+
+/** The quick entry box: write, Enter, and the answer comes right here. Or start a chat in a project. */
 function Box({ state, shown }: { state: QuickState; shown: number }) {
   const { t } = useT()
+  const cast = useCast()
   const [text, setText] = useState('')
-  const [projectId, setProjectId] = useState(state.projectId ?? '')
+  const [to, setTo] = useState('main')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [reply, setReply] = useState<Reply | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
-  // What you wrote stays until it's sent; the project follows the main window each time.
+  const answer = useRef<HTMLDivElement>(null)
+  // What you wrote stays until it's sent; an old answer doesn't.
   useEffect(() => {
-    setProjectId(state.projectId ?? '')
     setProblem(null)
+    setReply((r) => (r?.state === 'working' ? r : null))
     input.current?.focus()
-  }, [shown, state.projectId])
+  }, [shown])
+  useEffect(
+    () =>
+      quick.onReply((e) =>
+        setReply((r) => {
+          const cur = r ?? { text: '', state: 'working' as const }
+          if (e.type === 'text') return { ...cur, state: 'working', text: cur.text + e.delta }
+          // Between steps it starts a new paragraph.
+          if (e.type === 'step') return { ...cur, text: cur.text && !cur.text.endsWith('\n\n') ? `${cur.text}\n\n` : cur.text }
+          if (e.type === 'aside') return { ...cur, text: e.reply }
+          if (e.type === 'needs') return { ...cur, state: 'needs' }
+          if (e.type === 'error') return { text: e.message, state: 'failed' }
+          return { ...cur, state: cur.state === 'failed' ? 'failed' : 'done' }
+        }),
+      ),
+    [],
+  )
+  useLayoutEffect(() => {
+    quick.size(172 + (answer.current ? answer.current.scrollHeight + 10 : 0))
+  }, [reply, text])
   const send = async () => {
-    if (!text.trim() || busy) return
+    const said = text.trim()
+    if (!said || busy) return
     setBusy(true)
-    const why = await quick.send(text, projectId || null).catch((e: Error) => e.message)
+    if (to === 'main') setReply({ text: '', state: 'working' })
+    setText('')
+    const why = await quick.send(said, to === '' ? null : to).catch((e: Error) => e.message)
     setBusy(false)
-    if (why) setProblem(why)
-    else setText('')
+    if (why) (setProblem(why), setText((cur) => cur || said), setReply(null))
   }
+  const who = cast.main.name
   return (
     <form
       className="quick"
@@ -43,7 +74,7 @@ function Box({ state, shown }: { state: QuickState; shown: number }) {
       }}
     >
       <div className="quick-top">
-        {state.nino.show && <Nino size={38} move={state.nino.move} mood={busy ? 'thinking' : 'idle'} />}
+        {state.nino.show && <Nino size={38} move={state.nino.move} mood={busy || reply?.state === 'working' ? 'thinking' : 'idle'} />}
         <textarea
           ref={input}
           autoFocus
@@ -59,12 +90,19 @@ function Box({ state, shown }: { state: QuickState; shown: number }) {
           }}
         />
       </div>
+      {reply && (
+        <div ref={answer} className="quick-reply" role="status">
+          {reply.text.trim() ? <p>{reply.text.trim().replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#+ /gm, '').replace(/`([^`\n]+)`/g, '$1')}</p> : reply.state === 'working' && <span className="dots" aria-label={t('shell.status.thinking')}><i /><i /><i /></span>}
+          {reply.state === 'needs' && <p className="warn">{t('shell.status.waiting')}</p>}
+        </div>
+      )}
       <div className="quick-foot">
-        <select aria-label={t('shell.quick.project')} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+        <select aria-label={t('shell.quick.project')} value={to} onChange={(e) => setTo(e.target.value)}>
+          <option value="main">{who}</option>
           <option value="">{t('shell.quick.noProject')}</option>
           {state.projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {t('shell.quick.inProject', { name: p.name })}
             </option>
           ))}
         </select>
@@ -72,6 +110,10 @@ function Box({ state, shown }: { state: QuickState; shown: number }) {
           <span className="small warn ellipsis" role="alert" title={problem}>
             {problem}
           </span>
+        ) : reply ? (
+          <button type="button" className="link small" onClick={() => void quick.open()}>
+            {t('home.openChat')}
+          </button>
         ) : (
           <span className="muted small ellipsis">{state.model}</span>
         )}
@@ -101,7 +143,7 @@ function Quick() {
   }, [state])
   if (!state) return null
   return (
-    <I18nProvider setting={state.language} system={state.systemLanguages}>
+    <I18nProvider setting={state.language} system={state.systemLanguages} character={state.nino.character}>
       <CastContext value={castOf(state.nino.character)}>
         <Box state={state} shown={shown} />
       </CastContext>

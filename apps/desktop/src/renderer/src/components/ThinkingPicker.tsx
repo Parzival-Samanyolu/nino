@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { EFFORT_LEVELS, batchMode, fastMode, refKey, type ReasoningEffort } from '@harness/core/catalog'
 import { activeBot } from '@harness/core/bots'
-import type { AppState, ModelRef, Settings } from '../../../shared/ipc'
+import type { AcpView, AppState, ModelRef, Settings } from '../../../shared/ipc'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import { AppIcon } from './icons'
+import { Menu } from './Menu'
 
 const EFFORT_LABELS: Record<ReasoningEffort, MessageKey> = {
   none: 'chat.thinking.effort.none',
@@ -33,6 +34,31 @@ interface Props {
   model: ModelRef
   onState: (s: AppState) => void
   onError: (e: unknown) => void
+}
+
+/** A plan's model: the thinking levels its program offers, if it offers any. */
+export function PlanThinking({ view, onState, onError }: { view: AcpView; onState: Props['onState']; onError: Props['onError'] }) {
+  const { t } = useT()
+  const o = view.options.find((x) => x.category === 'thought_level')
+  if (!o) return null
+  const i = o.choices.findIndex((c) => c.value === o.value)
+  const now = o.choices[i]?.name ?? o.value
+  // Its levels stand between none and all five bars, in the order it gives them.
+  const bars = (at: number) => <EffortBars level={EFFORT_LEVELS[Math.max(1, Math.round(((at + 1) / o.choices.length) * (EFFORT_LEVELS.length - 1)))]} />
+  return (
+    <Menu
+      side="up"
+      named
+      label={t('chat.thinking.level')}
+      title={t('chat.thinking.chip', { level: now })}
+      className="chip"
+      items={o.choices.map((c) => ({ id: c.value, kind: 'radio', checked: c.value === o.value, label: c.name, hint: c.description, onSelect: () => void api.external.setOption(o.id, c.value).then(onState, onError) }))}
+    >
+      {bars(i)}
+      <span className="thinking-label">{t('chat.thinking.chip', { level: now })}</span>
+      <AppIcon name="down" size={14} />
+    </Menu>
+  )
 }
 
 /** Thinking level and fast mode for the model on screen, saved as that model's override. */

@@ -41,7 +41,7 @@ export function StatusLine({ app, live, waiting }: Props) {
     was.current = { id, running: app.running, since: before.id === id && before.running === app.running ? before.since : performance.now() }
     if (before.id !== id || app.running) return setAfter(null)
     if (!before.running) return
-    const lastAsk = session?.messages.findLastIndex((m) => m.role === 'user' && !m.synthetic) ?? -1
+    const lastAsk = session?.messages.findLastIndex((m) => m.role === 'user' && !m.synthetic && !m.aside) ?? -1
     const files = Object.keys(session?.checkpoints.find((c) => c.at === lastAsk)?.files ?? {}).length
     const plan = session?.todos ?? []
     const big = performance.now() - before.since > BIG_MS || files >= BIG_FILES || (plan.length >= BIG_STEPS && plan.every((x) => x.status === 'completed'))

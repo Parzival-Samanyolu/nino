@@ -9,12 +9,11 @@
   border: 1px solid var(--control-border);
   -webkit-app-region: drag;
 }
-.quick :is(textarea, select, button) {
+.quick :is(textarea, select, button, .quick-reply) {
   -webkit-app-region: no-drag;
 }
 .quick-top {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 88px;
   display: flex;
   gap: 14px;
 }
@@ -43,4 +42,17 @@
 .quick-foot .send {
   width: 38px;
   height: 36px;
+}
+.quick-reply {
+  flex: 0 1 auto;
+  min-height: 24px;
+  overflow: auto;
+  padding: 10px 2px 0;
+  border-top: 1px solid var(--border);
+  user-select: text;
+}
+.quick-reply p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

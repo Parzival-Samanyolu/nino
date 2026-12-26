@@ -2,18 +2,20 @@ import type { AppState, Settings } from '../../../shared/ipc'
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import { EDITION } from '../../../shared/edition'
 import { useT } from '../lib/i18n'
+import { useCast } from '../lib/cast'
 import { AppIcon } from './icons'
+import { Nino } from './Nino'
 import { boardOf } from './TasksPage'
 
-export type Area = 'chats' | 'tasks' | 'projects' | 'bots' | 'automations' | 'media'
+export type Area = 'home' | 'chats' | 'tasks' | 'projects' | 'bots' | 'automations' | 'media'
 
-const LABELS: Record<Area, MessageKey> = { chats: 'shell.rail.chats', tasks: 'shell.rail.tasks', projects: 'shell.rail.projects', bots: 'shell.rail.bots', automations: 'shell.rail.auto', media: 'shell.rail.media' }
+const LABELS: Record<Exclude<Area, 'home'>, MessageKey> = { chats: 'shell.rail.chats', tasks: 'shell.rail.tasks', projects: 'shell.rail.projects', bots: 'shell.rail.bots', automations: 'shell.rail.auto', media: 'shell.rail.media' }
 const TITLES: Partial<Record<Area, MessageKey>> = { automations: 'shell.rail.automations' }
 
 /** The areas this build has, in rail order. */
-const AREAS: Area[] = EDITION.features.coding ? ['chats', 'tasks', 'projects', 'bots', 'automations', 'media'] : ['bots', 'automations', 'media']
-/** Where the app starts, and goes back to. */
-export const HOME = AREAS[0]
+const AREAS: Area[] = EDITION.features.coding ? ['home', 'chats', 'tasks', 'projects', 'bots', 'automations', 'media'] : ['bots', 'automations', 'media']
+/** Your chats: what closing a page goes back to. */
+export const CHATS: Area = EDITION.features.coding ? 'chats' : AREAS[0]
 /** The areas on show: Bots only once they're turned on (Settings, Bots). */
 export const areasFor = (s: Settings): Area[] => AREAS.filter((a) => a !== 'bots' || !EDITION.features.coding || s.botOptions.enabled)
 
@@ -30,8 +32,11 @@ interface Props {
 export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
   const { t } = useT()
   const replies = app.bots.filter((b) => b.unread).length + app.lobbies.filter((l) => l.unread).length
+  const cast = useCast()
   const waiting = boardOf(app).needsYou.filter((x) => x.sessionId !== app.session?.meta.id || x.state === 'review').length
+  const busy = app.runningSessions.includes(app.main.id)
   const dot: Partial<Record<Area, string | false>> = {
+    home: (app.main.unread || (app.awaitingSessions.includes(app.main.id) && app.session?.meta.id !== app.main.id)) && t('home.unread'),
     tasks: waiting > 0 && t('shell.rail.waiting', { count: waiting }),
     bots: replies > 0 && t('bots.sidebar.newReplies', { count: replies }),
     automations: app.automations.unread > 0 && t('auto.inbox.unread', { count: app.automations.unread }),
@@ -39,12 +44,12 @@ export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
   return (
     <nav className="rail" aria-label={t('shell.rail.label')}>
       {areasFor(app.settings).map((id) => (
-        <button key={id} className={`rail-item ${area === id ? 'on' : ''}`} aria-current={area === id ? 'page' : undefined} title={TITLES[id] ? t(TITLES[id]) : undefined} onClick={() => onArea(id)}>
+        <button key={id} className={`rail-item ${area === id ? 'on' : ''}`} aria-current={area === id ? 'page' : undefined} title={id === 'home' ? t('home.title') : TITLES[id] ? t(TITLES[id]) : undefined} onClick={() => onArea(id)}>
           <span className="rail-tile">
-            <AppIcon name={id} size={22} />
+            {id !== 'home' ? <AppIcon name={id} size={22} /> : app.settings.appearance.nino.show ? <Nino size={30} mood={busy ? 'thinking' : 'idle'} move={app.settings.appearance.nino.move && busy} /> : <AppIcon name="home" size={22} />}
             {dot[id] && <span className="rail-dot" role="img" aria-label={dot[id]} />}
           </span>
-          <span className="rail-label">{t(LABELS[id])}</span>
+          <span className="rail-label">{id === 'home' ? cast.main.name : t(LABELS[id])}</span>
         </button>
       ))}
       <div className="spacer" />

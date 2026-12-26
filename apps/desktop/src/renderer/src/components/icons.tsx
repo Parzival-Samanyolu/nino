@@ -1,6 +1,7 @@
 // Line icons for the main window: 24×24, drawn with the current text color.
 
 const P = {
+  home: 'M4 11 12 4l8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19ZM9.5 20.5v-6h5v6',
   chats: 'M5 3h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.5L5 19.8V16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
   projects: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
   tasks: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 8.5l1.3 1.3L10.8 7M13.5 8.5H17M7 15l1.3 1.3 2.5-2.8M13.5 15H17',

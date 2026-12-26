@@ -88,7 +88,7 @@ export function homeTools(host: HomeHost): Tool[] {
           part('Ended lately', b.done.slice(0, 15).map(item)),
           part('Recent chats', host.chats().slice(0, 15).map((m) => `- ${oneLine(m.title)} (${when(m.updatedAt)}) id ${m.id}`), 'none yet'),
           part('Automations', host.automations().map((a) => `- ${a.name}: ${a.enabled ? (a.next ? `next at ${when(a.next)} UTC` : 'on') : 'off'}`), 'none'),
-          part('Connected mail', host.mail().map((m) => `- ${m}`), 'none'),
+          part('Connected mail', host.mail().map((m) => `- ${m}`), 'none (the user can connect an account in Settings › Tools › Email)'),
         ].join('\n\n'),
       }
     },

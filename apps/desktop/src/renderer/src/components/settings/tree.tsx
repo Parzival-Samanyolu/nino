@@ -292,6 +292,7 @@ export const TABS: TabDef[] = [
     description: 'settings.tab.tools.desc',
     sections: [
       { id: 'tools.list', label: 'settings.section.tools.list', description: 'settings.section.tools.list.desc', page: ToolsListPage, rows: [] },
+      { id: 'tools.mail', label: 'settings.section.mailAccounts', description: 'settings.section.mailAccounts.desc', page: MailAccountsPage, rows: [['settings.mail.address', 'settings.kw.mail'], ['settings.mail.blocklist']] },
       { id: 'tools.mcp', label: 'settings.section.tools.mcp', page: McpPage, rows: [['settings.tools.addServer', 'settings.kw.mcpAdd']] },
       { id: 'skills.installed', label: 'settings.section.skills.installed', page: InstalledSkillsPage, rows: [['settings.tools.skills', 'settings.kw.skills']] },
       { id: 'plugins', label: 'settings.section.plugins', description: 'settings.section.plugins.desc', page: PluginsPage, rows: [] },
@@ -345,7 +346,6 @@ export const TABS: TabDef[] = [
     description: 'settings.tab.schedules.desc',
     sections: [
       { id: 'schedules', label: 'settings.section.schedules', description: 'settings.section.schedules.desc', page: AutomationsPage, rows: [] },
-      { id: 'automations.mail', label: 'settings.section.mailAccounts', page: MailAccountsPage, rows: [['settings.mail.blocklist']] },
       { id: 'automations.notes', label: 'settings.section.notes', page: NotesSourcesPage, rows: [] },
     ],
   },

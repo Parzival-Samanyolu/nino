@@ -630,4 +630,9 @@ export default {
   'settings.chatgpt.manageHint': 'Planınızın limitləri və bu tətbiqin payı ChatGPT ayarlarındadır.',
   'settings.chatgpt.planCost': 'Plan',
   'settings.chatgpt.planApiCost': 'Plan · API qiymətləri ilə ≈{value}',
+  'settings.advanced.keepRunning': 'Pəncərə bağlananda işləməyə davam et',
+  'settings.advanced.keepRunningHint': 'Nino bildiriş sahəsində bir klik uzaqda qalır və avtomatlaşdırmalar davam edir.',
+  'settings.advanced.keepRunningMac': 'Nino menyu panelində bir klik uzaqda qalır və avtomatlaşdırmalar davam edir.',
+  'settings.advanced.startHome': 'Əsas söhbətdə aç',
+  'settings.advanced.startHomeHint': 'Söndürülü: qaldığınız yerdən açılır.',
 } satisfies Record<keyof typeof en, Message>

@@ -199,7 +199,8 @@ export function RunDialog({ app, run, onClose, onState, onError, onChat }: { app
   )
 }
 
-function DraftCard({ app, runId, draft, busy, onState, onError }: { app: AppState; runId: string; draft: MailDraftView; busy: boolean; onState: (s: AppState) => void; onError: (e: unknown) => void }) {
+/** An email that waits for you: read it, change it, send it or not. */
+export function DraftCard({ app, runId, draft, busy, onState, onError }: { app: AppState; runId: string; draft: MailDraftView; busy: boolean; onState: (s: AppState) => void; onError: (e: unknown) => void }) {
   const { t } = useT()
   const fmt = useFormat()
   const [editing, setEditing] = useState(false)

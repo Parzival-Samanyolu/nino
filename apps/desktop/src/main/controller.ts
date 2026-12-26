@@ -1351,8 +1351,20 @@ export class AppController {
     return this.state()
   }
 
+  /** Tells a chat's model, with your next message there, what you did with an email it wrote. */
+  private tellMail(runId: string, draftId: string, did: 'sent' | 'not sent') {
+    const run = this.automations.runs.get(runId)
+    const d = run?.drafts.find((x) => x.id === draftId)
+    const talk = run && !run.automationId ? this.talkOf(run.sessionId) : undefined
+    if (!d || !talk) return
+    const line = did === 'sent' ? `The user sent the email to ${d.to.join(', ')} ("${d.subject}"), as it stands in the app now.` : `The user decided not to send the email to ${d.to.join(', ')} ("${d.subject}").`
+    talk.session.pendingNote = [talk.session.pendingNote, line].filter(Boolean).join('\n')
+    this.saveChat(talk.session)
+  }
+
   async draftSend(runId: string, draftId: string): Promise<AppState> {
     await this.automations.send(runId, draftId)
+    this.tellMail(runId, draftId, 'sent')
     return this.state()
   }
 
@@ -1375,6 +1387,7 @@ export class AppController {
 
   draftSkip(runId: string, draftId: string): AppState {
     this.automations.skip(runId, draftId)
+    this.tellMail(runId, draftId, 'not sent')
     return this.state()
   }
 

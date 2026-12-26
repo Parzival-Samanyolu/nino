@@ -12,9 +12,11 @@ import { formatCombo, isMac, matchesShortcut, shortcutFor } from './lib/shortcut
 import { useSpeech } from './lib/speech'
 import { ChatHeader } from './components/ChatHeader'
 import { NewProjectDialog, ProjectPage, ProjectsPage } from './components/ProjectPage'
-import { HOME, Rail, areasFor, type Area } from './components/Rail'
+import { CHATS, Rail, areasFor, type Area } from './components/Rail'
 import { Sidebar } from './components/Sidebar'
 import { StatusLine } from './components/StatusLine'
+import { HomeStrip, isHome } from './components/Home'
+import { nameModels } from './lib/format'
 import { isBotChat } from '@harness/core/bots'
 import { StatusBar } from './components/StatusBar'
 import { TasksPage } from './components/TasksPage'
@@ -146,7 +148,10 @@ function memoryMsg(added: MemoryFact[], removed: MemoryFact[]): Msg {
 const msgNotice = (l: LiveState, level: Notice['level'], msg: Msg): LiveState => addNotice(l, level, english(msg.key, msg.vars), false, msg)
 
 function reducer(m: Model, a: Action): Model {
-  if (a.type === 'state') return { ...m, app: a.state }
+  if (a.type === 'state') {
+    nameModels(a.state.plans)
+    return { ...m, app: a.state }
+  }
   if (a.type === 'dismiss') {
     const lives: Record<string, LiveState> = {}
     for (const [k, l] of Object.entries(m.lives)) lives[k] = { ...l, notices: l.notices.filter((n) => n.id !== a.id) }
@@ -213,6 +218,10 @@ function reducer(m: Model, a: Action): Model {
       )
     case 'todos':
       return shown && app.session ? { ...m, app: { ...app, session: { ...app.session, todos: e.todos } } } : m
+    case 'asides':
+      return shown && app.session ? { ...m, app: { ...app, session: { ...app.session, asides: e.asides } } } : m
+    case 'context':
+      return setLive({ ...live, context: { tokens: e.tokens, length: e.length } })
     case 'compacted':
       return setLive(msgNotice(live, 'info', { key: 'chat.app.compacted', vars: { count: e.removedMessages } }))
     case 'notice':
@@ -254,7 +263,7 @@ export function App() {
   const [settingsPage, setSettingsPage] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   /** What the sidebar lists. */
-  const [area, setArea] = useState<Area>(HOME)
+  const [area, setArea] = useState<Area>(CHATS)
   /** What the main area shows in place of the chat: the Media studio, every project, or one project's page. */
   const [page, setPage] = useState<{ kind: 'media'; media: MediaKind } | { kind: 'tasks' } | { kind: 'automations' } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
   const [newProject, setNewProject] = useState(false)
@@ -303,14 +312,18 @@ export function App() {
   // Opening or starting a chat shows it, with the list it belongs to (a notification click, ⌘1–9, a new chat).
   const sessionId = app?.session?.meta.id
   const keepArea = useRef(false)
+  const inMain = !!app && isHome(app)
+  /** The chat to go back to from the main chat. */
+  const lastChat = useRef<string | null>(null)
+  if (sessionId && !inMain && !app?.session?.meta.lobbyId) lastChat.current = sessionId
   const inBots = !!app?.session && (isBotChat(app.settings, app.session.meta) || !!app.session.meta.lobbyId)
   useEffect(() => {
     if (!sessionId || sessionId === pageChat.current) return
     showChat()
     // Leaving a project page for Bots puts back the chat that was open; the list stays where you went.
     if (keepArea.current) keepArea.current = false
-    else setArea(inBots ? 'bots' : HOME)
-  }, [sessionId, inBots, showChat])
+    else setArea(inMain ? 'home' : inBots ? 'bots' : CHATS)
+  }, [sessionId, inMain, inBots, showChat])
   // Sending from a project page goes on in the chat.
   const pageBusy = !!app && sessionId === pageChat.current && (app.running || !!app.session?.messages.length)
   useEffect(() => {
@@ -482,10 +495,10 @@ export function App() {
       } else if (settingsPage) {
         // Settings is open and handles its own keys.
         return
-      } else if (is('terminal') && app.workspace && !page) {
+      } else if (is('terminal') && app.workspace && !page && !isHome(app)) {
         e.preventDefault()
         toggleBottom()
-      } else if (is('filesPanel') && app.workspace && !page) {
+      } else if (is('filesPanel') && app.workspace && !page && !isHome(app)) {
         e.preventDefault()
         toggleRight()
       } else if (is('modelPicker')) {
@@ -526,11 +539,12 @@ export function App() {
   // Every screen, the loading one included, renders in the interface language.
   const language = app?.settings.appearance.language ?? 'system'
   const system = app?.systemLanguages
-  if (!app) return <I18nProvider setting={language} system={system}><Loading error={bootError} onRetry={boot} /></I18nProvider>
+  const character = app?.settings.appearance.character ?? new URLSearchParams(location.search).get('face') ?? undefined
+  if (!app) return <I18nProvider setting={language} system={system} character={character}><Loading error={bootError} onRetry={boot} /></I18nProvider>
   // First run: full-window setup until it's finished or skipped.
   if (!app.settings.app.onboarded)
     return (
-      <I18nProvider setting={language} system={system}>
+      <I18nProvider setting={language} system={system} character={character}>
         <CastContext value={castOf(app.settings.appearance.character)}>
           <Onboarding app={app} onState={setState} onError={fail} />
           <ChatGptWelcome app={app} onState={setState} />
@@ -543,21 +557,32 @@ export function App() {
   const anyReady = Object.values(app.ready).some(Boolean)
   const chat = !page
   const shownProject = page?.kind === 'project' ? app.projects.find((p) => p.id === page.id) : undefined
-  const showRight = chat && !!app.workspace && !!panels?.rightOpen
-  const showBottom = chat && !!app.workspace && !!panels?.bottomOpen
+  const showRight = chat && !inMain && !!app.workspace && !!panels?.rightOpen
+  const showBottom = chat && !inMain && !!app.workspace && !!panels?.bottomOpen
   const bots = !!app.session?.meta.lobbyId || (isBotChat(app.settings, app.session?.meta ?? {}) && !!app.session)
   const dismiss = (id: number) => dispatch({ type: 'dismiss', id })
   // Turning Bots off while they're on screen goes back to the chats.
-  if (!areasFor(app.settings).includes(area)) setArea(HOME)
+  if (!areasFor(app.settings).includes(area)) setArea(CHATS)
   const chooseArea = (a: Area) => {
     setSettingsPage(null)
     setArea(a)
-    if (a === 'media') setPage((p) => (p?.kind === 'media' ? p : { kind: 'media', media: 'image' }))
+    if (a === 'home') {
+      showChat()
+      beforePage.current = null
+      if (!inMain) api.main.open().then(setState, fail)
+    } else if (a === 'media') setPage((p) => (p?.kind === 'media' ? p : { kind: 'media', media: 'image' }))
     else if (a === 'projects') setPage({ kind: 'projects' })
     else if (a === 'tasks' || a === 'automations') setPage({ kind: a })
     else {
       // Back from a project page without writing anything: the chat you left.
       const back = beforePage.current
+      // From the main chat to your chats: the last one, or a new one.
+      if (inMain && a === 'chats') {
+        showChat()
+        const last = [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].find((s) => s.id === lastChat.current)
+        return void (last ? api.sessions.open(last.id) : api.projects.newChat(null)).then(setState, fail)
+      }
+      if (inMain) keepArea.current = false
       const unused = sessionId === pageChat.current && !app.session?.messages.length && !hasDraft(sessionId ?? '')
       showChat()
       if (unused && back && [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].some((s) => s.id === back)) {
@@ -567,16 +592,17 @@ export function App() {
       beforePage.current = null
     }
   }
+  const home = inMain && !page
   const composer = (placeholder?: string) => <Composer key={activeId(app)} app={app} onState={setState} onError={fail} onOpenPicker={() => setPickerOpen(true)} onUndo={onUndo} placeholder={placeholder} />
 
   return (
-    <I18nProvider setting={language} system={system}>
+    <I18nProvider setting={language} system={system} character={character}>
       <CastContext value={castOf(app.settings.appearance.character)}>
       <div className={`app ${settingsPage ? 'in-settings' : ''}`}>
         <Rail app={app} area={settingsPage ? null : area} onArea={chooseArea} onSettings={() => (settingsPage ? setSettingsPage(null) : openSettings())} shortcut={formatCombo(shortcutFor(app.settings, 'settings'), isMac(app.platform))} />
         {/* The app stays as it is behind Settings: a half-written message, a recording, a running terminal. */}
         <div className="app-body" hidden={!!settingsPage}>
-          <Sidebar
+          {!home && <Sidebar
             app={app}
             area={area}
             onState={setState}
@@ -591,10 +617,10 @@ export function App() {
             media={page?.kind === 'media' ? page.media : null}
             onMedia={(media) => setPage({ kind: 'media', media })}
             update={update}
-          />
+          />}
           <main className="main">
             {page?.kind === 'media' ? (
-              <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(HOME)} onSettings={openSettings} onError={fail} />
+              <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(CHATS)} onSettings={openSettings} onError={fail} />
             ) : page?.kind === 'automations' ? (
               <AutomationsPage app={app} onState={setState} onError={fail} onManage={() => openSettings('schedules')} onChat={() => (showChat(), setArea('chats'))} />
             ) : page?.kind === 'tasks' ? (
@@ -623,7 +649,7 @@ export function App() {
               <Welcome app={app} onState={setState} onError={fail} onSettings={openSettings} />
             ) : (
               <>
-                {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, onBottom: toggleBottom, onRight: toggleRight }} onProject={openProject} bare={bots} />}
+                {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, hidden: home, onBottom: toggleBottom, onRight: toggleRight }} onProject={openProject} bare={bots} />}
                 <Chat
                   key={sessionId}
                   app={app}
@@ -642,8 +668,10 @@ export function App() {
                   onError={fail}
                   onEditBot={editBot}
                   onEditLobby={editLobby}
+                  onPicker={() => setPickerOpen(true)}
                 />
                 <div className="chat-foot">
+                  {home && <HomeStrip app={app} onState={setState} onError={fail} />}
                   {!bots && <StatusLine app={app} live={live} waiting={approval ? 'approval' : question ? 'question' : null} />}
                   {composer()}
                   <StatusBar app={app} live={live} onUsage={() => openSettings('usage')} onResources={() => openSettings('logs.performance')} onPlan={() => openSettings('providers.keys')} onChanges={showChanges} />

@@ -100,8 +100,11 @@ describe('system prompt', () => {
     expect(p).toMatch(/^You are Nino/)
     expect(p).not.toMatch(/Claude Code|Codex|Cursor|ChatGPT/)
     expect(p).not.toContain('Ali')
-    // With another character it answers to that name too, and is still Nino.
-    expect(buildSystemPrompt({ ...base, character: 'Ali' })).toMatch(/^You are Nino.*you go by Ali/)
+    // With another character that is its name; the project keeps its own.
+    const ali = buildSystemPrompt({ ...base, character: 'Ali' })
+    expect(ali).toMatch(/^# .*\n?You are Ali,|You are Ali,/)
+    expect(ali).toContain('say you are Ali')
+    expect(ali).not.toContain('You are Nino')
   })
 
   it('drops git rules outside a repository and replaces the base with an override', () => {

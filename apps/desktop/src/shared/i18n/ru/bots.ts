@@ -413,4 +413,6 @@ export default {
   'bots.fields.addTo': 'Добавить в список «{list}»',
   'bots.onboard.badge.chatgptPlan': 'Plus или Pro',
   'bots.onboard.provider.chatgpt': 'Модели OpenAI, оплачиваемые из вашего плана ChatGPT. Войдите, API-ключ не нужен.',
+  'bots.onboard.badge.geminiPlan': 'Подписка Google AI',
+  'bots.onboard.provider.gemini': 'Модели Gemini по вашей подписке Google AI, через собственную программу Google. Без API-ключа.',
 } satisfies Record<keyof typeof en, Message>

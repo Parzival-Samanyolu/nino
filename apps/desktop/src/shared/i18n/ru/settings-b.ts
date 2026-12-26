@@ -651,4 +651,9 @@ export default {
   'settings.chatgpt.manageHint': 'Лимиты плана и доля этого приложения — в настройках ChatGPT.',
   'settings.chatgpt.planCost': 'План',
   'settings.chatgpt.planApiCost': 'План · ≈{value} по ценам API',
+  'settings.advanced.keepRunning': 'Работать, когда окно закрыто',
+  'settings.advanced.keepRunningHint': 'Nino остаётся в трее, на расстоянии одного щелчка, и автоматизации продолжают работать.',
+  'settings.advanced.keepRunningMac': 'Nino остаётся в строке меню, на расстоянии одного щелчка, и автоматизации продолжают работать.',
+  'settings.advanced.startHome': 'Открывать главный чат',
+  'settings.advanced.startHomeHint': 'Выключено: открывать там, где вы остановились.',
 } satisfies Record<keyof typeof en, Message>

@@ -33,7 +33,7 @@ export const mailSearchTool = defineTool({
   readOnly: true,
   subject: (i) => [i.query, i.from && `from:${i.from}`, i.since && `since:${i.since}`].filter(Boolean).join(' ') || 'recent mail',
   async execute(input, ctx) {
-    if (!ctx.mail) return { content: 'No email account is connected (Settings › Automations › Mail accounts).', isError: true }
+    if (!ctx.mail) return { content: 'No email account is connected (Settings › Tools › Email).', isError: true }
     try {
       const hits = await ctx.mail.search(input, ctx.signal)
       if (!hits.length) return { content: 'No messages found.' }
@@ -68,7 +68,7 @@ export const mailDraftTool = defineTool({
   name: MAIL_DRAFT_TOOL,
   description:
     'Write an email from one of the connected accounts. Plain text only. ' +
-    'It goes to the Automations inbox for the user to review and send, unless this automation is set to send automatically; the result says which happened. ' +
+    'It is never sent by you: the user sees it in the chat (for an automation, in its inbox) and sends it, unless they set that automation to send by itself. The result says which happened. ' +
     'Write one email per recipient when personalising. Set replyTo to a mail_search id to answer that email in its thread (to and subject then default to the reply). ' +
     'Never invent facts about the recipient: use only what the notes and emails say.',
   input: z.object({

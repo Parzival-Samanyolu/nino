@@ -18,8 +18,14 @@ export function DesktopPage({ app, save }: PageProps) {
       <Row label={t('settings.advanced.launchAtLogin')} search="Launch at login" hint={loginItems ? t('settings.advanced.launchAtLoginHint') : t('settings.advanced.launchAtLoginLinux')}>
         <Toggle label={t('settings.advanced.launchAtLogin')} value={loginItems && a.launchAtLogin} disabled={!loginItems} onChange={(v) => save((s) => ((s.app.launchAtLogin = v), s))} />
       </Row>
+      <Row label={t('settings.advanced.keepRunning')} search="Keep running tray menu bar close" hint={t(app.platform === 'darwin' ? 'settings.advanced.keepRunningMac' : 'settings.advanced.keepRunningHint')}>
+        <Toggle label={t('settings.advanced.keepRunning')} value={a.keepRunning ?? app.platform !== 'linux'} onChange={(v) => save((s) => ((s.app.keepRunning = v), s))} />
+      </Row>
+      <Row label={t('settings.advanced.startHome')} search="Start in the main chat" hint={t('settings.advanced.startHomeHint')}>
+        <Toggle label={t('settings.advanced.startHome')} value={a.startAt === 'home'} onChange={(v) => save((s) => ((s.app.startAt = v ? 'home' : 'last'), s))} />
+      </Row>
       <Row label={t('settings.advanced.reopenLastChat')} search="Reopen the last chat" hint={t('settings.advanced.reopenLastChatHint')}>
-        <Toggle label={t('settings.advanced.reopenLastChat')} value={a.resumeLastChat} onChange={(v) => save((s) => ((s.app.resumeLastChat = v), s))} />
+        <Toggle label={t('settings.advanced.reopenLastChat')} value={a.resumeLastChat} disabled={a.startAt === 'home'} onChange={(v) => save((s) => ((s.app.resumeLastChat = v), s))} />
       </Row>
       <Row label={t('settings.advanced.keepAwake')} search="Keep the computer awake" hint={t('settings.advanced.keepAwakeHint')}>
         <Select

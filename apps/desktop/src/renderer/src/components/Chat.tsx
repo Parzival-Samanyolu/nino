@@ -20,6 +20,7 @@ import { Nino } from './Nino'
 import { quickReplies } from '@harness/core/replies'
 import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
+import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello, WorkCard } from './Home'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
 import { speakerFor, type SpeakAs } from '../lib/speech'
@@ -52,6 +53,8 @@ interface Props {
   onEditBot: (id?: string) => void
   /** Opens the lobby dialog for a lobby. */
   onEditLobby: (id?: string) => void
+  /** Opens the model list. */
+  onPicker: () => void
 }
 
 type UserMessage = Extract<ChatMessage, { role: 'user' }>
@@ -98,10 +101,11 @@ export function Chat(props: Props) {
   return <OneChat {...props} />
 }
 
-function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry, onContinue, onRevert, onUndo, onEdit, onUndoMemory, onState, onError, onEditBot }: Props) {
-  /** Another program runs this chat: it keeps the history, so nothing here is edited or run again. */
+function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry, onContinue, onRevert, onUndo, onEdit, onUndoMemory, onState, onError, onEditBot, onPicker }: Props) {
+  /** The plan's program that runs this chat, for its sign-in and what stops it. */
   const program = app.external && app.programs.find((p) => p.id === app.external!.program)
   const session = app.session
+  const home = !!session?.meta.main
   // Memoized: a new object every render would re-render every message.
   const chatVoice = useMemo(() => speakerFor(app), [app.session?.meta.botId, app.settings.bots])
   const botVoices = useMemo(() => Object.fromEntries(app.settings.bots.map((b) => [b.id, b.voice ?? null])), [app.settings.bots])
@@ -195,7 +199,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
 
   // In a bot chat, the bot's face and name start each of its replies (the first message after yours).
   const talking = app.running && !!live.streamText
-  const who = program ? program.name : botOn ? bot.name : cast.main.name
+  const who = botOn ? bot.name : cast.main.name
   const faces: Faces = !appearance.nino.show ? 'off' : appearance.nino.move ? 'move' : 'still'
   const speaker = () =>
     botOn ? (
@@ -236,7 +240,9 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
             </button>
           </div>
         )}
-        {empty && !botOn && !program && <EmptyChat app={app} project={app.projects.find((p) => p.id === app.projectId)?.name} />}
+        {home && <Earlier app={app} onError={onError} />}
+        {empty && home && <HomeHello app={app} onSettings={onSettings} onError={onError} />}
+        {empty && !botOn && !home && <EmptyChat app={app} project={app.projects.find((p) => p.id === app.projectId)?.name} />}
         {empty && botOn && (
           <div className="bot-intro">
             <BotAvatar app={app} bot={bot} size={72} mood="idle" />
@@ -260,6 +266,11 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         {session.messages.map((m, i) => {
           const end = turns.endsAt.get(i)
           const bar = end && settled(end.at) && <UndoBar key={`r${end.at}`} turn={end} cwd={session.meta.cwd} running={app.running} onUndo={onUndo} />
+          if (m.role === 'user' && m.synthetic === 'work' && m.work) {
+            const { work } = m
+            const there = [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].some((s) => s.id === work.sessionId)
+            return <WorkCard key={i} work={work} fresh={i >= oldCount} chats={there} onState={onState} onError={onError} />
+          }
           if (m.role === 'user')
             return [
               <UserBubble
@@ -268,14 +279,15 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
                 fresh={i >= oldCount}
                 message={m}
                 laterChanges={!app.running && !m.synthetic ? turns.changedFrom(i) : 0}
-                onEdit={app.running || m.synthetic || program ? undefined : onEdit}
+                onEdit={app.running || m.synthetic || m.aside ? undefined : onEdit}
               />,
               bar,
             ]
           if (m.role === 'assistant') {
             const cpOfTurn = turns.checkpointOf(i)
             return [
-              startsReply(i) && <div key={`s${i}`}>{speaker()}</div>,
+              (startsReply(i) || m.brief) && <div key={`s${i}`}>{speaker()}</div>,
+              m.brief && <BriefMark key={`b${i}`} />,
               <AssistantMessage
                 key={i}
                 speakAs={chatVoice}
@@ -307,7 +319,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         {approval && !owned(lastCalls, (session.messages[lastCalls] as AssistantMessageT | undefined)?.toolCalls) && (
           // Fallback: the tool card isn't rendered yet, so show the approval on its own.
           <div className="tool tool-awaiting asking">
-            <Approval key={approval.request.callId} request={approval.request} who={!program && approval.request.callId.includes('/') ? cast.helper.name : who} onAnswer={approval.onAnswer} />
+            <Approval key={approval.request.callId} request={approval.request} who={approval.request.callId.includes('/') ? cast.helper.name : who} onAnswer={approval.onAnswer} />
           </div>
         )}
         {app.running && !approval && !question && (
@@ -316,10 +328,35 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
             <LiveReply live={live} showReasoning={showReasoning} botName={botOn ? bot.name : undefined} />
           </>
         )}
+        {/* What you wrote meanwhile, each with its answer; the work takes it up at its next step. */}
+        {session.asides.map((a) => (
+          <div key={a.id} className="aside-turn">
+            <div className="user-turn">
+              <div className="user-row">
+                <div className="user">{a.text || [...(a.files ?? []), ...(a.images ?? [])].map((f) => f.name).join(', ')}</div>
+              </div>
+            </div>
+            {a.reply && (
+              <div className="assistant">
+                <Markdown text={a.reply} />
+              </div>
+            )}
+            {a.state === 'answering' && !a.reply && (
+              <span className="dots" aria-label={t('shell.status.writing')}>
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+            {a.state === 'later' && <span className="muted small">{t('chat.aside.later')}</span>}
+          </div>
+        ))}
         {session.todos.length > 0 && <Todos todos={session.todos} />}
         {!app.running && !approval && !question && appearance.quickReplies && <QuickReplies message={session.messages.at(-1)} onError={onError} />}
-        {program && <ProgramCard app={app} program={program} view={app.external!} empty={empty} told={live.notices.some((n) => n.text === app.external!.error)} onState={onState} onError={onError} />}
-        <Notices app={app} live={live} onDismiss={onDismiss} onSettings={onSettings} onRetry={program ? undefined : onRetry} onContinue={program ? undefined : onContinue} onUndoMemory={onUndoMemory} />
+        <ChatDrafts app={app} onState={onState} onError={onError} />
+        {program && <ProgramCard app={app} program={program} view={app.external!} told={live.notices.some((n) => n.text === app.external!.error)} onPicker={onPicker} onState={onState} onError={onError} />}
+        {home && !app.running && <BriefOffer app={app} onState={onState} onError={onError} />}
+        <Notices app={app} live={live} onDismiss={onDismiss} onSettings={onSettings} onRetry={onRetry} onContinue={onContinue} onUndoMemory={onUndoMemory} onPicker={onPicker} onState={onState} onError={onError} />
       </div>
       {away && (approval || question) && (
         <div className="tool-jump">
@@ -366,7 +403,7 @@ interface TurnChanges {
  * that changed files (before the next message you wrote).
  */
 function turnLayout(messages: ChatMessage[], checkpoints: Checkpoint[], undone: UndoneTurn[]) {
-  const starts = messages.flatMap((m, i) => (m.role === 'user' && !m.synthetic ? [i] : []))
+  const starts = messages.flatMap((m, i) => (m.role === 'user' && !m.synthetic && !m.aside ? [i] : []))
   const byAt = new Map(checkpoints.filter((c) => Object.keys(c.files).length).map((c) => [c.at, c]))
   const undoneAt = new Map(undone.filter((u) => u.files.length).map((u) => [u.at, u]))
   const endsAt = new Map<number, TurnChanges>()

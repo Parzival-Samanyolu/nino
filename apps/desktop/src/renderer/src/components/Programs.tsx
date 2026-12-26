@@ -4,14 +4,11 @@ import { useT } from '../lib/i18n'
 import { rich } from '../lib/rich'
 import { runProgram } from '../lib/run-program'
 import { AppIcon } from './icons'
-import { Menu } from './Menu'
+import { PlanConnect } from './Plan'
 import { ProviderLogo } from './ProviderLogo'
 
-// Chats that a maker's own program runs (core's acp/): Nino is the window, the program does the
-// work with your own plan, and it keeps its own sign-in, models and rules.
-
-/** The program behind the chat on screen, by its maker's name for it. */
-export const programName = (app: AppState): string => app.programs.find((p) => p.id === app.external?.program)?.name ?? ''
+// Plans whose models a maker's own program runs (core's acp/). A chat on one looks like any other;
+// what shows here is what the program needs from you before it can go on.
 
 interface Acts {
   app: AppState
@@ -19,44 +16,8 @@ interface Acts {
   onError: (e: unknown) => void
 }
 
-/** In the message box: the program, then the settings it offers (its models, thinking and modes) as it names them. */
-export function ProgramControls({ app, view, onOpenPicker, onState, onError }: Acts & { view: AcpView; onOpenPicker: () => void }) {
-  const { t } = useT()
-  const name = programName(app)
-  return (
-    <>
-      <button className="chip model-chip" onClick={onOpenPicker} title={t('chat.program.switch')}>
-        <span className="model-chip-in">
-          <ProviderLogo id={view.program} name={name} size={17} />
-          <span className="model-chip-name">{name}</span>
-        </span>
-        <AppIcon name="down" size={14} />
-      </button>
-      {view.options.map((o) => {
-        const now = o.choices.find((c) => c.value === o.value)
-        return (
-          <Menu
-            key={o.id}
-            side="up"
-            named
-            label={o.name}
-            title={o.name}
-            className="chip mode-chip"
-            items={o.choices.map((c) => ({ id: c.value, kind: 'radio', checked: c.value === o.value, label: c.name, hint: c.description, onSelect: () => void api.external.setOption(o.id, c.value).then(onState, onError) }))}
-          >
-            <span key={o.value} className="mode-chip-in ellipsis">
-              {now?.name ?? o.name}
-            </span>
-            <AppIcon name="down" size={14} />
-          </Menu>
-        )
-      })}
-    </>
-  )
-}
-
-/** In the chat: who runs it, and whatever the program needs before it can (installing, signing in, another try). */
-export function ProgramCard({ app, program, view, empty, told, onState, onError }: Acts & { program: ProgramInfo; view: AcpView; empty: boolean; /** The reason shows in the chat already. */ told: boolean }) {
+/** In the chat: what its plan needs before it can go on (installing the program, signing in, another try), and the way to another model. */
+export function ProgramCard({ app, program, view, told, onPicker, onState, onError }: Acts & { program: ProgramInfo; view: AcpView; /** The reason shows in the chat already. */ told: boolean; onPicker: () => void }) {
   const { t } = useT()
   const { name, maker } = program
   const go = (p: Promise<AppState>) => void p.then(onState, onError)
@@ -65,8 +26,13 @@ export function ProgramCard({ app, program, view, empty, told, onState, onError 
       {t('chat.program.again')}
     </button>
   )
-  if (view.state === 'ready' || (view.state === 'off' && !empty)) return empty ? <ProgramIntro program={program} /> : null
-  if (view.state === 'off' || view.state === 'starting')
+  const other = (
+    <button className="btn ghost" onClick={onPicker}>
+      {t('chat.notice.otherModel')}
+    </button>
+  )
+  if (view.state === 'ready' || view.state === 'off') return null
+  if (view.state === 'starting')
     return (
       <div className="program-card" role="status">
         <ProviderLogo id={program.id} name={name} size={26} />
@@ -96,13 +62,14 @@ export function ProgramCard({ app, program, view, empty, told, onState, onError 
             </button>
           ))}
           {!view.signIns.length && again}
+          {other}
         </div>
       </div>
     )
   return (
     <div className="program-card" role="alert">
       <ProviderLogo id={program.id} name={name} size={26} />
-      <b>{t(program.found ? (empty ? 'chat.program.failed' : 'chat.program.stopped') : 'chat.program.missing', { name })}</b>
+      <b>{t(program.found ? (app.session?.messages.length ? 'chat.program.stopped' : 'chat.program.failed') : 'chat.program.missing', { name })}</b>
       {!(program.found && told) && <p className="muted small">{program.found ? view.error : t('chat.program.missingHint', { name, maker })}</p>}
       <div className="inline">
         {!program.found && (
@@ -111,26 +78,17 @@ export function ProgramCard({ app, program, view, empty, told, onState, onError 
           </button>
         )}
         {again}
+        {other}
       </div>
     </div>
   )
 }
 
-function ProgramIntro({ program }: { program: ProgramInfo }) {
-  const { t } = useT()
-  return (
-    <div className="program-card">
-      <ProviderLogo id={program.id} name={program.name} size={34} />
-      <h2>{t('chat.program.title', { name: program.name })}</h2>
-      <p className="muted">{t('chat.program.about', { name: program.name, maker: program.maker })}</p>
-    </div>
-  )
-}
-
 /** Settings › Models: a plan you have with the program's maker, and a chat on it. */
-export function ProgramRow({ app, program, onState, onError, onStarted }: Acts & { program: ProgramInfo; onStarted: () => void }) {
+export function ProgramRow({ app, program, onState, onError }: Acts & { program: ProgramInfo }) {
   const { t } = useT()
-  const terminal = program.runs === 'terminal'
+  const plan = app.plans.find((p) => p.id === program.id)
+  const terminal = !plan
   return (
     <li className="account">
       {terminal ? <AppIcon name="terminal" size={22} /> : <ProviderLogo id={program.id} name={program.name} size={22} />}
@@ -138,9 +96,11 @@ export function ProgramRow({ app, program, onState, onError, onStarted }: Acts &
         <b>{terminal ? t('settings.plans.claude', { name: program.name }) : t('settings.plans.gemini')}</b>
         <span className="muted small">{terminal ? t('settings.plans.claudeHint', { name: program.name }) : t(program.found ? 'settings.plans.runs' : 'settings.plans.needs', { name: program.name, maker: program.maker })}</span>
       </div>
-      {program.found ? (
-        <button className="btn" onClick={() => (terminal ? runProgram(program.id) : void api.external.start(program.id).then((s) => (onState(s), onStarted()), onError))}>
-          {t(terminal ? 'settings.plans.open' : 'settings.plans.chat')}
+      {plan ? (
+        <PlanConnect plan={plan} onState={onState} onError={onError} />
+      ) : program.found ? (
+        <button className="btn" onClick={() => runProgram(program.id)}>
+          {t('settings.plans.open')}
         </button>
       ) : (
         <>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { AppState, ProjectView, SessionMeta, UpdateStatus } from '../../../shared/ipc'
 import { MEDIA_KINDS, type MediaKind } from '@harness/core/media'
 import { EDITION } from '../../../shared/edition'
+import { useCast } from '../lib/cast'
 import { api } from '../lib/api'
 import { useFormat, useT } from '../lib/i18n'
 import { fold } from '../lib/text'
@@ -78,6 +79,7 @@ const LOOSE = 6
 
 function Chats({ app, onState, onError, onChat, projectPage, away, onProject, onNewProject }: Props) {
   const { t } = useT()
+  const cast = useCast()
   const mod = app.platform === 'darwin' ? '⌘' : 'Ctrl+'
   const [query, setQuery] = useState('')
   const [more, setMore] = useState(LOOSE)
@@ -137,7 +139,7 @@ function Chats({ app, onState, onError, onChat, projectPage, away, onProject, on
   return (
     <>
       <div className="side-head">
-        <h1 className="side-title">{EDITION.name}</h1>
+        <h1 className="side-title">{cast.main.name}</h1>
         <button className="side-new" aria-label={t('bots.sidebar.newChat')} title={`${t('bots.sidebar.newChat')} (${mod}N)`} onClick={() => newChat(app.projectId)}>
           <AppIcon name="plus" />
         </button>

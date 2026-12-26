@@ -47,12 +47,15 @@ export function ModelChoice({
   resetLabel,
   required,
   title,
+  plans,
   onChange,
   onState,
   onError,
 }: {
   app: AppState
   value: ModelRef | null
+  /** A plan's models may be chosen too: the chat then runs in the plan's own program. */
+  plans?: boolean
   /** Shown when nothing is chosen. */
   empty: string
   resetLabel?: string
@@ -76,7 +79,7 @@ export function ModelChoice({
           {resetLabel ?? t('settings.common.reset')}
         </button>
       )}
-      {open && <ModelPicker app={app} onClose={() => setOpen(false)} onState={onState} onError={onError} onPick={(r) => onChange(r)} title={title ?? t('settings.common.chooseModel')} />}
+      {open && <ModelPicker app={app} onClose={() => setOpen(false)} onState={onState} onError={onError} onPick={(r) => onChange(r)} plans={plans} title={title ?? t('settings.common.chooseModel')} />}
     </div>
   )
 }

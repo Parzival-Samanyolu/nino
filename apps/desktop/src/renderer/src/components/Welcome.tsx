@@ -5,6 +5,7 @@ import { useT } from '../lib/i18n'
 import { Nino } from './Nino'
 import { PluginDialog } from './PluginDialog'
 import { EDITION } from '../../../shared/edition'
+import { useCast } from '../lib/cast'
 
 interface Props {
   app: AppState
@@ -34,7 +35,7 @@ export function Welcome({ app, onState, onError, onSettings }: Props) {
   return (
     <div className="welcome">
       <Nino whole size={150} move={app.settings.appearance.nino.move} />
-      <h1>{EDITION.name}</h1>
+      <h1>{useCast().main.name}</h1>
       <p className="muted">{t('bots.welcome.tagline')}</p>
       <ol className="steps">
         <li className={connected ? 'done' : ''}>

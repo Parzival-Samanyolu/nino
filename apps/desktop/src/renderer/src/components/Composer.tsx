@@ -7,13 +7,12 @@ import { modelLabel } from '../lib/format'
 import { MicButton } from './MicButton'
 import { HandsFree } from './HandsFree'
 import { MakerLogo, ProviderLogo } from './ProviderLogo'
-import { ThinkingPicker } from './ThinkingPicker'
+import { PlanThinking, ThinkingPicker } from './ThinkingPicker'
 import { moaOn, moaReady } from '@harness/core/moa'
 import { activeBot } from '@harness/core/bots'
 import { useFormat, useT } from '../lib/i18n'
 import { AppIcon, type AppIconName } from './icons'
 import { Menu } from './Menu'
-import { ProgramControls, programName } from './Programs'
 
 type T = ReturnType<typeof useT>['t']
 
@@ -115,12 +114,13 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
     el.style.height = Math.min(el.scrollHeight, 280) + 'px'
   }, [text])
 
-  /** Another program runs this chat: it has its own commands and settings. */
+  /** A plan's program runs this chat (Google's, say): its thinking levels are its own, and it makes room in a full chat by itself. */
   const ext = app.external
-  const slash = lobby === undefined && !ext ? /^\/(\S*)$/.exec(text) : null
+  const home = !!app.session?.meta.main
+  const slash = lobby === undefined ? /^\/(\S*)$/.exec(text) : null
   const matches = useMemo(
-    () => (slash ? app.extensions.commands.filter((c) => c.name.startsWith(slash[1])).slice(0, 8) : []),
-    [slash?.[1], app.extensions.commands],
+    () => (slash ? app.extensions.commands.filter((c) => c.name.startsWith(slash[1]) && !(ext && c.name === 'compact')).slice(0, 8) : []),
+    [slash?.[1], app.extensions.commands, !ext],
   )
 
   const cycleMode = () => {
@@ -223,13 +223,14 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
       return
     }
     // /undo answers even while a turn runs (it says to wait).
-    if (msg === '/undo' && !attachments.length && !ext) {
+    if (msg === '/undo' && !attachments.length) {
       setHistory((h) => [msg, ...h.filter((x) => x !== msg)].slice(0, 50))
       setHIdx(-1)
       setText('')
       return onUndo()
     }
-    if ((!msg && !attachments.length) || app.running) return
+    // While a turn runs this is answered beside it; nothing here waits for the turn to end.
+    if (!msg && !attachments.length) return
     if (attachments.length) {
       const sending = attachments
       setText('')
@@ -247,20 +248,20 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
     setHIdx(-1)
     setText('')
     // Built-in commands handled by the UI.
-    if (ext) return void api.agent.send(msg).catch((e) => (setText((cur) => cur || msg), onError(e)))
-    // In a bot chat, /clear starts a new conversation with the same bot.
-    if (msg === '/clear') return (bot ? api.bots.newThread(bot.id) : api.sessions.create()).then(onState, onError)
+    // In a bot chat, /clear starts a new conversation with the same bot; the main chat is emptied and stays.
+    if (msg === '/clear') return (home ? api.main.clear() : bot ? api.bots.newThread(bot.id) : api.sessions.create()).then(onState, onError)
     if (msg === '/model') return onOpenPicker()
     if (msg === '/mode') return cycleMode()
     if (msg === '/compact') return api.agent.compact().catch(onError)
-    api.agent.send(msg).catch(onError)
+    // What couldn't go out comes back into the box.
+    api.agent.send(msg).catch((e) => (setText((cur) => cur || msg), onError(e)))
   }
 
   // Transcribed speech: typed in, or sent right away (Settings › Agent). A ref, because the
   // recording finishes long after the render that started it.
   const onVoice = useRef((_said: string) => {})
   onVoice.current = (said: string) => {
-    if (app.settings.voice.autoSend && (!app.running || lobby !== undefined)) submit(text.trim() ? `${text.trimEnd()} ${said}` : said)
+    if (app.settings.voice.autoSend) submit(text.trim() ? `${text.trimEnd()} ${said}` : said)
     else insert(said)
   }
 
@@ -278,7 +279,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
       setSel(0)
       return
     }
-    if (e.key === 'Tab' && e.shiftKey && lobby === undefined && !ext) {
+    if (e.key === 'Tab' && e.shiftKey && lobby === undefined) {
       e.preventDefault()
       cycleMode()
       return
@@ -309,7 +310,8 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
   const moa = app.settings.moa
   const mixing = moaOn(app.settings, app.session?.meta)
   const sentAt = useRef(-1e9)
-  const stopping = app.running && !(lobby !== undefined && !!text.trim())
+  // Writing something turns Stop back into Send.
+  const stopping = app.running && !text.trim() && !attachments.length
 
   return (
     <div className="composer">
@@ -354,11 +356,9 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
                   : t('chat.composer.lobbyIdleUnnamed')
               : app.running
                 ? t('chat.composer.working')
-                : ext
-                  ? t('chat.composer.messageBot', { name: programName(app) })
-                  : bot
+                : bot
                   ? t('chat.composer.messageBot', { name: bot.name })
-                  : (placeholder ?? t('chat.composer.placeholder'))
+                  : (placeholder ?? t(home ? 'home.placeholder' : 'chat.composer.placeholder'))
           }
           onChange={(e) => {
             setText(e.target.value)
@@ -369,15 +369,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
         />
         <div className="composer-bar">
           <div className="composer-tools">
-          {ext && (
-            <>
-              <button className="icon-btn composer-plus" aria-label={t('chat.composer.attach')} title={t('chat.composer.attach')} onClick={pick}>
-                <AppIcon name="plus" />
-              </button>
-              <ProgramControls app={app} view={ext} onOpenPicker={onOpenPicker} onState={onState} onError={onError} />
-            </>
-          )}
-          {lobby === undefined && !ext && (
+          {lobby === undefined && (
             <>
               <Menu
                 side="up"
@@ -387,6 +379,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
                   { id: 'files', icon: 'clip', label: t('chat.composer.attach'), hint: t('shell.composer.attachHint'), onSelect: pick },
                   !!app.voice.engine && { id: 'handsfree', icon: 'headset', label: t('chat.handsfree.start'), hint: t(app.settings.voice.tts.provider === 'off' ? 'chat.handsfree.silentTitle' : 'chat.handsfree.startTitle'), onSelect: () => handsFree.current?.() },
                   !!model &&
+                    !ext &&
                     moaReady(app.settings) && {
                       id: 'mix',
                       icon: 'mix',
@@ -410,7 +403,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
                 </span>
                 <AppIcon name="down" size={14} />
               </button>
-              {model && <ThinkingPicker app={app} model={model} onState={onState} onError={onError} />}
+              {ext ? <PlanThinking view={ext} onState={onState} onError={onError} /> : model && <ThinkingPicker app={app} model={model} onState={onState} onError={onError} />}
               <Menu
                 side="up"
                 named
@@ -425,7 +418,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
                 </span>
                 <AppIcon name="down" size={14} />
               </Menu>
-              {mixing && (
+              {mixing && !ext && (
                 <button className="chip mix on" onClick={() => api.agent.setMoa(false).then(onState, onError)} title={t('shell.composer.mixOff')}>
                   {t('chat.composer.mixCount', { count: moa.proposers.length })} <AppIcon name="close" size={12} />
                 </button>
@@ -450,7 +443,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
               if (performance.now() - sentAt.current > 450) api.agent.stop()
             }}
             aria-label={t(stopping ? 'common.stop' : 'chat.composer.send')}
-            title={stopping ? `${t('common.stop')} (Esc)` : app.running ? t('chat.composer.interrupt') : t('chat.composer.send')}
+            title={stopping ? `${t('common.stop')} (Esc)` : app.running && lobby !== undefined ? t('chat.composer.interrupt') : t('chat.composer.send')}
           >
             <span className="send-icon">
               <AppIcon name="send" size={22} />

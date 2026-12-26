@@ -11,7 +11,8 @@ import { ProviderLogo } from './ProviderLogo'
 import { ChatGptConnect } from './ChatGpt'
 import { KEY_LINKS, ModelChoice, SecretInput, refText } from './settings/common'
 import { errorText as clean } from '../lib/errors'
-import { EDITION } from '../../../shared/edition'
+import { useCast } from '../lib/cast'
+import { PlanConnect } from './Plan'
 
 // First run: a welcome screen, then four short steps. Every answer is saved as it's given, so
 // quitting halfway keeps what was chosen. Setup ends with `app.onboarded`, set on Done.
@@ -42,10 +43,11 @@ const modeChoices = (t: T): { id: PermissionMode; label: string; text: string }[
 ]
 
 /** Where models come from: free and local options first. Other providers are in the list below them. */
-const PROVIDER_IDS = ['openrouter', 'chatgpt', 'synapse', 'ollama-cloud', 'ollama-local', 'lmstudio']
+const PROVIDER_IDS = ['openrouter', 'chatgpt', 'antigravity', 'synapse', 'ollama-cloud', 'ollama-local', 'lmstudio']
 const providerChoices = (t: T): { id: string; badge: string; local: boolean; text: string }[] => [
   { id: 'openrouter', badge: t('bots.onboard.badge.freeModels'), local: false, text: t('bots.onboard.provider.openrouter') },
   { id: 'chatgpt', badge: t('bots.onboard.badge.chatgptPlan'), local: false, text: t('bots.onboard.provider.chatgpt') },
+  { id: 'antigravity', badge: t('bots.onboard.badge.geminiPlan'), local: false, text: t('bots.onboard.provider.gemini') },
   { id: 'synapse', badge: t('bots.onboard.badge.freeTier'), local: false, text: t('bots.onboard.provider.synapse') },
   { id: 'ollama-cloud', badge: t('bots.onboard.badge.freeTier'), local: false, text: t('bots.onboard.provider.ollamaCloud') },
   { id: 'ollama-local', badge: t('bots.onboard.badge.local'), local: true, text: t('bots.onboard.provider.ollamaLocal') },
@@ -57,6 +59,7 @@ const FREE_TIER = new Set(['google', 'groq', 'cerebras'])
 
 export function Onboarding({ app, onState, onError }: Props) {
   const { t } = useT()
+  const cast = useCast()
   const [started, setStarted] = useState(false)
   const [step, setStep] = useState(0)
   /** The step "Skip setup" was pressed on, if it was. */
@@ -95,7 +98,7 @@ export function Onboarding({ app, onState, onError }: Props) {
         <div className="onboard-drag" />
         <div className="onboard-hello">
           <Nino whole size={220} move={app.settings.appearance.nino.move} />
-          <h1>{EDITION.name}</h1>
+          <h1>{cast.main.name}</h1>
           <p className="muted">{t('bots.welcome.tagline')}</p>
           {app.xari ? (
             <FromXari chats={app.xari.chats} onFresh={() => setStarted(true)} onError={onError} />
@@ -135,7 +138,7 @@ export function Onboarding({ app, onState, onError }: Props) {
           {id === 'about' && <AboutStep app={app} save={save} heading={heading} />}
           {id === 'provider' && <ProviderStep app={app} save={save} heading={heading} onState={onState} onError={onError} />}
           {id === 'how' && <HowStep app={app} save={save} heading={heading} />}
-          {id === 'done' && <DoneStep app={app} save={save} heading={heading} />}
+          {id === 'done' && <DoneStep app={app} save={save} heading={heading} onState={onState} onError={onError} />}
         </main>
 
         <footer className="onboard-foot">
@@ -281,7 +284,8 @@ function ProviderStep({ app, save, heading, onState, onError }: StepProps & Pick
   const [test, setTest] = useState<ProviderTestResult | 'running' | null>(null)
   const config = app.settings.providers.find((p) => p.id === chosen)
   const preset = presets.find((p) => p.id === chosen)
-  const name = config?.name ?? preset?.name ?? chosen
+  const planned = app.plans.find((p) => p.id === chosen)
+  const name = planned ? t('settings.plans.gemini') : (config?.name ?? preset?.name ?? chosen)
   const anyReady = Object.values(app.ready).some(Boolean)
   const def = app.settings.models.default
 
@@ -329,7 +333,7 @@ function ProviderStep({ app, save, heading, onState, onError }: StepProps & Pick
         <legend className="sr-only">{t('bots.onboard.provider')}</legend>
         <div className="provider-choices">
           {providerChoices(t).map((c) => {
-            const label = app.settings.providers.find((p) => p.id === c.id)?.name ?? presets.find((p) => p.id === c.id)?.name ?? c.id
+            const label = (c.id === 'antigravity' && t('settings.plans.gemini')) || app.settings.providers.find((p) => p.id === c.id)?.name || presets.find((p) => p.id === c.id)?.name || c.id
             const on = chosen === c.id
             return (
               <label key={c.id} className={`provider-choice ${on ? 'on' : ''}`}>
@@ -360,7 +364,12 @@ function ProviderStep({ app, save, heading, onState, onError }: StepProps & Pick
       </fieldset>
 
       <section className="onboard-connect" aria-label={t('bots.onboard.connectNamed', { name })}>
-        {config?.auth === 'chatgpt' ? (
+        {planned ? (
+          <>
+            <PlanConnect plan={planned} onState={onState} onError={onError} />
+            <p className="muted small">{t('settings.plans.runs', { name: planned.name, maker: planned.maker })}</p>
+          </>
+        ) : config?.auth === 'chatgpt' ? (
           <>
             <ChatGptConnect
               app={app}
@@ -399,7 +408,7 @@ function ProviderStep({ app, save, heading, onState, onError }: StepProps & Pick
         ) : (
           <p className="muted small">{t('bots.onboard.noKey', { name })}</p>
         )}
-        <div className="inline">
+        <div className="inline" hidden={!!planned}>
           <button className="btn" disabled={test === 'running' || (config?.requiresKey && !app.keys[chosen]) || !config} onClick={() => runTest(chosen)}>
             {test === 'running' ? t('bots.onboard.testing') : t('bots.onboard.test')}
           </button>
@@ -416,7 +425,7 @@ function ProviderStep({ app, save, heading, onState, onError }: StepProps & Pick
         </div>
         {anyReady ? (
           <div role="group" aria-labelledby="ob-model-l">
-            <ModelChoice app={app} value={app.ready[def.providerId] ? def : null} empty={t('bots.onboard.chooseModel')} required title={t('bots.onboard.modelTitle')} onChange={(r) => r && save((s) => (s.models.default = r))} onState={onState} onError={onError} />
+            <ModelChoice app={app} value={app.ready[def.providerId] ? def : null} empty={t('bots.onboard.chooseModel')} required title={t('bots.onboard.modelTitle')} plans onChange={(r) => r && save((s) => (s.models.default = r))} onState={onState} onError={onError} />
             {app.ready[def.providerId] && <p className="muted small">{t('bots.onboard.newChats', { model: refText(def) })}</p>}
           </div>
         ) : (
@@ -497,11 +506,14 @@ function SelectById({ id, value, options, onChange }: { id: string; value: strin
 
 // ---------------------------------------------------------------- Done
 
-function DoneStep({ app, save, heading }: StepProps) {
+function DoneStep({ app, save, heading, onState, onError }: StepProps & Pick<Props, 'onState' | 'onError'>) {
   const { t, lang } = useT()
   const s = app.settings
   const p = s.profile
   const def = s.models.default
+  const brief = s.schedules.find((x) => x.brief)
+  const [time, setTime] = useState(brief?.when.time ?? '08:00')
+  const setBrief = (on: boolean, at = time) => void api.schedules.setBrief(on, at).then(onState, onError)
   const rows: [string, string][] = [
     [t('bots.dialog.name'), p.name || t('bots.onboard.notSet')],
     [t('bots.dialog.model'), app.ready[def.providerId] ? refText(def) : t('bots.onboard.notConnected')],
@@ -522,6 +534,17 @@ function DoneStep({ app, save, heading }: StepProps) {
           </div>
         ))}
       </dl>
+      {/* It uses your model, so it stays off until you turn it on. */}
+      <div className="onboard-row">
+        <span>
+          <span id="ob-brief-l">{t('home.brief.title')}</span>
+          <span className="muted small">{t('home.brief.text')}</span>
+        </span>
+        <span className="inline">
+          <input type="time" value={time} aria-label={t('home.brief.time')} onChange={(e) => (setTime(e.target.value || '08:00'), brief?.enabled && setBrief(true, e.target.value || '08:00'))} />
+          <Toggle label={t('home.brief.title')} value={!!brief?.enabled} onChange={setBrief} />
+        </span>
+      </div>
       <section className="share-info" aria-labelledby="ob-share-l">
         <div className="share-info-head">
           <span id="ob-share-l">

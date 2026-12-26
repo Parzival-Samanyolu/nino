@@ -60,7 +60,7 @@ function Plans({ app, onState, onError, close }: Pick<PageProps, 'app' | 'onStat
           </li>
         )}
         {app.programs.map((p) => (
-          <ProgramRow key={p.id} app={app} program={p} onState={onState} onError={onError} onStarted={close} />
+          <ProgramRow key={p.id} app={app} program={p} onState={onState} onError={onError} />
         ))}
       </ul>
     </Section>

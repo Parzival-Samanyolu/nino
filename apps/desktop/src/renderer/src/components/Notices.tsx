@@ -1,7 +1,8 @@
-import type { AppState } from '../../../shared/ipc'
+import type { AppState, ModelRef } from '../../../shared/ipc'
 import type { LiveState, Notice } from '../App'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
+import { modelLabel } from '../lib/format'
 import { CHATGPT_USAGE_URL } from './ChatGpt'
 
 const FIX_LABEL = { providers: 'chat.notice.fixProviders', usage: 'chat.notice.fixUsage', agent: 'chat.notice.fixAgent', chatgptUsage: 'settings.chatgpt.manageUsage' } as const
@@ -17,12 +18,30 @@ interface Props {
   onRetry?: () => void
   onContinue?: () => void
   onUndoMemory?: (memory: NonNullable<Notice['memory']>) => void
+  /** Another model, picked from the list, for a chat whose own can't answer. */
+  onPicker?: () => void
+  onState?: (s: AppState) => void
+  onError?: (e: unknown) => void
+}
+
+/** A model that can answer when the chat's own can't: from another provider, one you use already. */
+export function otherModel(app: AppState): ModelRef | null {
+  const now = app.session?.meta.model.providerId
+  const { default: def, recent, favorites } = app.settings.models
+  const known = [def, ...recent, ...favorites].find((r) => r.providerId !== now && app.ready[r.providerId])
+  if (known) return known
+  const plan = app.plans.find((p) => p.id !== now && app.ready[p.id] && p.models.length)
+  return plan ? { providerId: plan.id, modelId: plan.models[0].id } : null
 }
 
 /** Errors, warnings and notes about the chat on screen, each with the button that helps. */
-export function Notices({ app, live, onDismiss, onSettings, onRetry, onContinue, onUndoMemory }: Props) {
+export function Notices({ app, live, onDismiss, onSettings, onRetry, onContinue, onUndoMemory, onPicker, onState, onError }: Props) {
   const { t } = useT()
-  return live.notices.map((n) => {
+  const other = onPicker ? otherModel(app) : null
+  const offline = !!app.session && app.offlineSessions.includes(app.session.meta.id) && !!onPicker
+  const rows = live.notices.map((n) => {
+    // Offline, the reason is one line of its own, below.
+    if (offline && n.retry) return null
     const act = (fn: () => void) => () => {
       onDismiss(n.id)
       fn()
@@ -33,6 +52,16 @@ export function Notices({ app, live, onDismiss, onSettings, onRetry, onContinue,
         {n.retry && onRetry && !app.running && (
           <button className="btn" onClick={act(onRetry)}>
             {t('common.retry')}
+          </button>
+        )}
+        {n.retry && onRetry && other && !app.running && (
+          <button className="btn" onClick={act(() => void api.agent.setModel(other).then((s) => (onState?.(s), onRetry()), onError))}>
+            {t('chat.notice.goOnWith', { model: modelLabel(other.modelId) })}
+          </button>
+        )}
+        {n.retry && onPicker && !app.running && (
+          <button className="btn ghost" onClick={onPicker}>
+            {t('chat.notice.otherModel')}
           </button>
         )}
         {n.resume && onContinue && !app.running && (
@@ -56,4 +85,19 @@ export function Notices({ app, live, onDismiss, onSettings, onRetry, onContinue,
       </div>
     )
   })
+  return (
+    <>
+      {rows}
+      {offline && (
+        <div className="notice notice-warn" role="status">
+          <span>{t('chat.notice.offline')}</span>
+          {onRetry && (
+            <button className="btn" onClick={onRetry}>
+              {t('common.retry')}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  )
 }

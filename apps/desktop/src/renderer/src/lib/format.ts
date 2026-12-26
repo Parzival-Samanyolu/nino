@@ -31,8 +31,16 @@ export function basename(p: string): string {
   return p.split(/[\\/]/).filter(Boolean).pop() ?? p
 }
 
+/** Names of the plans' models: their programs give ids with a name for each. */
+const planModels = new Map<string, string>()
+export function nameModels(plans: readonly { id: string; models: readonly { id: string; name: string }[] }[]) {
+  for (const p of plans) for (const m of p.models) if (m.id) planModels.set(m.id, m.name)
+}
+
 /** "anthropic/claude-sonnet-5" → "claude-sonnet-5"; OpenRouter's own routers keep their prefix ("openrouter/free"). */
 export function modelLabel(id: string): string {
+  const named = planModels.get(id)
+  if (named) return named
   if (!id.includes('/') || id.startsWith('openrouter/')) return id
   return id.split('/').slice(1).join('/')
 }

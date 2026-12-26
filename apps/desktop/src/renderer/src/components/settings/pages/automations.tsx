@@ -97,19 +97,23 @@ export function AutomationsPage({ app, save, onState, onError, go }: PageProps) 
     { value: 'none', label: t('settings.auto.notifyNone') },
   ] as { value: Automation['after']['notify']; label: string }[]
   const brief = list.find((s) => s.brief)
+  const [briefTime, setBriefTime] = useState('08:00')
   const briefModel = brief?.model ?? app.settings.models.default
   return (
     <>
       <Section>
         <Row label={t('settings.auto.brief')} hint={t('settings.auto.briefHint', { time: brief?.when.time ?? '08:00', model: modelLabel(briefModel.modelId) })}>
-          <Toggle label={t('settings.auto.brief')} value={!!brief?.enabled} onChange={(v) => void api.schedules.setBrief(v).then(onState, onError)} />
+          <span className="inline">
+            <input type="time" value={brief?.when.time ?? briefTime} aria-label={t('home.brief.time')} onChange={(e) => (setBriefTime(e.target.value || '08:00'), brief && void api.schedules.setBrief(brief.enabled, e.target.value || '08:00').then(onState, onError))} />
+            <Toggle label={t('settings.auto.brief')} value={!!brief?.enabled} onChange={(v) => void api.schedules.setBrief(v, brief?.when.time ?? briefTime).then(onState, onError)} />
+          </span>
         </Row>
         {(!accounts.length || !sources.length) && (
           <div className="notice small">
             {!accounts.length && (
               <div>
                 {t('settings.auto.noAccountsYet')}{' '}
-                <button className="link small" onClick={() => go('automations.mail')}>
+                <button className="link small" onClick={() => go('tools.mail')}>
                   {t('settings.auto.addMailAccount')}
                 </button>
               </div>
@@ -304,7 +308,7 @@ export function AutomationsPage({ app, save, onState, onError, go }: PageProps) 
           </button>
         </div>
       </Section>
-      {picking != null && <ModelPicker app={app} onClose={() => setPicking(null)} onState={onState} onError={onError} onPick={(r) => update(picking, (s) => (s.model = r))} title={t('settings.data.pickModelTitle')} />}
+      {picking != null && <ModelPicker plans app={app} onClose={() => setPicking(null)} onState={onState} onError={onError} onPick={(r) => update(picking, (s) => (s.model = r))} title={t('settings.data.pickModelTitle')} />}
     </>
   )
 }
