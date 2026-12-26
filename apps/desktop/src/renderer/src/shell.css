@@ -1980,3 +1980,49 @@ input.editable {
   padding: 0 8px;
   font-size: 12px;
 }
+
+/* Tasks: what needs you, what's under way and what's done, in every project. */
+.tasks-page {
+  max-width: 860px;
+  gap: 30px;
+}
+.task-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.project-chats.tasks {
+  margin: 0;
+}
+.project-chats.tasks button {
+  align-items: center;
+  gap: 14px;
+  padding: 11px 6px;
+  border-radius: 8px;
+}
+.task-mark {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+.task-mark svg {
+  margin: 0;
+}
+.task-mark.needs {
+  background: var(--text);
+  border-color: var(--text);
+}
+.task-mark.needs svg {
+  color: var(--bg);
+}
+/* In a low window the rail keeps every area by leaving the names to its tooltips. */
+@media (max-height: 660px) {
+  .rail-label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}

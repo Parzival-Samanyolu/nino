@@ -93,7 +93,7 @@ function RunBadge({ run }: { run: AutomationRunView }) {
 }
 
 /** One run: what it said, and each email it wrote, to send, edit or skip. */
-function RunDialog({ app, run, onClose, onState, onError, onChat }: { app: AppState; run: AutomationRunView; onClose: () => void; onState: (s: AppState) => void; onError: (e: unknown) => void; onChat: () => void }) {
+export function RunDialog({ app, run, onClose, onState, onError, onChat }: { app: AppState; run: AutomationRunView; onClose: () => void; onState: (s: AppState) => void; onError: (e: unknown) => void; onChat: () => void }) {
   const { t } = useT()
   const fmt = useFormat()
   const dialog = useRef<HTMLDivElement>(null)

@@ -31,6 +31,8 @@ export interface SessionMeta {
   acpOptions?: Record<string, string>
   /** When you started a new gateway chat (/new): this one stays in history and gets no more messages. */
   gatewayEnded?: number
+  /** How the latest turn is going or ended (the session's `turn`), for lists of chats. */
+  ended?: 'running' | TurnEndReason
 }
 
 export interface Session {
@@ -104,6 +106,7 @@ export class SessionStore {
   }
 
   private write(session: Session): void {
+    if (session.turn) session.meta.ended = session.turn.state
     const target = this.file(session.meta.id)
     const tmp = `${target}.${process.pid}.tmp`
     fs.writeFileSync(tmp, JSON.stringify(session))
@@ -125,7 +128,7 @@ export class SessionStore {
       try {
         const s = JSON.parse(fs.readFileSync(path.join(this.dir, name), 'utf8')) as Session
         // Compare in NFC: macOS can hand back the same folder name in a different Unicode form (ı, ü…).
-        if (!filter?.cwd || s.meta.cwd.normalize('NFC') === filter.cwd.normalize('NFC')) metas.push(s.meta.preview ? s.meta : { ...s.meta, preview: chatPreview(s.messages) || undefined })
+        if (!filter?.cwd || s.meta.cwd.normalize('NFC') === filter.cwd.normalize('NFC')) metas.push({ ...s.meta, preview: s.meta.preview || chatPreview(s.messages) || undefined, ended: s.turn?.state })
       } catch {
         /* skip corrupt */
       }

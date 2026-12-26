@@ -17,6 +17,7 @@ import { Sidebar } from './components/Sidebar'
 import { StatusLine } from './components/StatusLine'
 import { isBotChat } from '@harness/core/bots'
 import { StatusBar } from './components/StatusBar'
+import { TasksPage } from './components/TasksPage'
 import { TerminalPanel } from './components/Terminal'
 import { onRunProgram } from './lib/run-program'
 import { Onboarding } from './components/Onboarding'
@@ -253,7 +254,7 @@ export function App() {
   /** What the sidebar lists. */
   const [area, setArea] = useState<Area>(HOME)
   /** What the main area shows in place of the chat: the Media studio, every project, or one project's page. */
-  const [page, setPage] = useState<{ kind: 'media'; media: MediaKind } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
+  const [page, setPage] = useState<{ kind: 'media'; media: MediaKind } | { kind: 'tasks' } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
   const [newProject, setNewProject] = useState(false)
   const [rightTab, setRightTab] = useState<RightTab>('files')
   /** The empty chat behind a project page's message box. The page stays until something is sent in it. */
@@ -536,6 +537,7 @@ export function App() {
     setArea(a)
     if (a === 'media') setPage((p) => (p?.kind === 'media' ? p : { kind: 'media', media: 'image' }))
     else if (a === 'projects') setPage({ kind: 'projects' })
+    else if (a === 'tasks') setPage({ kind: 'tasks' })
     else {
       // Back from a project page without writing anything: the chat you left.
       const back = beforePage.current
@@ -572,6 +574,8 @@ export function App() {
           <main className="main">
             {page?.kind === 'media' ? (
               <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(HOME)} onSettings={openSettings} onError={fail} />
+            ) : page?.kind === 'tasks' ? (
+              <TasksPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onChat={() => (showChat(), setArea('chats'))} />
             ) : page?.kind === 'projects' || (page && !shownProject) ? (
               <ProjectsPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onProject={openProject} onNew={() => setNewProject(true)} />
             ) : shownProject ? (

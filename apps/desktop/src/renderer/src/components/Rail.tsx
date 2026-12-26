@@ -3,14 +3,15 @@ import type { MessageKey } from '../../../shared/i18n/catalog'
 import { EDITION } from '../../../shared/edition'
 import { useT } from '../lib/i18n'
 import { AppIcon } from './icons'
+import { boardOf } from './TasksPage'
 
-export type Area = 'chats' | 'projects' | 'bots' | 'automations' | 'media'
+export type Area = 'chats' | 'tasks' | 'projects' | 'bots' | 'automations' | 'media'
 
-const LABELS: Record<Area, MessageKey> = { chats: 'shell.rail.chats', projects: 'shell.rail.projects', bots: 'shell.rail.bots', automations: 'shell.rail.auto', media: 'shell.rail.media' }
+const LABELS: Record<Area, MessageKey> = { chats: 'shell.rail.chats', tasks: 'shell.rail.tasks', projects: 'shell.rail.projects', bots: 'shell.rail.bots', automations: 'shell.rail.auto', media: 'shell.rail.media' }
 const TITLES: Partial<Record<Area, MessageKey>> = { automations: 'shell.rail.automations' }
 
 /** The areas this build has, in rail order. */
-const AREAS: Area[] = EDITION.features.coding ? ['chats', 'projects', 'bots', 'automations', 'media'] : ['bots', 'automations', 'media']
+const AREAS: Area[] = EDITION.features.coding ? ['chats', 'tasks', 'projects', 'bots', 'automations', 'media'] : ['bots', 'automations', 'media']
 /** Where the app starts, and goes back to. */
 export const HOME = AREAS[0]
 /** The areas on show: Bots only once they're turned on (Settings, Bots). */
@@ -29,9 +30,9 @@ interface Props {
 export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
   const { t } = useT()
   const replies = app.bots.filter((b) => b.unread).length + app.lobbies.filter((l) => l.unread).length
-  const waiting = [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].filter((s) => s.id !== app.session?.meta.id && app.awaitingSessions.includes(s.id)).length
+  const waiting = boardOf(app).needsYou.filter((x) => x.sessionId !== app.session?.meta.id || x.state === 'review').length
   const dot: Partial<Record<Area, string | false>> = {
-    chats: waiting > 0 && t('shell.rail.waiting', { count: waiting }),
+    tasks: waiting > 0 && t('shell.rail.waiting', { count: waiting }),
     bots: replies > 0 && t('bots.sidebar.newReplies', { count: replies }),
     automations: app.automations.unread > 0 && t('auto.inbox.unread', { count: app.automations.unread }),
   }
