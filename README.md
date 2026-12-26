@@ -12,6 +12,7 @@ Nino grew out of [Xarı](https://github.com/Parzival-Samanyolu/xari-bulbul). It 
 
 - **Your language, everywhere.** The desktop app and the terminal CLI both speak English, Azerbaijani, Turkish and Russian.
 - **Any model.** OpenRouter, Ollama Cloud, Google AI Studio (Gemini), Anthropic, OpenAI, Mistral, xAI, Groq, Cerebras, NVIDIA, Z.ai, Samanyolu AI Synapse, or any OpenAI-compatible API (local Ollama, LM Studio, vLLM). With a ChatGPT Plus or Pro plan, use **Continue with ChatGPT** instead of an API key. Switch models mid-chat with ⌘/Ctrl+K.
+- **Plans you already pay for.** A Gemini plan works in chats of its own, run by Google's Antigravity on your computer with Nino as the window. Your own Claude Code opens in Nino's terminal. Nino never sees either sign-in.
 - **Projects.** A project keeps its instructions, files, memory and chats together. Its code folder is one setting, and chats work without a project too.
 - **You stay in control.** Four permission modes (Ask, Auto-edit, Plan, Full auto). Destructive commands such as `rm` or `git reset --hard` always ask, even in Full auto. You can **undo a turn's changes** in one step.
 - **Desktop and terminal share everything.** The same chats, settings, memory and usage. Start in one, continue in the other.
@@ -66,9 +67,22 @@ The CLI's Markdown, code and diff display uses components from [Gemini CLI](http
 - **Memory:** `remember` / `forget` tools keep facts across chats. Review or delete them in **Settings › Agent › Memory**.
 - **Context compaction:** long chats are summarized when the window fills. `AGENTS.md`, `HARNESS.md` and `CLAUDE.md` project instructions load automatically.
 - **Projects:** each has a name, a description, instructions, files, its own memory and its chats, on a page of its own. The code folder is optional. Folders you had open in Xarı became projects by themselves, with every chat.
-- **Several chats at once:** background chats keep working, and you get a notification when one finishes.
+- **Several chats at once:** background chats keep working, and you get a notification when one finishes. Quiet hours hold notifications back until they end.
+- **Tasks:** one page for what needs you, what is being worked on and what is done, in every project.
+- **Quick replies:** when a reply ends in a short question, its answers show as buttons. A tap sends the words; it never approves a tool.
+- **Quick entry:** ⌥⇧Space (Alt+Shift+Space) opens a small box over any app that starts a chat. Change it or turn it off in **Settings › System**.
 - **Undo:** put back the files a turn changed, from the chat, with `/undo`, a shortcut or the changes panel.
 - **Stats:** streaks, a calendar of your year, when you work, badges, model by model and fun facts, in **Settings › Usage** or `/stats` in the terminal.
+</details>
+
+<details>
+<summary><b>Gemini plan and Claude Code</b></summary>
+
+These run the makers' own programs, unchanged, on your computer. They are not models for Nino's own agent, her helpers, bots or automations.
+
+- **Gemini plan:** install [Google Antigravity's command](https://antigravity.google/docs/getting-started?tab=cli), then pick **Gemini plan** in the model list (⌘/Ctrl+K). Nino starts `agy acp` and speaks the open [Agent Client Protocol](https://agentclientprotocol.com) with it. You sign in on Google's own page. The chat shows its messages, work and approvals, and its model, thinking and mode menus. Antigravity does the work and keeps its own rules, including what you always allow.
+- **Runs Claude Code:** **Settings › Models › Plans and accounts** opens your own [Claude Code](https://code.claude.com/docs/en/setup) in Nino's terminal, in the project's folder. Its sign-in and its approvals apply there, not Nino's, and Nino doesn't read it. Nino isn't made or endorsed by Anthropic.
+- **API keys** for Gemini and Claude work as before, in every kind of chat.
 </details>
 
 <details>
@@ -133,6 +147,7 @@ Instructions that run by themselves, on a timer or when new email arrives, each 
 - **Sending, per automation:** wait for your review (the default), or send automatically within per-run and per-day limits. Nothing goes to the blocklist.
 - **Disclose AI:** a button on drafts adds a disclosure line; the default is per automation and the text is editable.
 - **Chained actions:** when a run ends, notify you on the desktop, WhatsApp or iMessage, and start another automation.
+- **Morning brief:** off until you turn it on. A short note each day on what needs you, what got done and new mail. It uses the model you chose, so it counts toward that model's cost or limits.
 - **Templates:** customer follow-ups, replies to new customer emails, birthday greetings, a morning inbox digest.
 </details>
 
@@ -202,6 +217,7 @@ packages/core/          the engine: no UI, fully tested
   src/context/          system prompt, project instructions, compaction
   src/extensions/       user tools and slash commands
   src/mcp/              MCP client: connects servers, adapts their tools
+  src/acp/              chats run by another program over the Agent Client Protocol
   src/memory/           facts saved across chats
   src/media/            pictures, picture edits, speech and video (OpenAI, Google AI Studio, OpenRouter)
   src/settings/         the settings schema (zod) with defaults
