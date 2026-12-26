@@ -264,7 +264,10 @@ export class Automations {
     if (this.checking) return
     this.checking = true
     try {
-      const list = this.d.settings().schedules.filter((s) => s.enabled && s.trigger === 'mail' && s.mailTrigger.account && s.cwd.trim() && s.prompt.trim())
+      const { schedules, schedulesPaused } = this.d.settings()
+      // Mail that came while it was paused is old news afterwards.
+      if (schedulesPaused) return void (this.watch = {})
+      const list = schedules.filter((s) => s.enabled && !s.ended && s.trigger === 'mail' && s.mailTrigger.account && s.cwd.trim() && s.prompt.trim())
       const ids = new Set(list.map((s) => s.id))
       for (const id of Object.keys(this.watch)) if (!ids.has(id)) delete this.watch[id]
       for (const s of list) {

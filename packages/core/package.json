@@ -23,6 +23,8 @@
     "./media": "./src/media/types.ts",
     "./replies": "./src/replies.ts",
     "./tasks": "./src/sessions/tasks.ts",
+    "./automations": "./src/automations/plan.ts",
+    "./schedule": "./src/schedule/next.ts",
     "./ask-reasons": "./src/permissions/reasons.ts"
   },
   "scripts": {

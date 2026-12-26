@@ -21,7 +21,6 @@ export default {
   'shell.xari.missing': 'Эти ключи введите заново в настройках: {names}',
   'shell.xari.off': 'Автоматизации и связь с телефоном выключены, чтобы их не запускали оба приложения',
   'shell.xari.open': 'Открыть Nino',
-  'shell.auto.intro': 'Что выполнялось само и какие письма ждут вас.',
   'shell.rail.waiting': { one: '{count} чат ждёт вас', few: '{count} чата ждут вас', many: '{count} чатов ждут вас', other: '{count} чата ждут вас' },
   'shell.quick.placeholder': 'Что сделать Nino?',
   'shell.quick.project': 'Проект',
@@ -204,4 +203,5 @@ export default {
   'home.reportMore': 'Показать целиком',
   'home.reportLess': 'Свернуть',
   'shell.quick.inProject': 'Новый чат в {name}',
+  'shell.auto.intro': 'Скажите в чате, и всё настроено. Результат придёт в главный чат.',
 } satisfies Record<keyof typeof en, Message>

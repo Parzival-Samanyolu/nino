@@ -105,6 +105,8 @@ export type ToolDisplay =
   | { kind: 'diff'; path: string; patch: string; added: number; removed: number }
   | { kind: 'text'; text: string }
   | { kind: 'media'; media: 'image' | 'audio' | 'video'; path: string; mediaType: string; bytes: number; model: string; provider: string; cost: number | null; seconds?: number }
+  /** An automation set up or changed by saying so; the card shows it as it is now. */
+  | { kind: 'automation'; id: string; name: string; change: 'made' | 'changed' | 'removed' }
 
 export interface ToolResult {
   content: string

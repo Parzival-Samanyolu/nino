@@ -21,7 +21,6 @@ export default {
   'shell.xari.missing': 'Bu açarları Ayarlarda yenidən daxil edin: {names}',
   'shell.xari.off': 'Avtomatlaşdırmalar və telefon bağlantıları söndürülüb ki, iki tətbiq onları eyni anda işlətməsin',
   'shell.xari.open': 'Nino-nu aç',
-  'shell.auto.intro': 'Özü işləyənlər və sizi gözləyən məktublar.',
   'shell.rail.waiting': { one: '{count} söhbət sizi gözləyir', other: '{count} söhbət sizi gözləyir' },
   'shell.quick.placeholder': 'Nino nə etsin?',
   'shell.quick.project': 'Layihə',
@@ -204,4 +203,5 @@ export default {
   'home.reportMore': 'Hamısını göstər',
   'home.reportLess': 'Daha az göstər',
   'shell.quick.inProject': '{name} layihəsində yeni söhbət',
+  'shell.auto.intro': 'Söhbətdə deyin, qurulsun. Nəticə əsas söhbətdə deyilir.',
 } satisfies Record<keyof typeof en, Message>

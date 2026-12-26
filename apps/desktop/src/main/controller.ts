@@ -53,6 +53,12 @@ import {
   pricesDate,
   briefContext,
   ScheduleSchema,
+  automationTools,
+  quietUntil,
+  readRun,
+  runNote,
+  userAsked,
+  type AutomationHost,
   taskBoard,
   TERMINAL_PROGRAMS,
   AcpChat,
@@ -197,7 +203,7 @@ import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@
 import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView } from '../shared/ipc'
 import { LocalModels } from './local-models'
 import type { QuickState } from '../shared/quick'
-import { AppError, appName, systemLanguages, tm } from './i18n'
+import { AppError, appName, mainLanguage, systemLanguages, tm } from './i18n'
 import { log } from './logger'
 import type { KnownChild } from './resources'
 import { EDITION } from '../shared/edition'
@@ -425,8 +431,10 @@ export class AppController {
     this.scheduler = new Scheduler(
       path.join(dataDir, 'schedules.json'),
       () => this.settings.schedules,
-      (s, why, extra) => this.runScheduled(s, why, extra),
+      (s, why, extra) => (s.kind === 'reminder' ? this.remind(s, why) : this.runScheduled(s, why, extra)),
       () => this.pushState(),
+      () => this.settings.schedulesPaused,
+      (id, why) => void this.endAutomation(id, why).catch((e) => log.warn('automations', `Could not end an automation: ${(e as Error).message}`)),
     )
     this.automations = new Automations({
       dataDir,
@@ -617,7 +625,9 @@ export class AppController {
   async setSettingsFromWindow(next: unknown): Promise<AppState> {
     const { openWorkspaces, lastWorkspace, projectsMade } = this.settings.app
     const s = next as Settings
-    return this.setSettings({ ...s, projects: this.settings.projects, app: { ...s?.app, openWorkspaces, lastWorkspace, projectsMade } })
+    // So are automations: chats make them, and they end by themselves.
+    const { projects, schedules, schedulesPaused } = this.settings
+    return this.setSettings({ ...s, projects, schedules, schedulesPaused, app: { ...s?.app, openWorkspaces, lastWorkspace, projectsMade } })
   }
 
   /** `prune: false` skips deleting old chats when the retention setting changed (import, reset). */
@@ -633,7 +643,8 @@ export class AppController {
       await this.reloadExtensions()
     }
     if (JSON.stringify(prev.mcp) !== JSON.stringify(this.settings.mcp)) void this.mcp.sync(this.settings.mcp.servers)
-    if (JSON.stringify(prev.schedules) !== JSON.stringify(this.settings.schedules)) this.scheduler.arm()
+    if (prev.schedulesPaused !== this.settings.schedulesPaused || JSON.stringify(prev.schedules) !== JSON.stringify(this.settings.schedules)) this.scheduler.arm()
+    if (prev.schedulesPaused && !this.settings.schedulesPaused) this.scheduler.resume()
     if (JSON.stringify(prev.gateways.imessage) !== JSON.stringify(this.settings.gateways.imessage)) this.imessage.sync()
     if (JSON.stringify(prev.gateways.whatsapp) !== JSON.stringify(this.settings.gateways.whatsapp)) this.whatsapp.sync()
     if (opts.prune !== false && prev.sessions.retentionDays !== this.settings.sessions.retentionDays) this.pruneSessions()
@@ -1069,10 +1080,42 @@ export class AppController {
     }
   }
 
-  /** `base` plus read_settings / patch_settings when `session` is a chat that may have them. */
+  private automationHost(id: string): AutomationHost {
+    const chat = () => {
+      const s = this.talkOf(id)?.session
+      return s && !this.removed.has(id) && this.isLocalPrimaryChat(s.meta) && !s.meta.fromMain ? s : undefined
+    }
+    return {
+      allowed: () => !!chat(),
+      // What another program's agent has read isn't all known here, so its calls are always shown first.
+      asked: () => {
+        const s = chat()
+        return !!s && !this.externals.has(id) && userAsked(s.messages, !this.projectOf(s.meta))
+      },
+      list: () => this.settings.schedules,
+      paused: () => this.settings.schedulesPaused,
+      save: async (s) => void (await this.saveAutomation(s)),
+      remove: async (sid) => void (await this.removeAutomation(sid)),
+      run: (sid) => this.scheduler.runNow(sid),
+      accounts: () => this.automations.accounts().map(({ id, name, address }) => ({ id, name, address })),
+      folder: (project) => {
+        const p = project ? this.projectOf(chat()!.meta) : undefined
+        return p ? this.workDir(p) : this.looseDir()
+      },
+      quietUntil: (at) => quietUntil(this.settings.app.quietHours, at),
+    }
+  }
+
+  private looseDir(): string {
+    const dir = looseChatsDir(this.dataDir)
+    fs.mkdirSync(dir, { recursive: true })
+    return dir
+  }
+
+  /** `base` plus the tools for the app's settings and automations when `session` is a chat that may have them. */
   private withSettingsTools(session: SessionMeta, base: Tool[], schedule = false): Tool[] {
     if (schedule || !this.isLocalPrimaryChat(session)) return base
-    const own = [...settingsTools(this.settingsHost(session.id)), ...(session.main ? homeTools(this.homeHost(session.id)) : [])]
+    const own = [...settingsTools(this.settingsHost(session.id)), ...(session.fromMain ? [] : automationTools(this.automationHost(session.id))), ...(session.main ? homeTools(this.homeHost(session.id)) : [])]
     return [...base.filter((t) => !own.some((o) => o.name === t.name)), ...own]
   }
 
@@ -1263,6 +1306,59 @@ export class AppController {
     return this.setSettings({ ...this.settings, schedules })
   }
 
+  /** Saves an automation: a new one, or one that is there already. */
+  async saveAutomation(next: unknown): Promise<AppState> {
+    const s = ScheduleSchema.parse(next)
+    if (s.kind !== 'reminder' && !s.cwd.trim()) s.cwd = this.looseDir()
+    const { schedules } = this.settings
+    const state = await this.setSettings({ ...this.settings, schedules: schedules.some((x) => x.id === s.id) ? schedules.map((x) => (x.id === s.id ? s : x)) : [...schedules, s] })
+    this.pushState()
+    return state
+  }
+
+  async removeAutomation(id: string): Promise<AppState> {
+    const state = await this.setSettings({ ...this.settings, schedules: this.settings.schedules.filter((s) => s.id !== id) })
+    this.pushState()
+    return state
+  }
+
+  /** Stops everything from starting by itself, or lets it go on. */
+  async pauseAutomations(on: boolean): Promise<AppState> {
+    const state = await this.setSettings({ ...this.settings, schedulesPaused: on })
+    this.pushState()
+    return state
+  }
+
+  /** One ended by itself. It stays on the Automations page for a while, under what is over. */
+  private async endAutomation(id: string, why: 'done' | 'found' | 'over') {
+    const s = this.settings.schedules.find((x) => x.id === id)
+    if (!s || s.ended) return
+    const now = Date.now()
+    const schedules = this.settings.schedules.filter((x) => !x.ended || x.ended.at > now - 30 * 86_400_000).map((x) => (x.id === id ? { ...x, enabled: false, ended: { at: now, why } } : x))
+    await this.setSettings({ ...this.settings, schedules })
+    if (why === 'over' && s.kind === 'watch' && s.after.chat) await this.addToMain({ role: 'assistant', content: tm('main.automation.watchOver', { name: s.name }), auto: { id, name: s.name, runId: '' } })
+    this.pushState()
+  }
+
+  /** A reminder's time has come: its words are said in the main chat, with no model. */
+  private async remind(s: Schedule, why: RunTrigger) {
+    const late = why === 'time' && s.when.kind === 'once' && Date.now() - s.when.at > 5 * 60_000
+    const at = new Date(s.when.at)
+    const when = at.toLocaleString(mainLanguage(), { ...(at.toDateString() !== new Date().toDateString() && { weekday: 'long' }), hour: '2-digit', minute: '2-digit' })
+    const text = late ? `${s.prompt}\n\n${tm('main.automation.late', { when })}` : s.prompt
+    await this.addToMain({ role: 'assistant', content: text, auto: { id: s.id, name: s.name, runId: '' } })
+    this.count('feature.schedule_run')
+    await this.tellOutside(s, { sessionId: this.mainSession().meta.id, kind: 'finished', title: `⏰ ${s.name}`, body: s.prompt })
+  }
+
+  /** The note outside the app, as the automation says: on this computer, or a text to you. */
+  private async tellOutside(s: Schedule, n: BackgroundNotice) {
+    const how = s.after.notify
+    if (how === 'desktop') this.notify({ ...n, body: n.body.slice(0, 240) })
+    else if (how === 'whatsapp') await this.whatsapp.sendToSelf(`${n.title}\n${n.body}`)
+    else if (how === 'imessage') await this.imessage.sendToSelf(`${n.title}\n${n.body}`)
+  }
+
   private board() {
     const running = this.talks().filter((t) => t.running).map((t) => t.session.meta.id)
     return taskBoard({ chats: this.plainChats().map((m) => ({ ...m, projectId: this.projectOf(m)?.id })), running, awaiting: [...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId), questions: [...this.questions.values()].map((x) => x.sessionId), runs: this.automations.runs.list(), now: Date.now() })
@@ -1297,10 +1393,16 @@ export class AppController {
     const name = s.name.trim() || 'Automation'
     session.meta.title = s.brief ? name : `⏰ ${name}`
     if (s.brief) session.meta.brief = true
+    /** Its result is told in the main chat, so its own chat isn't listed. */
+    const tells = s.after.chat && !s.brief
+    if (tells) session.meta.auto = true
     // The folder's project shows the new chat.
     this.ensureProject(cwd)
     this.prune()
     if (s.brief) extra = [this.briefTasks(s), extra].filter(Boolean).join('\n\n')
+    const { runs } = this.automations
+    const before = runs.list().find((r) => r.automationId === s.id)
+    if (tells) extra = [extra, runNote(s, before ? { at: before.startedAt, told: runs.latest(s.id)?.summary ?? '' } : null)].filter(Boolean).join('\n\n')
     const run = this.automations.runs.start({ automationId: s.id, name, sessionId: session.meta.id, trigger: why })
     const talk = this.open(session, { tools: s.brief ? tools.filter((x) => x.readOnly) : tools, skills: ext.skills, schedule: s })
     this.count('feature.schedule_run')
@@ -1318,8 +1420,24 @@ export class AppController {
       this.unattended.delete(session.meta.id)
     }
     const last = [...session.messages].reverse().find((m) => m.role === 'assistant' && m.content.trim())
-    const summary = runSummary(last?.content ?? '')
-    this.automations.runs.finish(run.id, { status: error ? 'failed' : 'done', summary, error })
+    const said = tells ? readRun(last?.content ?? '') : { text: last?.content ?? '', found: false }
+    const found = !error && s.kind === 'watch' && said.found
+    if (found && !said.text) said.text = tm('main.automation.found', { name })
+    const nothing = tells && !error && !said.text && !run.drafts.length
+    runs.finish(run.id, { status: error ? 'failed' : 'done', summary: runSummary(said.text), error, nothing })
+    // Of the runs that found nothing only the latest is kept, so a watch doesn't fill the list.
+    for (const id of nothing ? runs.dropNothing(s.id, run.id) : []) {
+      this.discard(id)
+      this.store.delete(id)
+    }
+    if (tells) {
+      if (error) {
+        // A run that keeps failing (no network, no key) says so once.
+        if (before?.status !== 'failed') await this.addToMain(workMessage({ sessionId: session.meta.id, title: name, ok: false, report: error }))
+      } else if (said.text || run.drafts.length) await this.addToMain({ role: 'assistant', content: said.text || tm('main.notify.done'), auto: { id: s.id, name, runId: run.id } })
+      runs.markRead(run.id)
+      if (found) await this.endAutomation(s.id, 'found')
+    }
     // The brief is told in the main chat, by the character. Its own chat isn't listed.
     if (s.brief) {
       this.automations.runs.markRead(run.id)
@@ -1328,26 +1446,23 @@ export class AppController {
       await this.addToMain(text && !error ? { role: 'assistant', content: text, brief: true } : workMessage(work))
     }
     this.pushState()
-    await this.afterRun(s, run.id, session.meta.id, error).catch((e) => log.warn('automations', `After-run action failed: ${(e as Error).message}`))
+    await this.afterRun(s, run.id, session.meta.id, error, nothing ? null : tells ? said.text : undefined).catch((e) => log.warn('automations', `After-run action failed: ${(e as Error).message}`))
     if (error) throw new Error(error)
   }
 
   /** The chained actions once a run ends. */
-  private async afterRun(s: Schedule, runId: string, sessionId: string, error?: string) {
+  private async afterRun(s: Schedule, runId: string, sessionId: string, error?: string, /** What it told in the main chat; null = nothing, so nobody is told. */ told?: string | null) {
     const run = this.automations.runs.get(runId)
     if (!run) return
     const waiting = run.drafts.filter((d) => d.status === 'pending').length
     const sent = run.drafts.filter((d) => d.status === 'sent').length
     const title = s.brief ? run.name : `⏰ ${run.name}`
-    if (s.brief) sessionId = this.mainSession().meta.id
-    const lines = [error ? tm('main.automation.failed', { error }) : run.summary.slice(-300) || tm('main.notify.done')]
+    if (s.brief || told !== undefined) sessionId = this.mainSession().meta.id
+    const lines = [error ? tm('main.automation.failed', { error }) : (told ? told.replace(/[*_`#]+/g, '').slice(0, 300) : run.summary.slice(-300)) || tm('main.notify.done')]
     if (sent) lines.push(tm('main.automation.sent', { count: sent }))
     if (waiting) lines.push(tm('main.automation.waiting', { count: waiting }))
     const body = lines.join('\n')
-    const how = s.after.notify
-    if (how === 'desktop') this.notify({ sessionId, kind: error ? 'failed' : 'finished', title, body: body.slice(0, 240) })
-    else if (how === 'whatsapp') await this.whatsapp.sendToSelf(`${title}\n${body}`)
-    else if (how === 'imessage') await this.imessage.sendToSelf(`${title}\n${body}`)
+    if (told !== null) await this.tellOutside(s, { sessionId, kind: error ? 'failed' : 'finished', title, body })
     const next = s.after.runNext
     if (!error && next && next !== s.id) {
       const started = this.scheduler.trigger(next, 'chain', tm('main.automation.chainContext', { name: run.name, summary: run.summary || '—' }))
@@ -1817,7 +1932,7 @@ export class AppController {
 
   /** Every chat that shows in the sidebar's lists: no bot chats, no group chats, not the main chat. Newest first. */
   private plainChats(): SessionMeta[] {
-    return this.sessionMetas().filter((m) => !this.inBotsTab(m) && !m.lobbyId && !m.main && !m.brief)
+    return this.sessionMetas().filter((m) => !this.inBotsTab(m) && !m.lobbyId && !m.main && !m.brief && !m.auto)
   }
 
   /** The saved chats of the project `meta` is in (for a chat with no project: the ones in its folder). */

@@ -21,7 +21,6 @@ export default {
   'shell.xari.missing': 'Enter these keys again in Settings: {names}',
   'shell.xari.off': 'Automations and phone links are turned off, so both apps don’t run them',
   'shell.xari.open': 'Open Nino',
-  'shell.auto.intro': 'What ran by itself, and the emails that wait for you.',
   'shell.rail.waiting': { one: '{count} chat needs you', other: '{count} chats need you' },
   'shell.quick.placeholder': 'What should Nino do?',
   'shell.quick.project': 'Project',
@@ -204,4 +203,5 @@ export default {
   'home.reportMore': 'Show all of it',
   'home.reportLess': 'Show less',
   'shell.quick.inProject': 'New chat in {name}',
+  'shell.auto.intro': 'Say it in a chat and it’s set. What comes out is told in the main chat.',
 } as const satisfies Record<string, Message>

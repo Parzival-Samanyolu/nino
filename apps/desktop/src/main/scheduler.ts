@@ -25,6 +25,10 @@ export class Scheduler {
     private readonly schedules: () => Schedule[],
     private readonly run: (s: Schedule, why: RunTrigger, extra?: string) => Promise<void>,
     private readonly onChange: () => void,
+    /** Everything is paused: nothing starts by itself. */
+    private readonly paused: () => boolean,
+    /** One ended by itself: it ran its one time, or its last day is over. */
+    private readonly onEnd: (id: string, why: 'done' | 'over') => void,
   ) {
     this.state = this.load()
   }
@@ -49,12 +53,19 @@ export class Scheduler {
   }
 
   private ready(s: Schedule): boolean {
-    return !!(s.cwd.trim() && s.prompt.trim())
+    // A reminder is only said, so it needs no folder.
+    return !!((s.kind === 'reminder' || s.cwd.trim()) && s.prompt.trim())
   }
 
   /** Schedules the timer runs: mail-triggered ones start on new mail instead. */
   private runnable(): Schedule[] {
-    return this.schedules().filter((s) => s.enabled && s.trigger !== 'mail' && this.ready(s))
+    if (this.paused()) return []
+    return this.schedules().filter((s) => s.enabled && !s.ended && s.trigger !== 'mail' && this.ready(s))
+  }
+
+  /** Those whose last day is over, the mail-triggered ones too. */
+  private over(now: number): Schedule[] {
+    return this.schedules().filter((s) => s.enabled && !s.ended && s.until != null && s.until <= now && !this.running.has(s.id))
   }
 
   /** Recomputes next runs for new or changed schedules and arms the timer for the soonest. */
@@ -87,17 +98,28 @@ export class Scheduler {
     this.rearm(now)
   }
 
+  /** After a pause: what was to happen once in the meantime happens now. The rest goes on with its next time. */
+  resume(now = Date.now()) {
+    for (const s of this.runnable()) {
+      const st = this.state[s.id]
+      if (s.when.kind === 'once' && st && missedRun(s.when, st.lastRunAt ?? st.since, now)) this.start(s, now)
+    }
+  }
+
   private rearm(now = Date.now()) {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
-    if (this.disposed || !this.next.size) return
-    const soonest = Math.min(...[...this.next.values()].map((n) => n.at))
+    if (this.disposed) return
+    const ends = this.schedules().flatMap((s) => (s.enabled && !s.ended && s.until != null ? [s.until] : []))
+    const soonest = Math.min(...[...this.next.values()].map((n) => n.at), ...ends)
+    if (!Number.isFinite(soonest)) return
     this.timer = setTimeout(() => this.tick(), Math.min(MAX_WAIT, Math.max(0, soonest - now)))
   }
 
   private tick() {
     this.timer = null
     const now = Date.now()
+    for (const s of this.over(now)) this.onEnd(s.id, 'over')
     for (const s of this.runnable()) {
       const n = this.next.get(s.id)
       if (n && n.at <= now) this.start(s, now)
@@ -107,8 +129,14 @@ export class Scheduler {
 
   /** At launch: one run for each schedule that missed a run while the app was closed. */
   catchUp(now = Date.now()) {
+    for (const s of this.over(now)) this.onEnd(s.id, 'over')
     for (const s of this.runnable()) {
       const st = this.state[s.id]
+      // Cut off in its one run when the app closed.
+      if (s.when.kind === 'once' && st?.lastRunAt && st.lastRunAt >= s.when.at) {
+        this.onEnd(s.id, 'done')
+        continue
+      }
       if (st && missedRun(s.when, st.lastRunAt ?? st.since, now)) this.start(s, now)
     }
     this.rearm()
@@ -123,7 +151,7 @@ export class Scheduler {
     const s = this.schedules().find((x) => x.id === id)
     if (!s || !this.ready(s)) return false
     // A chain or new mail doesn't start a turned-off automation; Run now does.
-    if (why !== 'manual' && !s.enabled) return false
+    if (why !== 'manual' && (!s.enabled || s.ended || this.paused())) return false
     return this.start(s, Date.now(), why, extra)
   }
 
@@ -146,6 +174,8 @@ export class Scheduler {
       })
       .finally(() => {
         this.running.delete(s.id)
+        // Its one time has come; trying it out before then doesn't use it up.
+        if (s.when.kind === 'once' && s.trigger !== 'mail' && s.enabled && now >= s.when.at) this.onEnd(s.id, 'done')
         this.onChange()
       })
     return true
@@ -155,7 +185,7 @@ export class Scheduler {
     return this.schedules().map((s) => ({
       id: s.id,
       lastRun: this.state[s.id]?.lastRunAt ?? null,
-      nextRun: this.next.get(s.id)?.at ?? null,
+      nextRun: Number.isFinite(this.next.get(s.id)?.at) ? this.next.get(s.id)!.at : null,
       running: this.running.has(s.id),
       error: this.state[s.id]?.error ?? null,
     }))

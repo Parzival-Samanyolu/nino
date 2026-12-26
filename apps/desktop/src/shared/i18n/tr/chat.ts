@@ -345,4 +345,7 @@ export default {
   'chat.picker.freeTierHint': 'Faturalandırma açıkken geçerli fiyat. Ücretsiz katmandaki bir anahtar ödeme yapmaz.',
   'chat.statusbar.costUnknown': 'maliyet bilinmiyor',
   'chat.statusbar.planWorth': 'Planınızda: API fiyatlarıyla ≈ {value}, faturalanmaz',
+  'chat.tool.setAutomation': 'Otomasyon kuruyor',
+  'chat.tool.listAutomations': 'Otomasyonlarınıza baktı',
+  'chat.tool.removeAutomation': 'Otomasyon kaldırıyor',
 } satisfies Record<keyof typeof en, Message>

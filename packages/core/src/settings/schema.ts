@@ -274,15 +274,30 @@ export const ScheduleSchema = z.object({
   prompt: z.string().default(''),
   when: z
     .object({
-      kind: z.enum(['daily', 'weekly', 'interval']).default('daily'),
-      /** "HH:MM", local time (daily, weekly). Not validated here so one bad value can't drop every schedule. */
+      kind: z.enum(['daily', 'weekly', 'monthly', 'interval', 'once']).default('daily'),
+      /** "HH:MM", local time (daily, weekly, monthly). Not validated here so one bad value can't drop every schedule. */
       time: z.string().default('09:00'),
       /** 0 = Sunday … 6 = Saturday (weekly). */
       weekday: z.number().int().min(0).max(6).default(1),
+      /** Several days a week (weekly); empty = just `weekday`. */
+      days: z.array(z.number().int().min(0).max(6)).default([]),
+      /** Day of the month (monthly); a shorter month runs on its last day. */
+      day: z.number().int().min(1).max(31).default(1),
       /** Hours between runs (interval). */
       hours: z.number().positive().default(24),
+      /** The one moment it runs, ms since epoch (once). */
+      at: z.number().nonnegative().default(0),
     })
     .prefault({}),
+  /**
+   * task: the prompt goes to the model. reminder: the prompt is said as it is, with no model.
+   * watch: the model looks for what the prompt says, and it ends once that was found.
+   */
+  kind: z.enum(['task', 'reminder', 'watch']).default('task'),
+  /** Ends by itself then (ms since epoch); null = goes on. */
+  until: z.number().nullable().default(null),
+  /** It ended by itself: it ran its one time, found what it looked for, or its time was over. */
+  ended: z.object({ at: z.number(), why: z.enum(['done', 'found', 'over']) }).nullable().default(null),
   /** null = the default model. */
   model: ModelRefSchema.nullable().default(null),
   /** The permission mode its chats run in. auto lets it run unattended; destructive commands and writes outside the folder still ask. */
@@ -321,6 +336,8 @@ export const ScheduleSchema = z.object({
     .object({
       /** Where the run's summary goes: a desktop notification, a WhatsApp or iMessage text to you, or nowhere. */
       notify: z.enum(['none', 'desktop', 'whatsapp', 'imessage']).default('desktop'),
+      /** The result is told in the main chat, and a run that found nothing new says nothing anywhere. */
+      chat: z.boolean().default(false),
       /** Another automation's id to start when this run finishes without an error ('' = none). */
       runNext: z.string().default(''),
     })
@@ -698,6 +715,8 @@ export const SettingsSchema = z.object({
     .prefault({}),
 
   schedules: z.array(ScheduleSchema).default([]),
+  /** Nothing starts by itself; Run now still works. */
+  schedulesPaused: z.boolean().default(false),
 
   /** Email accounts for automations and the mail tools. */
   mail: z

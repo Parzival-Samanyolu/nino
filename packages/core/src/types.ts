@@ -37,6 +37,8 @@ export type ChatMessage =
       moa?: MixtureInfo
       /** The morning brief, told in the main chat. */
       brief?: boolean
+      /** What an automation's run (or a reminder) had to say, told in the main chat. */
+      auto?: { id: string; name: string; runId: string }
       /** Lobbies: the bot that said this (its name when it spoke, in case it's deleted later). */
       speaker?: { id: string; name: string }
     }

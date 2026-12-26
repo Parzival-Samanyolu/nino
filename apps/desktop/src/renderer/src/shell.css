@@ -2274,3 +2274,256 @@ input[type='time'] {
     margin-top: 10px;
   }
 }
+
+/* ---------- automations: the page, the cards in chats, the form ---------- */
+.auto-say {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 18px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--panel);
+}
+.auto-say:focus-within {
+  border-color: var(--text);
+}
+.auto-say input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  font-size: 15px;
+}
+.auto-say .send {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+}
+.auto-say .send:disabled {
+  opacity: 0.3;
+}
+.quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quick-chips .chip {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 13px;
+  text-align: left;
+  white-space: normal;
+}
+.auto-starters {
+  margin-top: -14px;
+}
+.auto-paused {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.auto-paused .btn {
+  margin-left: auto;
+}
+.autos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.auto-item + .auto-item {
+  border-top: 1px solid var(--border);
+}
+.auto-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 16px;
+}
+.auto-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0 13px 16px;
+  text-align: left;
+}
+.auto-item.off .auto-open {
+  opacity: 0.6;
+}
+.auto-line .icon-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.auto-line .icon-btn:hover:not(:disabled) {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.auto-line .icon-btn:disabled {
+  opacity: 0.35;
+}
+.auto-more {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 16px 60px;
+}
+.auto-words {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.auto-more p {
+  margin: 0;
+}
+.auto-more-acts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.auto-runs.plain {
+  margin: 0 -10px;
+}
+.auto-runs.plain .auto-run {
+  padding: 8px 10px;
+}
+.auto-runs.plain .auto-run-name {
+  flex: none;
+}
+.auto-fold {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.auto-fold h2 {
+  color: var(--text);
+}
+.auto-card {
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.auto-card > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.auto-card.off > header .project-chat-text,
+.auto-card.off > .auto-words {
+  opacity: 0.6;
+}
+.auto-card > .auto-words {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding-left: 42px;
+}
+.auto-card > footer {
+  display: flex;
+  gap: 16px;
+  padding-left: 42px;
+}
+.auto-card.gone {
+  flex-direction: row;
+  align-items: center;
+  align-self: flex-start;
+  padding: 8px 14px;
+}
+.approval .auto-card {
+  max-width: none;
+  background: none;
+}
+.approval .auto-card > .auto-words {
+  -webkit-line-clamp: 10;
+}
+.brief-mark.as-link {
+  align-self: flex-start;
+}
+.brief-mark.as-link:hover {
+  color: var(--text);
+}
+.dialog.auto-editor {
+  width: min(620px, 94vw);
+  max-height: 88vh;
+  gap: 14px;
+}
+.auto-editor-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  margin: 0 -20px;
+  padding: 2px 20px;
+  overflow-y: auto;
+}
+.auto-editor-body > .segmented {
+  align-self: flex-start;
+}
+.auto-editor-body > p {
+  margin: -8px 0 0;
+}
+.auto-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auto-field > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.auto-field > :is(input, textarea) {
+  width: 100%;
+}
+.auto-field .inline.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.day-chips {
+  display: flex;
+  gap: 4px;
+}
+.day-chips button {
+  min-width: 40px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.day-chips button.on {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+@media (max-width: 760px) {
+  .auto-more,
+  .auto-card > :is(.auto-words, footer) {
+    padding-left: 16px;
+  }
+}

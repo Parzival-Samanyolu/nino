@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { AUTOMATION_TOOLS } from '../automations/tools.js'
 import { MEDIA_TOOLS } from '../tools/media.js'
 import type { Tool, ToolResult } from '../tools/types.js'
 import type { AcpToolServer } from './chat.js'
@@ -13,7 +14,7 @@ import type { AcpToolServer } from './chat.js'
 export const OWN_SERVER = 'nino'
 
 /** What a program can't do by itself, or does without what the app knows. */
-export const LENT_TOOLS: ReadonlySet<string> = new Set(['remember', 'forget', 'session_search', 'ask_user', 'mail_search', 'mail_read', 'mail_draft', 'notes_search', 'notes_read', 'read_settings', 'patch_settings', 'skill', 'save_skill', ...MEDIA_TOOLS, 'overview', 'read_chat', 'start_work', 'message_work', 'stop_work'])
+export const LENT_TOOLS: ReadonlySet<string> = new Set(['remember', 'forget', 'session_search', 'ask_user', 'mail_search', 'mail_read', 'mail_draft', 'notes_search', 'notes_read', 'read_settings', 'patch_settings', 'skill', 'save_skill', ...MEDIA_TOOLS, 'overview', 'read_chat', 'start_work', 'message_work', 'stop_work', ...AUTOMATION_TOOLS])
 
 export interface LentTools {
   list(): Tool[]

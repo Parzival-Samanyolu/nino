@@ -37,6 +37,8 @@ export interface SessionMeta {
   fromMain?: boolean
   /** A morning brief's own run. The brief itself is told in the main chat, so this isn't listed. */
   brief?: boolean
+  /** A run of an automation that tells its result in the main chat; it isn't listed either. */
+  auto?: boolean
   /** What you chose of that program's settings for this chat. */
   acpOptions?: Record<string, string>
   /** When you started a new gateway chat (/new): this one stays in history and gets no more messages. */

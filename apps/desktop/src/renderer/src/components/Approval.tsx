@@ -2,6 +2,7 @@ import { ASK_REASON } from '@harness/core/ask-reasons'
 import { useEffect, useRef, useState } from 'react'
 import type { PermissionAnswer, PermissionRequest } from '../../../shared/ipc'
 import { useT } from '../lib/i18n'
+import { AutomationPreview } from './AutomationCard'
 import { rich } from '../lib/rich'
 
 /** Reasons that only repeat what the title says; the others (outside the folder, can't be undone) show. */
@@ -47,7 +48,7 @@ export function Approval({ request, who, onAnswer }: Props) {
   }
 
   return (
-    <div className={`approval${oneTime ? ' destructive' : ''}`} role="group" aria-label={t('chat.approval.group', { tool: request.tool })} onKeyDown={onKeyDown}>
+    <div className={`approval${oneTime && !/_automation$/.test(request.tool) ? ' destructive' : ''}`} role="group" aria-label={t('chat.approval.group', { tool: request.tool })} onKeyDown={onKeyDown}>
       <div className="approval-top">
         <div className="approval-q">
           <b>{wants(t, who, request)}</b>
@@ -63,11 +64,11 @@ export function Approval({ request, who, onAnswer }: Props) {
             </button>
           )}
           <button ref={allowRef} className="btn primary" title="↵" onClick={() => onAnswer({ type: 'allow' })}>
-            {t('common.allow')}
+            {t(request.tool === 'set_automation' ? 'auto.ask.yes' : request.tool === 'remove_automation' ? 'common.remove' : 'common.allow')}
           </button>
         </div>
       </div>
-      {!PLAIN.has(why) && <p className="approval-why">{why}</p>}
+      {!PLAIN.has(why) && <p className="approval-why">{request.tool === 'set_automation' || request.tool === 'remove_automation' ? t('auto.ask.why') : why}</p>}
       {!bash && <Preview tool={request.tool} input={input} subject={request.subject} />}
       <div className="approval-foot muted small">
         {!oneTime && <span>{by ? t('shell.approval.alwaysBy', { name: by, rule: request.suggestedRule }) : rich(t('shell.approval.alwaysCovers'), { rule: <code>{request.suggestedRule}</code> })}</span>}
@@ -102,6 +103,8 @@ function wants(t: ReturnType<typeof useT>['t'], who: string, { tool, subject }: 
   if (tool === 'bash') return t('shell.approval.run', { name: who })
   if (tool === 'edit_file' || tool === 'write_file') return t('shell.approval.edit', { name: who, file })
   if (tool === 'read_file') return t('shell.approval.read', { name: who, file })
+  if (tool === 'set_automation') return t('auto.ask.set', { name: who })
+  if (tool === 'remove_automation') return t('auto.ask.remove', { name: who })
   return t('shell.approval.use', { name: who, tool })
 }
 
@@ -128,6 +131,7 @@ function Preview({ tool, input, subject }: { tool: string; input: Record<string,
           ))}
       </pre>
     )
+  if (tool === 'set_automation' || tool === 'remove_automation') return <AutomationPreview input={input} name={subject} />
   if (tool === 'write_file') return <pre className="approval-preview">{String(input.content).slice(0, 4000)}</pre>
   return <pre className="approval-preview">{JSON.stringify(input, null, 2)}</pre>
 }

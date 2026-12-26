@@ -1,339 +1,48 @@
 import { useState } from 'react'
 import { MAIL_PRESETS, mailPreset } from '@harness/core/mail-presets'
 import type { Settings } from '../../../../../shared/ipc'
-import type { MessageKey } from '../../../../../shared/i18n/catalog'
 import { api } from '../../../lib/api'
+import { openAutomations } from '../../../lib/automations'
 import { modelLabel } from '../../../lib/format'
-import { useFormat, useT } from '../../../lib/i18n'
-import { ListField, NumberField, Row, Section, Select, TextField, Toggle } from '../../fields'
-import { ModelPicker } from '../../ModelPicker'
+import { useT } from '../../../lib/i18n'
+import { ListField, NumberField, Row, Section, TextField, Toggle } from '../../fields'
 import { SecretInput, type PageProps } from '../common'
 
-type T = ReturnType<typeof useT>['t']
-type Automation = Settings['schedules'][number]
 type MailAccount = Settings['mail']['accounts'][number]
 type NotesSource = Settings['notes']['sources'][number]
 
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
 
-// ---------------------------------------------------------------- templates
-
-/** Ready-made automations. The prompt is written in the UI language; the model reads any. */
-const TEMPLATES = ['blank', 'followUps', 'replyNew', 'greetings', 'digest'] as const
-type Template = (typeof TEMPLATES)[number]
-
-function fromTemplate(tpl: Template, t: T, cwd: string): Automation {
-  const base: Automation = {
-    id: newId('sch'),
-    name: t(`settings.auto.tpl.${tpl}.name` as MessageKey),
-    enabled: true,
-    brief: false,
-    cwd,
-    prompt: tpl === 'blank' ? '' : t(`settings.auto.tpl.${tpl}.prompt` as MessageKey),
-    when: { kind: 'daily', time: '09:00', weekday: 1, hours: 24 },
-    model: null,
-    mode: 'ask',
-    trigger: 'time',
-    mailTrigger: { account: '', folder: 'INBOX', from: '', everyMinutes: 5 },
-    mailAccounts: [],
-    notes: [],
-    send: { mode: 'review', maxPerRun: 10, maxPerDay: 50, discloseAi: false },
-    after: { notify: 'desktop', runNext: '' },
-  }
-  if (tpl === 'replyNew') base.trigger = 'mail'
-  if (tpl === 'greetings') base.when.time = '08:00'
-  if (tpl === 'digest') {
-    base.when.time = '08:30'
-    base.after.notify = 'whatsapp'
-  }
-  return base
-}
-
 // ---------------------------------------------------------------- Automations
 
-const frequencies = (t: T) =>
-  [
-    { value: 'daily', label: t('settings.data.everyDay') },
-    { value: 'weekly', label: t('settings.data.everyWeek') },
-    { value: 'interval', label: t('settings.data.everyFewHours') },
-  ] as const
-
-const scheduleModes = (t: T) =>
-  [
-    { value: 'ask', label: t('chat.mode.ask') },
-    { value: 'acceptEdits', label: t('chat.mode.acceptEdits') },
-    { value: 'auto', label: t('chat.mode.auto') },
-  ] as const
-
-/** Weekday names in the UI language, Sunday first (`when.weekday` is 0–6 from Sunday). */
-function weekdays(lang: string) {
-  const name = new Intl.DateTimeFormat(lang, { weekday: 'long' })
-  // 1 January 2023 was a Sunday.
-  return Array.from({ length: 7 }, (_, i) => {
-    const label = name.format(new Date(2023, 0, 1 + i))
-    return { value: String(i), label: label.charAt(0).toLocaleUpperCase(lang) + label.slice(1) }
-  })
-}
-
-export function AutomationsPage({ app, save, onState, onError, go }: PageProps) {
-  const { t, lang } = useT()
-  const fmt = useFormat()
-  const when = (ts: number | null) => (ts == null ? '—' : fmt.date(ts, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))
+/** The morning brief, and the way to the page where the rest are. */
+export function AutomationsPage({ app, onState, onError, close }: PageProps) {
+  const { t } = useT()
   const list = app.settings.schedules
-  const accounts = app.settings.mail.accounts
-  const sources = app.settings.notes.sources
-  const status = new Map(app.schedules.map((s) => [s.id, s]))
-  const [picking, setPicking] = useState<number | null>(null)
-  const [template, setTemplate] = useState<Template>('blank')
-  const update = (i: number, fn: (s: Automation) => void) => save((st) => (fn(st.schedules[i]), st))
-  const add = () => save((st) => (st.schedules.push(fromTemplate(template, t, app.workspace ?? '')), st))
-  const pickFolder = (i: number) => api.schedules.pickFolder().then((dir) => dir && update(i, (s) => (s.cwd = dir)), onError)
-  const toggleIn = (arr: string[], id: string) => (arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id])
-  const days = weekdays(lang)
-  const notifyOptions = [
-    { value: 'desktop', label: t('settings.auto.notifyDesktop') },
-    { value: 'whatsapp', label: 'WhatsApp' },
-    ...(app.platform === 'darwin' ? [{ value: 'imessage', label: 'iMessage' }] : []),
-    { value: 'none', label: t('settings.auto.notifyNone') },
-  ] as { value: Automation['after']['notify']; label: string }[]
   const brief = list.find((s) => s.brief)
   const [briefTime, setBriefTime] = useState('08:00')
   const briefModel = brief?.model ?? app.settings.models.default
+  const on = list.filter((s) => !s.brief && s.enabled && !s.ended).length
   return (
-    <>
-      <Section>
-        <Row label={t('settings.auto.brief')} hint={t('settings.auto.briefHint', { time: brief?.when.time ?? '08:00', model: modelLabel(briefModel.modelId) })}>
-          <span className="inline">
-            <input type="time" value={brief?.when.time ?? briefTime} aria-label={t('home.brief.time')} onChange={(e) => (setBriefTime(e.target.value || '08:00'), brief && void api.schedules.setBrief(brief.enabled, e.target.value || '08:00').then(onState, onError))} />
-            <Toggle label={t('settings.auto.brief')} value={!!brief?.enabled} onChange={(v) => void api.schedules.setBrief(v, brief?.when.time ?? briefTime).then(onState, onError)} />
-          </span>
-        </Row>
-        {(!accounts.length || !sources.length) && (
-          <div className="notice small">
-            {!accounts.length && (
-              <div>
-                {t('settings.auto.noAccountsYet')}{' '}
-                <button className="link small" onClick={() => go('tools.mail')}>
-                  {t('settings.auto.addMailAccount')}
-                </button>
-              </div>
-            )}
-            {!sources.length && (
-              <div>
-                {t('settings.auto.noNotesYet')}{' '}
-                <button className="link small" onClick={() => go('automations.notes')}>
-                  {t('settings.auto.addNotes')}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-        {list.length === 0 && (
-          <div className="empty-box">
-            <b>{t('settings.auto.none')}</b>
-            <span className="muted small">{t('settings.auto.noneHint')}</span>
-          </div>
-        )}
-        {list.map((sch, i) => {
-          const st = status.get(sch.id)
-          const isMail = sch.trigger === 'mail'
-          const missing = !sch.cwd.trim()
-            ? t('settings.data.chooseFolder')
-            : !sch.prompt.trim()
-              ? t('settings.data.writePrompt')
-              : isMail && !sch.mailTrigger.account
-                ? t('settings.auto.chooseTriggerAccount')
-                : null
-          const lastRun = st?.lastRun ? t('settings.data.lastRunAt', { when: when(st.lastRun), ago: Date.now() - st.lastRun < 60_000 ? t('settings.data.justNow') : t('settings.data.timeAgo', { time: fmt.ago(st.lastRun) }) }) : t('settings.data.never')
-          const nextRun = !sch.enabled || missing ? t('settings.data.nextRunOff') : isMail ? t('settings.auto.onNewMail') : when(st?.nextRun ?? null)
-          const others = list.filter((x) => x.id !== sch.id)
-          return (
-            <div key={sch.id} className="provider-card schedule">
-              <div className="provider-head">
-                <Toggle label={t('settings.data.enableSchedule', { name: sch.name })} value={sch.enabled} onChange={(v) => update(i, (s) => (s.enabled = v))} />
-                <b>{sch.name || t('settings.data.schedule')}</b>
-                {st?.running && (
-                  <span className="badge ok" role="status">
-                    {t('settings.data.running')}
-                  </span>
-                )}
-                <div className="spacer" />
-                <button className="btn ghost" disabled={!!missing || st?.running} onClick={() => api.schedules.runNow(sch.id).then(onState, onError)}>
-                  {t('settings.data.runNow')}
-                </button>
-                <button
-                  className="link danger small"
-                  onClick={() => confirm(sch.name ? t('settings.data.removeScheduleConfirm', { name: sch.name }) : t('settings.data.removeThisScheduleConfirm')) && save((x) => ((x.schedules = x.schedules.filter((y) => y.id !== sch.id)), x))}
-                >
-                  {t('common.remove')}
-                </button>
-              </div>
-              <div className="muted small schedule-times">
-                {t('settings.data.lastRun', { when: lastRun })} · {t('settings.data.nextRun', { when: nextRun })}
-              </div>
-              {missing && <div className="small warn">{missing}</div>}
-              {st?.error && <div className="notice notice-error small">{t('settings.data.lastRunFailed', { error: st.error })}</div>}
-              <Row label={t('settings.data.name')} labelFor={`sch-name-${sch.id}`} search="">
-                <TextField label={t('settings.data.name')} id={`sch-name-${sch.id}`} value={sch.name} onChange={(v) => update(i, (s) => (s.name = v))} />
-              </Row>
-              <Row label={t('settings.data.folder')} hint={t('settings.data.folderHint')} search="">
-                <div className="inline">
-                  <span className="mono small schedule-path" title={sch.cwd}>
-                    {sch.cwd || t('common.none')}
-                  </span>
-                  <button className="btn" onClick={() => pickFolder(i)}>
-                    {t('settings.parts.choose')}
-                  </button>
-                </div>
-              </Row>
-              <Row label={t('settings.auto.instructions')} hint={t('settings.auto.instructionsHint')} wide search="">
-                <TextField label={t('settings.auto.instructions')} multiline rows={6} value={sch.prompt} placeholder={t('settings.data.promptPlaceholder')} onChange={(v) => update(i, (s) => (s.prompt = v))} />
-              </Row>
-              <Row label={t('settings.auto.starts')} search="">
-                <Select
-                  label={t('settings.auto.starts')}
-                  value={sch.trigger}
-                  options={[
-                    { value: 'time', label: t('settings.auto.startsTime') },
-                    { value: 'mail', label: t('settings.auto.startsMail') },
-                  ]}
-                  onChange={(v) => update(i, (s) => (s.trigger = v))}
-                />
-              </Row>
-              {!isMail ? (
-                <Row label={t('settings.data.frequency')} search="">
-                  <div className="inline">
-                    <Select label={t('settings.data.frequency')} value={sch.when.kind} options={[...frequencies(t)]} onChange={(v) => update(i, (s) => (s.when.kind = v))} />
-                    {sch.when.kind === 'weekly' && <Select label={t('settings.data.weekday')} value={String(sch.when.weekday)} options={days} onChange={(v) => update(i, (s) => (s.when.weekday = Number(v)))} />}
-                    {sch.when.kind !== 'interval' ? (
-                      <input type="time" aria-label={t('settings.data.time')} value={sch.when.time} onChange={(e) => e.target.value && update(i, (s) => (s.when.time = e.target.value))} />
-                    ) : (
-                      <IntervalField hours={sch.when.hours} onChange={(h) => update(i, (s) => (s.when.hours = h))} />
-                    )}
-                  </div>
-                </Row>
-              ) : (
-                <Row label={t('settings.auto.watch')} hint={t('settings.auto.watchHint')} search="">
-                  <div className="inline">
-                    <Select
-                      label={t('settings.auto.watchAccount')}
-                      value={sch.mailTrigger.account}
-                      options={[{ value: '', label: t('settings.auto.pickAccount') }, ...accounts.map((a) => ({ value: a.id, label: a.address || a.name }))]}
-                      onChange={(v) => update(i, (s) => (s.mailTrigger.account = v))}
-                    />
-                    <TextField label={t('settings.auto.watchFolder')} value={sch.mailTrigger.folder} placeholder="INBOX" onChange={(v) => update(i, (s) => (s.mailTrigger.folder = v.trim() || 'INBOX'))} />
-                    <TextField label={t('settings.auto.watchFrom')} value={sch.mailTrigger.from} placeholder={t('settings.auto.watchFromPlaceholder')} onChange={(v) => update(i, (s) => (s.mailTrigger.from = v))} />
-                    <NumberField label={t('settings.auto.everyMinutes')} value={sch.mailTrigger.everyMinutes} min={1} max={1440} suffix={t('settings.auto.minutesSuffix')} onChange={(v) => v && update(i, (s) => (s.mailTrigger.everyMinutes = v))} />
-                  </div>
-                </Row>
-              )}
-              <Row label={t('settings.auto.mailAccounts')} hint={accounts.length ? t('settings.auto.allWhenNone') : t('settings.auto.noAccountsYet')} wide search="">
-                <div className="choice-chips">
-                  {accounts.map((a) => (
-                    <label key={a.id} className={`choice-chip ${sch.mailAccounts.includes(a.id) ? 'on' : ''}`}>
-                      <input type="checkbox" checked={sch.mailAccounts.includes(a.id)} onChange={() => update(i, (s) => (s.mailAccounts = toggleIn(s.mailAccounts, a.id)))} />
-                      {a.address || a.name}
-                    </label>
-                  ))}
-                </div>
-              </Row>
-              <Row label={t('settings.auto.notes')} hint={sources.length ? t('settings.auto.allWhenNone') : t('settings.auto.noNotesYet')} wide search="">
-                <div className="choice-chips">
-                  {sources.map((n) => (
-                    <label key={n.id} className={`choice-chip ${sch.notes.includes(n.id) ? 'on' : ''}`}>
-                      <input type="checkbox" checked={sch.notes.includes(n.id)} onChange={() => update(i, (s) => (s.notes = toggleIn(s.notes, n.id)))} />
-                      {n.name}
-                    </label>
-                  ))}
-                </div>
-              </Row>
-              <Row label={t('settings.auto.emails')} hint={sch.send.mode === 'auto' ? t('settings.auto.sendAutoHint') : t('settings.auto.sendReviewHint')} search="">
-                <Select
-                  label={t('settings.auto.emails')}
-                  value={sch.send.mode}
-                  options={[
-                    { value: 'review', label: t('settings.auto.sendReview') },
-                    { value: 'auto', label: t('settings.auto.sendAuto') },
-                  ]}
-                  onChange={(v) => {
-                    if (v === 'auto' && !confirm(t('settings.auto.sendAutoConfirm', { name: sch.name }))) return
-                    update(i, (s) => (s.send.mode = v))
-                  }}
-                />
-              </Row>
-              <Row label={t('settings.auto.discloseAi')} hint={t('settings.auto.discloseAiHint', { text: app.settings.mail.aiDisclosure.trim() })} search="">
-                <Toggle label={t('settings.auto.discloseAi')} value={sch.send.discloseAi} onChange={(v) => update(i, (s) => (s.send.discloseAi = v))} />
-              </Row>
-              {sch.send.mode === 'auto' && (
-                <Row label={t('settings.auto.limits')} hint={t('settings.auto.limitsHint')} search="">
-                  <div className="inline">
-                    <NumberField label={t('settings.auto.maxPerRun')} value={sch.send.maxPerRun} min={1} max={500} suffix={t('settings.auto.perRun')} onChange={(v) => v && update(i, (s) => (s.send.maxPerRun = v))} />
-                    <NumberField label={t('settings.auto.maxPerDay')} value={sch.send.maxPerDay} min={1} max={2000} suffix={t('settings.auto.perDay')} onChange={(v) => v && update(i, (s) => (s.send.maxPerDay = v))} />
-                  </div>
-                </Row>
-              )}
-              <Row label={t('settings.auto.whenDone')} hint={sch.after.notify === 'whatsapp' && app.whatsapp.state !== 'connected' ? t('settings.auto.whatsappOff') : undefined} search="">
-                <div className="inline">
-                  <Select label={t('settings.auto.tellMe')} value={sch.after.notify} options={notifyOptions} onChange={(v) => update(i, (s) => (s.after.notify = v))} />
-                  <Select
-                    label={t('settings.auto.thenRun')}
-                    value={sch.after.runNext}
-                    options={[{ value: '', label: t('settings.auto.thenNothing') }, ...others.map((o) => ({ value: o.id, label: t('settings.auto.thenRunName', { name: o.name }) }))]}
-                    onChange={(v) => update(i, (s) => (s.after.runNext = v))}
-                  />
-                </div>
-              </Row>
-              <Row label={t('settings.data.model')} search="">
-                <div className="inline">
-                  <button className="btn" onClick={() => setPicking(i)}>
-                    {sch.model ? `${modelLabel(sch.model.modelId)} · ${sch.model.providerId}` : t('settings.data.defaultModel')}
-                  </button>
-                  {sch.model && (
-                    <button className="link small" onClick={() => update(i, (s) => (s.model = null))}>
-                      {t('settings.parts.resetLink')}
-                    </button>
-                  )}
-                </div>
-              </Row>
-              <Row label={t('settings.data.permissions')} hint={t('settings.data.permissionsHint')} search="">
-                <Select label={t('settings.data.permissions')} value={sch.mode} options={[...scheduleModes(t)]} onChange={(v) => update(i, (s) => (s.mode = v))} />
-              </Row>
-            </div>
-          )
-        })}
-        <div className="inline">
-          <Select label={t('settings.auto.template')} value={template} options={TEMPLATES.map((x) => ({ value: x, label: t(`settings.auto.tpl.${x}.name` as MessageKey) }))} onChange={setTemplate} />
-          <button className="btn" onClick={add}>
-            {t('settings.auto.add')}
+    <Section>
+      <Row label={t('settings.auto.brief')} hint={t('settings.auto.briefHint', { time: brief?.when.time ?? '08:00', model: modelLabel(briefModel.modelId) })}>
+        <span className="inline">
+          <input type="time" value={brief?.when.time ?? briefTime} aria-label={t('home.brief.time')} onChange={(e) => (setBriefTime(e.target.value || '08:00'), brief && void api.schedules.setBrief(brief.enabled, e.target.value || '08:00').then(onState, onError))} />
+          <Toggle label={t('settings.auto.brief')} value={!!brief?.enabled} onChange={(v) => void api.schedules.setBrief(v, brief?.when.time ?? briefTime).then(onState, onError)} />
+        </span>
+      </Row>
+      <Row label={t('settings.auto.all')} hint={t('settings.auto.allHint')}>
+        <span className="inline">
+          <span className="muted">{t('settings.auto.countOn', { count: on })}</span>
+          <button className="btn" onClick={() => (close(), openAutomations())}>
+            {t('common.open')}
           </button>
-        </div>
-      </Section>
-      {picking != null && <ModelPicker plans app={app} onClose={() => setPicking(null)} onState={onState} onError={onError} onPick={(r) => update(picking, (s) => (s.model = r))} title={t('settings.data.pickModelTitle')} />}
-    </>
-  )
-}
-
-/** "Every N minutes/hours"; stored as hours. */
-function IntervalField({ hours, onChange }: { hours: number; onChange: (hours: number) => void }) {
-  const { t } = useT()
-  const [unit, setUnit] = useState<'minutes' | 'hours'>(hours < 1 ? 'minutes' : 'hours')
-  const shown = unit === 'minutes' ? Math.round(hours * 60) : Math.round(hours * 100) / 100
-  return (
-    <>
-      <NumberField label={t('settings.data.interval')} value={shown} min={1} onChange={(v) => v && onChange(unit === 'minutes' ? v / 60 : v)} />
-      <Select
-        label={t('settings.data.unit')}
-        value={unit}
-        options={[
-          { value: 'minutes', label: t('settings.data.minutes') },
-          { value: 'hours', label: t('settings.data.hours') },
-        ]}
-        onChange={(u) => {
-          setUnit(u)
-          onChange(u === 'minutes' ? shown / 60 : shown)
-        }}
-      />
-    </>
+        </span>
+      </Row>
+      <Row label={t('auto.pauseAll')} hint={t('settings.auto.pauseHint')}>
+        <Toggle label={t('auto.pauseAll')} value={app.settings.schedulesPaused} onChange={(v) => void api.schedules.pause(v).then(onState, onError)} />
+      </Row>
+    </Section>
   )
 }
 

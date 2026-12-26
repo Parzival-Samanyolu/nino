@@ -342,4 +342,7 @@ export default {
   'chat.picker.freeTierHint': 'The price once billing is on. A key on the free tier pays nothing.',
   'chat.statusbar.costUnknown': 'cost not known',
   'chat.statusbar.planWorth': 'In your plan: ≈ {value} at API prices, not billed',
+  'chat.tool.setAutomation': 'Set up an automation',
+  'chat.tool.listAutomations': 'Looked at your automations',
+  'chat.tool.removeAutomation': 'Remove an automation',
 } as const satisfies Record<string, Message>

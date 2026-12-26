@@ -42,6 +42,8 @@ export interface AutomationRun {
   summary: string
   read: boolean
   drafts: MailDraft[]
+  /** It found nothing new, so it told nobody. */
+  nothing?: boolean
 }
 
 const KEEP = 300
@@ -115,15 +117,30 @@ export class RunStore {
     return run
   }
 
-  finish(id: string, outcome: { status: 'done' | 'failed'; summary?: string; error?: string }) {
+  finish(id: string, outcome: { status: 'done' | 'failed'; summary?: string; error?: string; nothing?: boolean }) {
     const r = this.get(id)
     if (!r) return
     r.status = outcome.status
     r.finishedAt = this.now()
     if (outcome.summary != null) r.summary = outcome.summary
     if (outcome.error) r.error = outcome.error
-    r.read = false
+    if (outcome.nothing) r.nothing = true
+    r.read = !!outcome.nothing
     this.save()
+  }
+
+  /** An automation's earlier runs that found nothing: taken out of the list, and their chats' ids given back. */
+  dropNothing(automationId: string, keep: string): string[] {
+    const old = this.runs.filter((r) => r.automationId === automationId && r.nothing && r.id !== keep && !r.drafts.length)
+    if (!old.length) return []
+    this.runs = this.runs.filter((r) => !old.includes(r))
+    this.save()
+    return old.map((r) => r.sessionId)
+  }
+
+  /** An automation's latest run that had something to say, or that failed. */
+  latest(automationId: string, but = ''): AutomationRun | undefined {
+    return this.runs.find((r) => r.automationId === automationId && r.id !== but && !r.nothing && r.status !== 'running')
   }
 
   addDraft(runId: string, d: Omit<MailDraft, 'id' | 'status' | 'createdAt'>): MailDraft {

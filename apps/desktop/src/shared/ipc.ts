@@ -875,6 +875,11 @@ export interface HarnessApi {
     installFound(key: string): Promise<AppState>
   }
   schedules: {
+    /** Adds an automation, or replaces the one with its id. */
+    save(s: Settings['schedules'][number]): Promise<AppState>
+    remove(id: string): Promise<AppState>
+    /** Pauses all of them, or lets them go on. */
+    pause(on: boolean): Promise<AppState>
     /** Starts the schedule in a new chat now, unless its last run is still going. */
     runNow(id: string): Promise<AppState>
     /** Turns the morning brief on or off, making it the first time. `time`: "HH:MM", kept as it was when left out. */

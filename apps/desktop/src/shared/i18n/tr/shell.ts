@@ -21,7 +21,6 @@ export default {
   'shell.xari.missing': 'Bu anahtarları Ayarlar’da yeniden girin: {names}',
   'shell.xari.off': 'Otomasyonlar ve telefon bağlantıları kapalı, böylece iki uygulama aynı anda çalıştırmaz',
   'shell.xari.open': 'Nino’yu aç',
-  'shell.auto.intro': 'Kendiliğinden çalışanlar ve sizi bekleyen e-postalar.',
   'shell.rail.waiting': { one: '{count} sohbet sizi bekliyor', other: '{count} sohbet sizi bekliyor' },
   'shell.quick.placeholder': 'Nino ne yapsın?',
   'shell.quick.project': 'Proje',
@@ -204,4 +203,5 @@ export default {
   'home.reportMore': 'Tümünü göster',
   'home.reportLess': 'Daha az göster',
   'shell.quick.inProject': '{name} içinde yeni sohbet',
+  'shell.auto.intro': 'Bir sohbette söyleyin, kurulsun. Sonucu ana sohbette söylenir.',
 } satisfies Record<keyof typeof en, Message>

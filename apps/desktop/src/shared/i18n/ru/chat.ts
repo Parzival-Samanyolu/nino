@@ -381,4 +381,7 @@ export default {
   'chat.picker.freeTierHint': 'Цена при включённой оплате. Ключ на бесплатном уровне ничего не платит.',
   'chat.statusbar.costUnknown': 'стоимость неизвестна',
   'chat.statusbar.planWorth': 'В подписке: ≈ {value} по ценам API, не оплачивается',
+  'chat.tool.setAutomation': 'Настройка автоматизации',
+  'chat.tool.listAutomations': 'Просмотр автоматизаций',
+  'chat.tool.removeAutomation': 'Удаление автоматизации',
 } satisfies Record<keyof typeof en, Message>

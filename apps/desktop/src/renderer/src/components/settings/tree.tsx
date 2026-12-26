@@ -345,7 +345,7 @@ export const TABS: TabDef[] = [
     summary: 'shell.settings.schedules',
     description: 'settings.tab.schedules.desc',
     sections: [
-      { id: 'schedules', label: 'settings.section.schedules', description: 'settings.section.schedules.desc', page: AutomationsPage, rows: [] },
+      { id: 'schedules', label: 'settings.section.schedules', description: 'settings.section.schedules.desc', page: AutomationsPage, rows: [['settings.auto.brief'], ['settings.auto.all'], ['auto.pauseAll']] },
       { id: 'automations.notes', label: 'settings.section.notes', page: NotesSourcesPage, rows: [] },
     ],
   },

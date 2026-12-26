@@ -27,6 +27,7 @@ import { relTo } from './UndoDialog'
 import { speakerFor, type SpeakAs } from '../lib/speech'
 import { useFormat, useT } from '../lib/i18n'
 import { rich } from '../lib/rich'
+import { AutomationActs, AutomationCard, AutomationDrafts, AutomationMark } from './AutomationCard'
 import { MediaPreview } from './MediaPreview'
 import './tool-motion.css'
 import { useCast } from '../lib/cast'
@@ -222,9 +223,11 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
     }
     return !bot?.greeting?.trim()
   }
+  const acts = useMemo(() => ({ app, onState, onError }), [app, onState, onError])
   const lastVisible = session.messages.findLast((m) => !(m.role === 'user' && m.synthetic === 'reminder'))
 
   return (
+    <AutomationActs.Provider value={acts}>
     <div className={`chat ${botOn ? 'bot-chat' : ''}`} ref={scroller} onScroll={onScroll}>
       <div className="sr-only" aria-live="polite">
         {status}
@@ -287,8 +290,9 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
           if (m.role === 'assistant') {
             const cpOfTurn = turns.checkpointOf(i)
             return [
-              (startsReply(i) || m.brief) && <div key={`s${i}`}>{speaker()}</div>,
+              (startsReply(i) || m.brief || m.auto) && <div key={`s${i}`}>{speaker()}</div>,
               m.brief && <BriefMark key={`b${i}`} />,
+              m.auto && <AutomationMark key={`b${i}`} auto={m.auto} />,
               <AssistantMessage
                 key={i}
                 speakAs={chatVoice}
@@ -312,6 +316,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
                 onRevert={onRevert}
                 speakId={app.settings.voice.tts.provider !== 'off' ? `${session.meta.id}:${i}` : undefined}
               />,
+              m.auto?.runId && <AutomationDrafts key={`d${i}`} runId={m.auto.runId} />,
               bar,
             ]
           }
@@ -368,6 +373,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         </div>
       )}
     </div>
+    </AutomationActs.Provider>
   )
 }
 
@@ -801,6 +807,9 @@ const PLAIN_TOOLS: Record<string, MessageKey> = {
   mail_search: 'chat.tool.mailSearch',
   mail_read: 'chat.tool.mailRead',
   mail_draft: 'chat.tool.mailDraft',
+  set_automation: 'chat.tool.setAutomation',
+  list_automations: 'chat.tool.listAutomations',
+  remove_automation: 'chat.tool.removeAutomation',
 }
 
 type ToolState = 'awaiting' | 'denied' | 'running' | 'error' | 'ok'
@@ -872,6 +881,7 @@ const ToolCard = memo(function ToolCard(props: {
   const open = toggled ?? (props.expandDefault || !!diff)
 
   if (call.name === 'todo_write') return null
+  if (display?.kind === 'automation' && result) return <AutomationCard id={display.id} name={display.name} change={display.change} />
   if (call.name === 'ask_user') return <AskUserCard input={input} result={result} question={question} />
 
   return (

@@ -345,4 +345,7 @@ export default {
   'chat.picker.freeTierHint': 'Ödəniş aktiv olanda keçərli qiymət. Pulsuz səviyyədəki açar heç nə ödəmir.',
   'chat.statusbar.costUnknown': 'xərc məlum deyil',
   'chat.statusbar.planWorth': 'Planınızda: API qiymətləri ilə ≈ {value}, ödənilmir',
+  'chat.tool.setAutomation': 'Avtomatlaşdırma qurur',
+  'chat.tool.listAutomations': 'Avtomatlaşdırmalarınıza baxdı',
+  'chat.tool.removeAutomation': 'Avtomatlaşdırmanı silir',
 } satisfies Record<keyof typeof en, Message>

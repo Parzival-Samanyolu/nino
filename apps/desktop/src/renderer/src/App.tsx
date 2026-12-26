@@ -20,7 +20,8 @@ import { nameModels } from './lib/format'
 import { isBotChat } from '@harness/core/bots'
 import { StatusBar } from './components/StatusBar'
 import { TasksPage } from './components/TasksPage'
-import { AutomationsPage } from './components/AutomationsPanel'
+import { AutomationsPage } from './components/AutomationsPage'
+import { onOpenAutomations } from './lib/automations'
 import { TerminalPanel } from './components/Terminal'
 import { onRunProgram } from './lib/run-program'
 import { Onboarding } from './components/Onboarding'
@@ -272,6 +273,10 @@ export function App() {
   const pageChat = useRef<string | null>(null)
   /** The chat that was open before a project page put its empty one in place. */
   const beforePage = useRef<string | null>(null)
+  /** The automation another screen asked to see. */
+  const [autoOpen, setAutoOpen] = useState<string | null>(null)
+  const openAutos = useRef<(id: string | null) => void>(() => {})
+  useEffect(() => onOpenAutomations((id) => openAutos.current(id)), [])
   const showChat = useCallback(() => {
     pageChat.current = null
     setSettingsPage(null)
@@ -598,6 +603,17 @@ export function App() {
       beforePage.current = null
     }
   }
+  /** Says something in the main chat and shows it. */
+  const sayInMain = (text: string) => {
+    showChat()
+    setArea('home')
+    beforePage.current = null
+    api.main
+      .open()
+      .then((s) => (setState(s), api.agent.send(text)))
+      .catch(fail)
+  }
+  openAutos.current = (id) => (setAutoOpen(id), chooseArea('automations'))
   const home = inMain && !page
   const composer = (placeholder?: string) => <Composer key={activeId(app)} app={app} onState={setState} onError={fail} onOpenPicker={() => setPickerOpen(true)} onUndo={onUndo} placeholder={placeholder} />
 
@@ -628,7 +644,7 @@ export function App() {
             {page?.kind === 'media' ? (
               <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(CHATS)} onSettings={openSettings} onError={fail} />
             ) : page?.kind === 'automations' ? (
-              <AutomationsPage app={app} onState={setState} onError={fail} onManage={() => openSettings('schedules')} onChat={() => (showChat(), setArea('chats'))} />
+              <AutomationsPage app={app} open={autoOpen} onState={setState} onError={fail} onSay={sayInMain} onChat={() => (showChat(), setArea('chats'))} />
             ) : page?.kind === 'tasks' ? (
               <TasksPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onChat={() => (showChat(), setArea('chats'))} />
             ) : page?.kind === 'projects' || (page && !shownProject) ? (
