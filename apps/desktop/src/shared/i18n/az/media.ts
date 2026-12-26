@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 import type en from '../en/media'
 
 export default {
-  'settings.tab.media': 'Media',
   'settings.section.media': 'Media',
   'settings.kw.media': 'şəkil video səs media yaratmaq',
   'settings.kw.mediaImage': 'şəkil rəsm yaratmaq',
@@ -143,7 +142,6 @@ export default {
   'media.tone.lively': 'Canlı',
   'media.tone.knowledgeable': 'Bilikli',
   'media.tone.warm': 'İsti',
-  'settings.tab.media.desc': 'Şəkil, səs, video və musiqi.',
   'settings.media.enabled': 'Söhbətlərdə media yarat',
   'settings.media.enabledHint': 'Əvvəlcə soruşur, Tam avtomatik rejim istisna. Videolar hər dəfə soruşur.',
   'settings.media.folder': 'Media qovluğu',

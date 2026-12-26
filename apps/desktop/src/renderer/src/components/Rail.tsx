@@ -39,12 +39,12 @@ export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
     home: (app.main.unread || (app.awaitingSessions.includes(app.main.id) && app.session?.meta.id !== app.main.id)) && t('home.unread'),
     tasks: waiting > 0 && t('shell.rail.waiting', { count: waiting }),
     bots: replies > 0 && t('bots.sidebar.newReplies', { count: replies }),
-    automations: app.automations.unread > 0 && t('auto.inbox.unread', { count: app.automations.unread }),
+    automations: app.automations.unread > 0 && t('home.unread'),
   }
   return (
     <nav className="rail" aria-label={t('shell.rail.label')}>
       {areasFor(app.settings).map((id) => (
-        <button key={id} className={`rail-item ${area === id ? 'on' : ''}`} aria-current={area === id ? 'page' : undefined} title={id === 'home' ? t('home.title') : TITLES[id] ? t(TITLES[id]) : undefined} onClick={() => onArea(id)}>
+        <button key={id} className={`rail-item ${area === id ? 'on' : ''}`} aria-current={area === id ? 'page' : undefined} title={TITLES[id] ? t(TITLES[id]) : undefined} onClick={() => onArea(id)}>
           <span className="rail-tile">
             {id !== 'home' ? <AppIcon name={id} size={22} /> : app.settings.appearance.nino.show ? <Nino size={30} mood={busy ? 'thinking' : 'idle'} move={app.settings.appearance.nino.move && busy} /> : <AppIcon name="home" size={22} />}
             {dot[id] && <span className="rail-dot" role="img" aria-label={dot[id]} />}

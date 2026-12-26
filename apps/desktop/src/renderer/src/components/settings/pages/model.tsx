@@ -69,7 +69,7 @@ export function MainModelPage({ app, save, onState, onError }: PageProps) {
             title={t('settings.model.defaultModelTitle')}
           />
         </Row>
-        <Row label={t('settings.model.reasoningEffort')} hint={t('settings.model.reasoningEffortHint')}>
+        <Row label={t('settings.model.reasoningEffort')}>
           <Select label={t('settings.model.reasoningEffort')} value={(m.reasoningEffort ?? '') as string} options={effortOptions} onChange={(v) => save((s) => ((s.models.reasoningEffort = (v || null) as never), s))} />
         </Row>
         <Row label={t('settings.model.contextWindow')} hint={t('settings.model.contextWindowHint', { model: refText(m.default) })}>

@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 
 /** The Media tab, media previews in chats, and Settings › Tools › Media. */
 export default {
-  'settings.tab.media': 'Media',
   'settings.section.media': 'Media',
   'settings.kw.media': 'image picture video speech voice tts sora veo imagen generate',
   'settings.kw.mediaImage': 'image picture generate dall-e gpt-image imagen',
@@ -143,7 +142,6 @@ export default {
   'media.tone.lively': 'Lively',
   'media.tone.knowledgeable': 'Knowledgeable',
   'media.tone.warm': 'Warm',
-  'settings.tab.media.desc': 'Pictures, voice, video and music.',
   'settings.media.enabled': 'Make media in chats',
   'settings.media.enabledHint': 'Asks first, unless the mode is Full auto. Videos ask every time.',
   'settings.media.folder': 'Media folder',

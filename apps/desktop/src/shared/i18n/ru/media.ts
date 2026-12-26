@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 import type en from '../en/media'
 
 export default {
-  'settings.tab.media': 'Медиа',
   'settings.section.media': 'Медиа',
   'settings.kw.media': 'изображение картинка видео речь голос медиа создать',
   'settings.kw.mediaImage': 'изображение картинка создать',
@@ -143,7 +142,6 @@ export default {
   'media.tone.lively': 'Живой',
   'media.tone.knowledgeable': 'Знающий',
   'media.tone.warm': 'Тёплый',
-  'settings.tab.media.desc': 'Картинки, голос, видео и музыка.',
   'settings.media.enabled': 'Создавать медиа в чатах',
   'settings.media.enabledHint': 'Сначала спрашивает, кроме режима «Полный автомат». Для видео спрашивает всегда.',
   'settings.media.folder': 'Папка для медиа',

@@ -99,7 +99,6 @@ export function Onboarding({ app, onState, onError }: Props) {
         <div className="onboard-hello">
           <Nino whole size={220} move={app.settings.appearance.nino.move} />
           <h1>{cast.main.name}</h1>
-          <p className="muted">{t('bots.welcome.tagline')}</p>
           {app.xari ? (
             <FromXari chats={app.xari.chats} onFresh={() => setStarted(true)} onError={onError} />
           ) : (
@@ -208,13 +207,13 @@ interface StepProps {
   heading: React.RefObject<HTMLHeadingElement | null>
 }
 
-function StepTitle({ heading, title, text }: { heading: StepProps['heading']; title: string; text: string }) {
+function StepTitle({ heading, title, text }: { heading: StepProps['heading']; title: string; text?: string }) {
   return (
     <>
       <h2 id="onboard-h" ref={heading} tabIndex={-1}>
         {title}
       </h2>
-      <p className="muted">{text}</p>
+      {text && <p className="muted">{text}</p>}
     </>
   )
 }
@@ -447,7 +446,7 @@ function HowStep({ app, save, heading }: StepProps) {
   }
   return (
     <>
-      <StepTitle heading={heading} title={t('bots.onboard.step.how')} text={t('bots.onboard.howText')} />
+      <StepTitle heading={heading} title={t('bots.onboard.step.how')} />
       <div className="onboard-field">
         <div className="onboard-label" id="ob-layout-l">
           {t('bots.onboard.layout')}
@@ -525,7 +524,7 @@ function DoneStep({ app, save, heading, onState, onError }: StepProps & Pick<Pro
   ]
   return (
     <>
-      <StepTitle heading={heading} title={t('bots.onboard.doneTitle')} text={t('bots.onboard.doneText')} />
+      <StepTitle heading={heading} title={t('bots.onboard.doneTitle')} />
       <dl className="onboard-summary">
         {rows.map(([k, v]) => (
           <div key={k}>

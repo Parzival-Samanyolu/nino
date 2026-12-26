@@ -131,7 +131,6 @@ export default {
   'main.error.mediaKind': 'Неизвестный тип медиа.',
   'main.error.mediaPrompt': 'Сначала опишите, что нужно создать.',
   'main.error.mediaNeedsImage': 'Добавьте изображение для правки.',
-  'main.error.mediaCancelled': 'Отменено.',
   'main.error.mediaGone': 'Этот файл перемещён или удалён.',
   'main.error.mediaNoFolder': 'Сначала откройте папку или проверьте папку медиа в разделе Настройки › Инструменты › Медиа.',
   'main.error.paintTimeout': 'Провайдер {name} слишком долго создавал изображение.',

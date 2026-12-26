@@ -126,7 +126,6 @@ export default {
   'main.error.mediaKind': 'Bilinmeyen medya türü.',
   'main.error.mediaPrompt': 'Önce ne oluşturulacağını yazın.',
   'main.error.mediaNeedsImage': 'Düzenlenecek bir görsel ekleyin.',
-  'main.error.mediaCancelled': 'İptal edildi.',
   'main.error.mediaGone': 'Bu dosya taşınmış veya silinmiş.',
   'main.error.mediaNoFolder': 'Önce bir klasör açın veya Ayarlar › Araçlar › Medya bölümünde medya klasörünü kontrol edin.',
   'main.error.paintTimeout': 'Görseli oluşturmak {name} için çok uzun sürdü.',

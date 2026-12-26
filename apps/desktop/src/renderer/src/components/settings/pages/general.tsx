@@ -20,7 +20,7 @@ export function ChatPage({ app, save }: PageProps) {
       <Row label={t('settings.chat.enterSends')} hint={t('settings.chat.enterSendsHint', { keys: mod })}>
         <Toggle label={t('settings.chat.enterSends')} value={a.sendWithEnter} onChange={(v) => save((s) => ((s.appearance.sendWithEnter = v), s))} />
       </Row>
-      <Row label={t('settings.chat.showReasoning')} hint={t('settings.chat.showReasoningHint')}>
+      <Row label={t('settings.chat.showReasoning')}>
         <Toggle label={t('settings.chat.showReasoning')} value={a.showReasoning} onChange={(v) => save((s) => ((s.appearance.showReasoning = v), s))} />
       </Row>
       <Row label={t('settings.chat.quickReplies')} hint={t('settings.chat.quickRepliesHint')}>
@@ -93,7 +93,7 @@ export function AppearancePage({ app, save }: PageProps) {
         <ThemePicker value={a.theme} onChange={(v) => save((s) => ((s.appearance.theme = v), s))} />
       </Section>
       <Section title={t('shell.look.text')}>
-        <Row label={t('settings.general.language')} search="Language" hint={t('settings.general.languageHint')}>
+        <Row label={t('settings.general.language')} search="Language">
           <Select label={t('settings.general.language')} value={a.language} options={languages} onChange={(v) => save((s) => ((s.appearance.language = v), s))} />
         </Row>
         <Row label={t('settings.general.fontSize')} hint={t('shell.look.fontHint')}>
@@ -135,7 +135,7 @@ export function AppearancePage({ app, save }: PageProps) {
         </Row>
       </Section>
       <Section title={t('shell.look.motion')}>
-        <Row label={t('shell.look.motion')} hint={t('shell.look.motionHint')}>
+        <Row label={t('shell.look.motion')}>
           <Toggle label={t('shell.look.motion')} value={a.motion} onChange={(v) => save((s) => ((s.appearance.motion = v), s))} />
         </Row>
       </Section>
@@ -143,7 +143,7 @@ export function AppearancePage({ app, save }: PageProps) {
         <Row label={t('shell.look.character')} hint={t('shell.look.characterHint', { main: castOf(a.character).main.name, helper: castOf(a.character).helper.name })} wide>
           <CharacterPicker value={a.character} onChange={(v) => save((s) => ((s.appearance.character = v), s))} />
         </Row>
-        <Row label={t('shell.look.move')} hint={t('shell.look.moveHint')}>
+        <Row label={t('shell.look.move')}>
           <Toggle label={t('shell.look.move')} value={a.nino.move} onChange={(v) => save((s) => ((s.appearance.nino.move = v), s))} />
         </Row>
         <Row label={t('shell.look.show')} hint={t('shell.look.showHint', { helper: castOf(a.character).helper.name })}>
@@ -199,16 +199,16 @@ export function NotificationsPage({ app, save }: PageProps) {
         </Row>
       </Section>
       <Section title={t('settings.notify.whenChat')}>
-        <Row label={t('settings.notify.finishes')} hint={t('settings.notify.finishesHint')}>
+        <Row label={t('settings.notify.finishes')}>
           <Toggle label={t('settings.notify.finishesToggle')} value={n.finished} onChange={set('finished')} />
         </Row>
         <Row label={t('settings.notify.stopsEarly')} hint={t('settings.notify.stopsEarlyHint')}>
           <Toggle label={t('settings.notify.stopsEarlyToggle')} value={n.failed} onChange={set('failed')} />
         </Row>
-        <Row label={t('settings.notify.needsApproval')} hint={t('settings.notify.needsApprovalHint')}>
+        <Row label={t('settings.notify.needsApproval')}>
           <Toggle label={t('settings.notify.needsApprovalToggle')} value={n.approval} onChange={set('approval')} />
         </Row>
-        <Row label={t('settings.notify.hasQuestion')} hint={t('settings.notify.hasQuestionHint')}>
+        <Row label={t('settings.notify.hasQuestion')}>
           <Toggle label={t('settings.notify.hasQuestionToggle')} value={n.question} onChange={set('question')} />
         </Row>
       </Section>
@@ -218,7 +218,8 @@ export function NotificationsPage({ app, save }: PageProps) {
 
 /** A rebindable shortcut's name in the catalogue (also its search row). */
 export const shortcutLabel = (id: ShortcutId): MessageKey => `settings.shortcuts.${id}`
-const shortcutHelp = (id: ShortcutId): MessageKey => `settings.shortcuts.${id}Help`
+/** Only where the name doesn't say it all. */
+const SHORTCUT_HELP: Partial<Record<ShortcutId, MessageKey>> = { modelPicker: 'settings.shortcuts.modelPickerHelp', undoTurn: 'settings.shortcuts.undoTurnHelp' }
 
 export function ShortcutsPage({ app, save }: PageProps) {
   const { t } = useT()
@@ -280,7 +281,7 @@ export function ShortcutsPage({ app, save }: PageProps) {
           const live = recording === sc.id
           const name = t(shortcutLabel(sc.id))
           return (
-            <Row key={sc.id} label={name} hint={problem?.id === sc.id ? <span className="warn">{problem.text}</span> : t(shortcutHelp(sc.id))}>
+            <Row key={sc.id} label={name} hint={problem?.id === sc.id ? <span className="warn">{problem.text}</span> : SHORTCUT_HELP[sc.id] && t(SHORTCUT_HELP[sc.id]!)}>
               <div className="inline">
                 <button
                   className={`btn kbd-btn ${live ? 'recording' : ''}`}

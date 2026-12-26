@@ -39,8 +39,10 @@ export type RowDef = [label: MessageKey, keywords?: MessageKey, dataRow?: string
 export interface PageDef {
   id: string
   label: MessageKey
-  /** One muted line under the section heading (or under the breadcrumb when it's the tab's only section). */
+  /** What it is about, for the settings search. Not shown. */
   description?: MessageKey
+  /** Shown under the heading: something to know before you choose. */
+  note?: MessageKey
   rows?: RowDef[]
   page: ComponentType<PageProps>
   /** Left out of the tab and search. */
@@ -55,7 +57,7 @@ export interface TabDef {
   icon: IconName
   /** A few words under the name in the list of groups. */
   summary: MessageKey
-  /** One muted line under the page's title. */
+  /** What it is about, for the settings search. Not shown. */
   description: MessageKey
   sections: PageDef[]
 }
@@ -514,7 +516,7 @@ export const TABS: TabDef[] = [
           ['settings.logs.processes', 'settings.kw.processes'],
         ],
       },
-      { id: 'logs.app', label: 'settings.section.logs.app', description: 'settings.section.logs.app.desc', page: AppLogPage, rows: [['settings.row.log.log', 'settings.kw.log']] },
+      { id: 'logs.app', label: 'settings.section.logs.app', description: 'settings.section.logs.app.desc', note: 'settings.section.logs.app.desc', page: AppLogPage, rows: [['settings.row.log.log', 'settings.kw.log']] },
       {
         id: 'about.version',
         label: 'settings.section.about.version',

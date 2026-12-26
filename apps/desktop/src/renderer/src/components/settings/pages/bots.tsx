@@ -28,7 +28,6 @@ export function BotsPage({ app, save, editBot }: PageProps) {
         {bots.length === 0 && (
           <div className="empty-box">
             <b>{t('settings.bots.none')}</b>
-            <span className="muted small">{t('settings.bots.noneHint')}</span>
           </div>
         )}
         {bots.length > 0 && (

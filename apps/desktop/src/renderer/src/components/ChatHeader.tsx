@@ -33,9 +33,7 @@ export function ChatHeader({ app, panels, onProject, bare }: Props) {
           <h1 key={title} className={`ellipsis ${renamed ? 'title-in' : ''}`} title={title}>
             {title}
           </h1>
-          {home ? (
-            <span className="muted ellipsis">{t('home.title')}</span>
-          ) : project ? (
+          {home ? null : project ? (
             <button className="main-head-project ellipsis" title={project.folder ?? undefined} onClick={() => onProject(project.id)}>
               {project.name}
             </button>

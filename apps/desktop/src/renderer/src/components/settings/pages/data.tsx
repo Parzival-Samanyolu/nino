@@ -167,10 +167,10 @@ export function UsagePage({ app, save, onState, onError }: PageProps) {
         </div>
       </Section>
       <Section title={t('settings.data.display')}>
-        <Row label={t('settings.data.showCost')} search="Show cost" hint={t('settings.data.showCostHint')}>
+        <Row label={t('settings.data.showCost')} search="Show cost">
           <Toggle label={t('settings.data.showCost')} value={u.showCost} onChange={(v) => save((s) => ((s.usage.showCost = v), s))} />
         </Row>
-        <Row label={t('settings.data.showLastRequest')} search="Show the last request in the status bar" hint={t('settings.data.showLastRequestHint')}>
+        <Row label={t('settings.data.showLastRequest')} search="Show the last request in the status bar">
           <Toggle label={t('settings.data.showLastRequest')} value={u.showPerMessageUsage} onChange={(v) => save((s) => ((s.usage.showPerMessageUsage = v), s))} />
         </Row>
       </Section>

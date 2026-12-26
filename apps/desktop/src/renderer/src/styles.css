@@ -729,8 +729,10 @@ kbd {
   flex: 1;
 }
 .notice .btn {
-  color: var(--text);
   flex-shrink: 0;
+}
+.notice .btn:not(.primary) {
+  color: var(--text);
 }
 .notice-close {
   color: var(--muted);

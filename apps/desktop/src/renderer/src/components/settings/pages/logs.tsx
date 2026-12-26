@@ -26,7 +26,7 @@ export function ResourcesPage({ app, save, onError }: PageProps) {
   return (
     <>
       <Section>
-        <Row label={t('settings.logs.showResources')} search="Show memory and CPU in the status bar" hint={t('settings.logs.showResourcesHint')}>
+        <Row label={t('settings.logs.showResources')} search="Show memory and CPU in the status bar">
           <Toggle label={t('settings.logs.showResources')} value={app.settings.app.showResources} onChange={(v) => save((x) => ((x.app.showResources = v), x))} />
         </Row>
       </Section>

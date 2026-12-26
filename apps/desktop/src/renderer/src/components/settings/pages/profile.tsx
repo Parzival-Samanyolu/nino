@@ -16,7 +16,7 @@ export function ProfilePage({ app, save }: PageProps) {
   return (
     <>
       <Section description={t('settings.profile.intro')}>
-        <Row label={t('settings.profile.name')} hint={t('settings.profile.nameHint')} labelFor="profile-name">
+        <Row label={t('settings.profile.name')} labelFor="profile-name">
           <TextField id="profile-name" value={p.name} placeholder={t('settings.profile.namePlaceholder')} onChange={(v) => save((s) => ((s.profile.name = v.trim().slice(0, 80)), s))} />
         </Row>
         <Row label={t('settings.profile.role')}>

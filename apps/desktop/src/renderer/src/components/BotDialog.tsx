@@ -333,14 +333,11 @@ export function BotDialog({ app, botId, onClose, onState }: Props) {
 
   return createPortal(
     <div className="overlay bd-overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="dialog bot-dialog" ref={dialog} role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`} aria-describedby={`${ids}-d`} aria-busy={busy} onKeyDown={onKey}>
+      <div className="dialog bot-dialog" ref={dialog} role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`} aria-busy={busy} onKeyDown={onKey}>
         <header className="bd-head">
           <h2 className="dialog-title" id={`${ids}-t`}>
             {existing ? t('bots.editNamed', { name: existing.name }) : t('bots.panel.newBot')}
           </h2>
-          <p className="muted small" id={`${ids}-d`}>
-            {t('bots.dialog.description')}
-          </p>
         </header>
 
         <div className="bd-body">
@@ -445,7 +442,6 @@ export function BotDialog({ app, botId, onClose, onState }: Props) {
                       <button type="button" className="btn" onClick={() => sprite(isSprite ? rolls + 1 : 0)} disabled={generating}>
                         {isSprite ? t('bots.dialog.anotherSprite') : t('bots.dialog.spriteFromName')}
                       </button>
-                      <span className="muted small">{t('bots.dialog.spriteHint')}</span>
                     </div>
                     <div className="bd-field">
                       <label htmlFor={`${ids}-prompt`}>
@@ -477,7 +473,6 @@ export function BotDialog({ app, botId, onClose, onState }: Props) {
                       <button type="button" className="btn" onClick={pixelateFile} disabled={generating}>
                         {t('bots.dialog.pixelate')}
                       </button>
-                      <span className="muted small">{t('bots.dialog.pixelateHint')}</span>
                     </div>
                     <p className="muted small bd-note" role="status">
                       {pixelNote}
@@ -607,7 +602,7 @@ export function BotDialog({ app, botId, onClose, onState }: Props) {
               </>,
             )}
 
-            {section('voice', t('bots.voice.voice'), t('bots.dialog.voiceHint'), <BotVoiceFields app={app} bot={draft} onChange={(voice) => set({ voice })} />)}
+            {section('voice', t('bots.voice.voice'), null, <BotVoiceFields app={app} bot={draft} onChange={(voice) => set({ voice })} />)}
 
             {section(
               'abilities',

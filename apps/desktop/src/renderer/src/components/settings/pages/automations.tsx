@@ -31,7 +31,7 @@ export function AutomationsPage({ app, onState, onError, close }: PageProps) {
           <Toggle label={t('settings.auto.brief')} value={!!brief?.enabled} onChange={(v) => void api.schedules.setBrief(v, brief?.when.time ?? briefTime).then(onState, onError)} />
         </span>
       </Row>
-      <Row label={t('settings.auto.all')} hint={t('settings.auto.allHint')}>
+      <Row label={t('settings.auto.all')}>
         <span className="inline">
           <span className="muted">{t('settings.auto.countOn', { count: on })}</span>
           <button className="btn" onClick={() => (close(), openAutomations())}>
@@ -76,7 +76,6 @@ export function MailAccountsPage({ app, save, onState, onError }: PageProps) {
       {accounts.length === 0 && (
         <div className="empty-box">
           <b>{t('settings.mail.none')}</b>
-          <span className="muted small">{t('settings.mail.noneHint')}</span>
         </div>
       )}
       {accounts.map((a, i) => {
@@ -106,7 +105,7 @@ export function MailAccountsPage({ app, save, onState, onError }: PageProps) {
             <Row label={t('settings.mail.address')} labelFor={`mail-addr-${a.id}`} search="">
               <TextField id={`mail-addr-${a.id}`} label={t('settings.mail.address')} value={a.address} placeholder="you@example.com" onChange={(v) => update(i, (x) => (x.address = v.trim()))} />
             </Row>
-            <Row label={t('settings.mail.fromName')} hint={t('settings.mail.fromNameHint')} labelFor={`mail-name-${a.id}`} search="">
+            <Row label={t('settings.mail.fromName')} labelFor={`mail-name-${a.id}`} search="">
               <TextField id={`mail-name-${a.id}`} label={t('settings.mail.fromName')} value={a.fromName} onChange={(v) => update(i, (x) => (x.fromName = v))} />
             </Row>
             <Row
@@ -129,7 +128,7 @@ export function MailAccountsPage({ app, save, onState, onError }: PageProps) {
             >
               <SecretInput id={`mail-pw-${a.id}`} label={t('settings.mail.password')} saved={hasPw} placeholder={t('settings.mail.pastePassword')} onSave={(v) => api.mail.setPassword(a.id, v).then(onState, onError)} />
             </Row>
-            <Row label={t('settings.mail.signature')} hint={t('settings.mail.signatureHint')} wide search="">
+            <Row label={t('settings.mail.signature')} wide search="">
               <TextField label={t('settings.mail.signature')} multiline rows={3} value={a.signature} onChange={(v) => update(i, (x) => (x.signature = v))} />
             </Row>
             <details className="advanced" open={a.provider === 'custom' && !a.imap.host}>
@@ -198,7 +197,6 @@ export function NotesSourcesPage({ app, save, onState, onError }: PageProps) {
       {sources.length === 0 && (
         <div className="empty-box">
           <b>{t('settings.notes.none')}</b>
-          <span className="muted small">{t('settings.notes.noneHint')}</span>
         </div>
       )}
       {sources.map((n, i) => {

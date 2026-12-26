@@ -63,7 +63,6 @@ export function AutomationsPage({ app, open: first, onState, onError, onSay, onC
         <header className="projects-head">
           <div>
             <h1>{t('shell.rail.automations')}</h1>
-            <p className="muted">{t('shell.auto.intro')}</p>
           </div>
           <div className="auto-acts">
             {app.automations.unread > 0 && (

@@ -126,7 +126,6 @@ export default {
   'main.error.mediaKind': 'Naməlum media növü.',
   'main.error.mediaPrompt': 'Əvvəlcə nə yaradılacağını yazın.',
   'main.error.mediaNeedsImage': 'Redaktə üçün şəkil əlavə edin.',
-  'main.error.mediaCancelled': 'Ləğv edildi.',
   'main.error.mediaGone': 'Bu fayl köçürülüb və ya silinib.',
   'main.error.mediaNoFolder': 'Əvvəlcə qovluq açın və ya Ayarlar › Alətlər › Media bölməsində media qovluğunu yoxlayın.',
   'main.error.paintTimeout': 'Şəklin yaradılması {name} provayderində çox uzun çəkdi.',

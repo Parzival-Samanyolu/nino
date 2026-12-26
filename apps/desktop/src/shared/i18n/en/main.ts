@@ -128,7 +128,6 @@ export default {
   'main.error.mediaKind': 'Unknown kind of media.',
   'main.error.mediaPrompt': 'Write what to make first.',
   'main.error.mediaNeedsImage': 'Add a picture to edit.',
-  'main.error.mediaCancelled': 'Cancelled.',
   'main.error.mediaGone': 'That file was moved or deleted.',
   'main.error.mediaNoFolder': 'Open a folder first, or check the media folder in Settings › Tools › Media.',
   'main.error.paintTimeout': '{name} took too long to make the picture.',

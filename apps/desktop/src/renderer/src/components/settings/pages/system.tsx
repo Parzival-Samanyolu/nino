@@ -176,10 +176,10 @@ export function ContextPage({ app, save, go }: PageProps) {
   const a = app.settings.agent
   return (
     <Section>
-      <Row label={t('settings.system.autoCompact')} search="Auto-compact" hint={t('settings.system.autoCompactHint')}>
+      <Row label={t('settings.system.autoCompact')} search="Auto-compact">
         <Toggle label={t('settings.system.autoCompact')} value={a.compactionEnabled} onChange={(v) => save((s) => ((s.agent.compactionEnabled = v), s))} />
       </Row>
-      <Row label={t('settings.system.compactAt')} search="Compact at" hint={t('settings.system.compactAtHint')}>
+      <Row label={t('settings.system.compactAt')} search="Compact at">
         <Slider
           label={t('settings.system.compactAt')}
           value={a.compactionThreshold}
@@ -215,9 +215,7 @@ export function VoiceConversationPage({ app, save, go }: PageProps) {
         label={t('settings.system.voiceInput')}
         search="Voice input"
         hint={
-          app.voice.engine ? (
-            t('settings.system.voiceInputHint')
-          ) : (
+          app.voice.engine ? undefined : (
             <>
               {t('settings.system.noSpeechEngine')}{' '}
               <button className="link small" onClick={() => go('voice.stt')}>
@@ -229,7 +227,7 @@ export function VoiceConversationPage({ app, save, go }: PageProps) {
       >
         <Toggle label={t('settings.system.voiceInput')} value={v.enabled} onChange={(x) => save((s) => ((s.voice.enabled = x), s))} />
       </Row>
-      <Row label={t('settings.system.longestRecording')} search="Longest recording" hint={t('settings.system.longestRecordingHint')}>
+      <Row label={t('settings.system.longestRecording')} search="Longest recording">
         <NumberField label={t('settings.system.longestRecording')} value={v.maxRecordingSec} min={10} max={600} step={10} suffix={t('settings.parts.seconds')} onChange={(x) => save((s) => ((s.voice.maxRecordingSec = x ?? 120), s))} />
       </Row>
       <Row label={t('settings.system.autoSend')} search="Send after transcribing" hint={t('settings.system.autoSendHint')}>

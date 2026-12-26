@@ -167,7 +167,7 @@ export function AutomationEditor({ app, value, fresh, onClose, onState, onError 
         </span>
         <div className="auto-editor-body">
           <Segmented label={t('auto.edit.kind')} value={s.kind} options={(['task', 'reminder', 'watch'] as const).map((k) => ({ value: k, label: t(`auto.kind.${k}`) }))} onChange={pickKind} />
-          <p className="muted small">{t(`auto.kind.${s.kind}Hint`)}</p>
+          {s.kind !== 'task' && <p className="muted small">{t(`auto.kind.${s.kind}Hint`)}</p>}
           {fresh && s.kind === 'task' && (
             <div className="quick-chips">
               {TEMPLATES.map((x) => (

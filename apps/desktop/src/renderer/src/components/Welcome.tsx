@@ -36,7 +36,6 @@ export function Welcome({ app, onState, onError, onSettings }: Props) {
     <div className="welcome">
       <Nino whole size={150} move={app.settings.appearance.nino.move} />
       <h1>{useCast().main.name}</h1>
-      <p className="muted">{t('bots.welcome.tagline')}</p>
       <ol className="steps">
         <li className={connected ? 'done' : ''}>
           <div>

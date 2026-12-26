@@ -92,7 +92,6 @@ export function TasksPage({ app, live, onDismiss, onState, onError, onSettings, 
         <header className="projects-head">
           <div>
             <h1>{t('shell.rail.tasks')}</h1>
-            <p className="muted">{t('shell.tasks.intro')}</p>
           </div>
         </header>
         <Notices app={app} live={live} onDismiss={onDismiss} onSettings={onSettings} />

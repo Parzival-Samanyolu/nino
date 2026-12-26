@@ -276,9 +276,7 @@ function MemoryCard({ project: p, on, act, onSettings }: { project: ProjectView;
         )
       }
     >
-      {on ? (
-        <p className="muted">{t('shell.project.memoryHint')}</p>
-      ) : (
+      {!on && (
         <p className="muted">
           {t('shell.project.memoryOff')}{' '}
           <button className="link small" onClick={onSettings}>
@@ -342,7 +340,6 @@ export function ProjectsPage({ app, live, onDismiss, onState, onError, onSetting
         <header className="projects-head">
           <div>
             <h1>{t('shell.rail.projects')}</h1>
-            <p className="muted">{t('shell.projects.intro')}</p>
           </div>
           <button className="btn primary" onClick={onNew}>
             {t('shell.projects.new')}

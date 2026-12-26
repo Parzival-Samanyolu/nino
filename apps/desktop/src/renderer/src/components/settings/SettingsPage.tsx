@@ -243,7 +243,6 @@ export function SettingsPage({ app, page, onPage, onState, onClose, update, onEd
           <div className="page-drag" />
           <div className="so-page" key={tab.id}>
             <h2 id="so-page-title">{t(tab.label)}</h2>
-            <p className="muted so-desc">{t(tab.description)}</p>
             {tab.sections.length > 1 && (
               <nav className="so-toc" aria-label={t('settings.sectionsIn', { tab: t(tab.label) })}>
                 {tab.sections.map((p) => (
@@ -273,7 +272,7 @@ export function SettingsPage({ app, page, onPage, onState, onClose, update, onEd
                 <section key={p.id} className="so-part" data-section={p.id} aria-labelledby={`so-part-${p.id}`}>
                   <header className="so-part-head">
                     <h3 id={`so-part-${p.id}`}>{t(p.label)}</h3>
-                    {p.description && <p className="muted small">{t(p.description)}</p>}
+                    {p.note && <p className="muted small">{t(p.note)}</p>}
                   </header>
                   <Page {...props} />
                 </section>

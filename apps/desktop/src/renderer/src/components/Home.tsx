@@ -39,7 +39,6 @@ export function HomeHello({ app, onError, onSettings }: Omit<Acts, 'onState'> & 
     <div className="empty home-hello">
       {show && <Nino size={64} move={move} mood={listening ? 'listening' : away ? 'sleepy' : 'happy'} />}
       <h2>{t(hello, { name: name ? `, ${name}` : '' })}</h2>
-      <p className="muted">{t('home.about')}</p>
       <div className="quick-replies">
         {asks.map((a) => (
           <button key={a} className="chip" onClick={() => void api.agent.send(a).catch(onError)}>

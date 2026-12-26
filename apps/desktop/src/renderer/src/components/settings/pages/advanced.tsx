@@ -15,7 +15,7 @@ export function DesktopPage({ app, save }: PageProps) {
   const loginItems = app.platform === 'darwin' || app.platform === 'win32'
   return (
     <Section>
-      <Row label={t('settings.advanced.launchAtLogin')} search="Launch at login" hint={loginItems ? t('settings.advanced.launchAtLoginHint') : t('settings.advanced.launchAtLoginLinux')}>
+      <Row label={t('settings.advanced.launchAtLogin')} search="Launch at login" hint={loginItems ? undefined : t('settings.advanced.launchAtLoginLinux')}>
         <Toggle label={t('settings.advanced.launchAtLogin')} value={loginItems && a.launchAtLogin} disabled={!loginItems} onChange={(v) => save((s) => ((s.app.launchAtLogin = v), s))} />
       </Row>
       <Row label={t('settings.advanced.keepRunning')} search="Keep running tray menu bar close" hint={t(app.platform === 'darwin' ? 'settings.advanced.keepRunningMac' : 'settings.advanced.keepRunningHint')}>
@@ -56,7 +56,7 @@ export function LimitsPage({ app, save }: PageProps) {
       <Row label={t('settings.advanced.maxSteps')} search="Max steps per message" hint={t('settings.advanced.maxStepsHint')}>
         <NumberField label={t('settings.advanced.maxSteps')} value={a.maxStepsPerTurn} min={1} max={500} onChange={(v) => save((s) => ((s.agent.maxStepsPerTurn = v ?? 200), s))} />
       </Row>
-      <Row label={t('settings.advanced.retries')} search="Request retries" hint={t('settings.advanced.retriesHint')}>
+      <Row label={t('settings.advanced.retries')} search="Request retries">
         <NumberField label={t('settings.advanced.retries')} value={a.requestRetries} min={0} max={10} onChange={(v) => save((s) => ((s.agent.requestRetries = v ?? 3), s))} />
       </Row>
       <Row label={t('settings.advanced.stallTimeout')} search="Stall timeout" hint={t('settings.advanced.stallTimeoutHint')}>
