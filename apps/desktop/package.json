@@ -2,7 +2,7 @@
   "name": "@harness/desktop",
   "productName": "Nino",
   "desktopName": "nino.desktop",
-  "version": "1.0.0",
+  "version": "0.0.1-alpha",
   "description": "Nino, a desktop AI coding agent",
   "author": "Nino contributors",
   "license": "MIT",

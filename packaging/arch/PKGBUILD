@@ -3,8 +3,10 @@
 #   makepkg -si
 pkgname=nino-ai-bin
 _pkgname=nino
-_appimage="Nino-1.0.0-linux-x86_64.AppImage"
-pkgver=1.0.0
+# Arch versions have no dashes: 0.0.1-alpha is 0.0.1alpha here, and still older than 0.0.1.
+pkgver=0.0.1alpha
+_version=0.0.1-alpha
+_appimage="Nino-$_version-linux-x86_64.AppImage"
 pkgrel=1
 pkgdesc='Desktop AI coding agent for OpenRouter, Ollama and any OpenAI-compatible provider'
 arch=('x86_64')
@@ -14,7 +16,7 @@ depends=('gtk3' 'nss' 'alsa-lib' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' '
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 options=('!strip' '!debug')
-source=("$_appimage::$url/releases/download/v$pkgver/$_appimage")
+source=("$_appimage::$url/releases/download/v$_version/$_appimage")
 noextract=("$_appimage")
 # The checksum of the first Nino AppImage goes here once it is built.
 sha256sums=('SKIP')

@@ -24,4 +24,4 @@ Ali does the jobs Nino hands off to subagents, so his face is on their cards and
 
 On dark backgrounds Nino's black hair gets a thin white outline (`ninoOutline` in `nino.ts`).
 
-Before Nino 1.0 the app was called Xarı Bülbül and its logo was a photo of the orchid *Ophrys caucasica*; those files are in the git history.
+Before it became Nino the app was called Xarı Bülbül and its logo was a photo of the orchid *Ophrys caucasica*; those files are in the git history.

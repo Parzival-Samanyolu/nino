@@ -24,7 +24,7 @@ Nino grew out of [Xarı](https://github.com/Parzival-Samanyolu/xari-bulbul). It 
 
 ### Desktop (macOS, Windows, Linux)
 
-Download from [Releases](https://github.com/Parzival-Samanyolu/nino/releases/latest):
+Nino is in **alpha**: an early version, where things may still break or change. Download the newest one from [Releases](https://github.com/Parzival-Samanyolu/nino/releases):
 
 | System | File |
 |---|---|
@@ -250,7 +250,7 @@ pnpm typecheck
 pnpm dist         # builds installers for the current OS into apps/desktop/release/
 ```
 
-Pushing a tag like `v0.1.0` runs `.github/workflows/release.yml`. It builds on macOS, Windows and Linux and publishes these files to a GitHub Release, which installed apps check for updates:
+Pushing a tag that matches the version in `apps/desktop/package.json`, like `v0.1.0`, runs `.github/workflows/release.yml`. A tag with a dash, like `v0.0.1-alpha`, becomes a pre-release: alpha users get the next alpha, and later the finished version. It builds on macOS, Windows and Linux and publishes these files to a GitHub Release, which installed apps check for updates:
 - macOS: `.dmg` (plus the `.zip` the updater installs from)
 - Windows: `.exe`
 - Linux: `.AppImage`

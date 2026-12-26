@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like v0.1.0 to build installers for all platforms and publish them
-# to a GitHub Release. The installed app auto-updates from these releases.
+# to a GitHub Release. A tag with a dash, like v0.0.1-alpha, becomes a pre-release. The installed app auto-updates from these releases.
 on:
   push:
     tags: ['v*']
@@ -26,6 +26,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tag and version match
+        # electron-builder names the release after the version, so another tag would get an empty one.
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "The tag is $GITHUB_REF_NAME, but the app is version $version."; exit 1; }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -61,7 +67,10 @@ jobs:
         # PowerShell splits `-c.publish.x=y` at the dot, so use bash on Windows too.
         shell: bash
         # Owner/repo come from GITHUB_REPOSITORY; this also bakes the auto-update feed into the app.
-        run: pnpm exec electron-vite build && pnpm exec electron-builder --publish always -c.publish.provider=github -c.publish.releaseType=release
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) type=prerelease ;; *) type=release ;; esac
+          pnpm exec electron-vite build
+          pnpm exec electron-builder --publish always -c.publish.provider=github -c.publish.releaseType=$type
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Optional Developer ID signing — add these repository secrets when ready:
@@ -86,4 +95,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           file="docs/releases/$GITHUB_REF_NAME.md"
-          if [ -f "$file" ]; then gh release edit "$GITHUB_REF_NAME" --title "Nino ${GITHUB_REF_NAME#v}" --notes-file "$file"; fi
+          case "$GITHUB_REF_NAME" in *-*) pre=true ;; *) pre=false ;; esac
+          gh release edit "$GITHUB_REF_NAME" --prerelease=$pre --title "Nino ${GITHUB_REF_NAME#v}"
+          if [ -f "$file" ]; then gh release edit "$GITHUB_REF_NAME" --notes-file "$file"; fi
