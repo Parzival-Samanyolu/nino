@@ -133,6 +133,7 @@ describe('RunStore', () => {
 
   it('summarises the last reply as plain text', () => {
     expect(runSummary('## Done\n\n**3 drafts** ready\n```\ncode\n```')).toBe('Done\n3 drafts ready')
+    expect(runSummary('Two need you.\n\n- **Ann:** the chairs\n* The bank')).toBe('Two need you.\n• Ann: the chairs\n• The bank')
     expect(runSummary('x'.repeat(1000), 10)).toBe(`…${'x'.repeat(10)}`)
   })
 })

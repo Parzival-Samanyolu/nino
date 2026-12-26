@@ -208,6 +208,6 @@ export class RunStore {
 
 /** The run's summary: the end of the last assistant reply, as plain text. */
 export function runSummary(reply: string, max = 600): string {
-  const text = reply.replace(/```[\s\S]*?```/g, '').replace(/[#*_`>]+/g, '').replace(/\n{2,}/g, '\n').trim()
+  const text = reply.replace(/```[\s\S]*?```/g, '').replace(/^\s*[-*+] /gm, '• ').replace(/[#*_`>]+/g, '').replace(/\n{2,}/g, '\n').trim()
   return text.length > max ? `…${text.slice(-max)}` : text
 }

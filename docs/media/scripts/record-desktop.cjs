@@ -54,6 +54,12 @@ module.exports = app
   const win = await app.firstWindow()
   await win.setViewportSize({ width: 1200, height: 760 })
   await win.waitForTimeout(3500)
+  if (edition === 'nino') {
+    // Nino opens in the main chat; the demo works in a project.
+    await win.locator('.rail-item').nth(1).click()
+    await win.getByText('shop-api', { exact: true }).first().click()
+    await win.waitForTimeout(400)
+  }
 
   const fdir = path.join(work, 'frames')
   fs.mkdirSync(fdir, { recursive: true })
