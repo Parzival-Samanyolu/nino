@@ -159,6 +159,7 @@ export default {
   'main.notify.approval': 'Onay bekliyor: {tool} {subject}',
   'main.notify.question': 'Bir sorusu var: {question}',
   'main.notify.done': 'Tamamlandı.',
+  'main.quiet.title': { one: 'Sessiz saatlerde {count} sohbet ilerledi', other: 'Sessiz saatlerde {count} sohbet ilerledi' },
   'main.notify.error': 'Bir hatayla durdu.',
   'main.notify.aborted': 'Durduruldu.',
   'main.notify.maxSteps': 'Adım sınırına ulaştı.',

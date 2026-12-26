@@ -1949,7 +1949,8 @@ export class AppController {
     this.pruneExternals()
   }
 
-  private awaiting(sessionId: string): boolean {
+  /** The chat waits for you to approve something or answer. */
+  awaiting(sessionId: string): boolean {
     for (const p of [...this.pending.values(), ...this.questions.values()]) if (p.sessionId === sessionId) return true
     return false
   }

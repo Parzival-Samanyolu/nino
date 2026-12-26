@@ -464,6 +464,7 @@ export const TABS: TabDef[] = [
         page: NotificationsPage,
         rows: [
           ['settings.notify.notifyMe', 'settings.kw.notify'],
+          ['settings.notify.quiet', 'settings.kw.notify'],
           ['settings.notify.finishes', 'settings.kw.notifyDone'],
           ['settings.notify.stopsEarly', 'settings.kw.notifyError'],
           ['settings.notify.needsApproval', 'settings.kw.notifyApproval'],

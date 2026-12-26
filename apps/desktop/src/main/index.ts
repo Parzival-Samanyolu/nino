@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
-import { applyImport, LocalApi, LocalApiError, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl } from '@harness/core'
+import { quietUntil, applyImport, LocalApi, LocalApiError, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl } from '@harness/core'
 import { IPC_EVENT, type RendererError, type TrackEvent, type UiEvent } from '../shared/ipc'
 import { encodeAppError } from '../shared/app-error'
 import { EDITION } from '../shared/edition'
@@ -167,12 +167,37 @@ function languageChanged(setting: string) {
 function notify(n: BackgroundNotice) {
   const s = controller?.getSettings().app
   if (!s?.notifications || !s.notify[n.kind] || !Notification.isSupported()) return
+  if (quietUntil(s.quietHours, new Date())) {
+    held.push(n)
+    quietTimer ??= setInterval(showHeld, 30_000)
+    return
+  }
+  showNote(n)
+}
+
+/** What came up in quiet hours, shown once they end (looked at twice a minute, so sleep and changed settings don't matter). */
+const held: BackgroundNotice[] = []
+let quietTimer: NodeJS.Timeout | null = null
+function showHeld() {
+  const s = controller.getSettings().app
+  if (quietUntil(s.quietHours, new Date())) return
+  if (quietTimer) clearInterval(quietTimer)
+  quietTimer = null
+  // One per chat, and none for a question you answered meanwhile.
+  const left = [...new Map(held.splice(0).map((n) => [n.sessionId, n])).values()].filter((n) => (n.kind !== 'approval' && n.kind !== 'question') || controller.awaiting(n.sessionId))
+  if (left.length === 1) showNote(left[0])
+  else if (left.length) showNote({ title: tm('main.quiet.title', { count: left.length }), body: left.map((n) => n.title).join(', ').slice(0, 200) })
+}
+
+/** A notification: a click opens its chat, or the Tasks page when it's about several. */
+function showNote(n: Pick<BackgroundNotice, 'title' | 'body'> & Partial<BackgroundNotice>) {
   const note = new Notification({ title: n.title, body: n.body, silent: false })
   note.on('click', () => {
     if (!win || win.isDestroyed()) createWindow()
     win?.show()
     win?.focus()
     // The chat may have been deleted meanwhile.
+    if (!n.sessionId) return send({ type: 'open_tasks' })
     controller.openSession(n.sessionId).then((state) => send({ type: 'state', state }), () => {})
   })
   note.show()

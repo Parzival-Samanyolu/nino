@@ -159,6 +159,7 @@ export default {
   'main.notify.approval': 'Təsdiq gözləyir: {tool} {subject}',
   'main.notify.question': 'Sualı var: {question}',
   'main.notify.done': 'Tamamlandı.',
+  'main.quiet.title': { one: 'Sakit saatlarda {count} söhbət irəlilədi', other: 'Sakit saatlarda {count} söhbət irəlilədi' },
   'main.notify.error': 'Xəta ilə dayandı.',
   'main.notify.aborted': 'Dayandırıldı.',
   'main.notify.maxSteps': 'Addım limitinə çatdı.',

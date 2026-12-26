@@ -177,6 +177,7 @@ export default {
   'main.notify.approval': 'Ждёт подтверждения: {tool} {subject}',
   'main.notify.question': 'Есть вопрос: {question}',
   'main.notify.done': 'Готово.',
+  'main.quiet.title': { one: 'За тихие часы обновился {count} чат', few: 'За тихие часы обновились {count} чата', many: 'За тихие часы обновилось {count} чатов', other: 'За тихие часы обновилось {count} чата' },
   'main.notify.error': 'Остановлено из-за ошибки.',
   'main.notify.aborted': 'Остановлено.',
   'main.notify.maxSteps': 'Достигнут лимит шагов.',

@@ -164,6 +164,7 @@ export default {
   'main.notify.approval': 'Needs approval: {tool} {subject}',
   'main.notify.question': 'Has a question: {question}',
   'main.notify.done': 'Finished.',
+  'main.quiet.title': { one: '{count} chat moved on while it was quiet', other: '{count} chats moved on while it was quiet' },
   'main.notify.error': 'Stopped with an error.',
   'main.notify.aborted': 'Stopped.',
   'main.notify.maxSteps': 'Hit the step limit.',

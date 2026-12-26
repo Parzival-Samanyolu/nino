@@ -939,6 +939,8 @@ export const SettingsSchema = z.object({
         .prefault({}),
       /** Start the app when you log in (macOS and Windows). */
       launchAtLogin: z.boolean().default(false),
+      /** Nothing pops up between these times; it shows when they end (quiet.ts). */
+      quietHours: z.object({ enabled: z.boolean().default(false), from: z.string().default('22:00'), to: z.string().default('08:00') }).prefault({}),
       /** On launch, show the last folder's most recent chat; off starts a new chat there. */
       resumeLastChat: z.boolean().default(true),
       /** Stop the computer from sleeping: never, while a chat is working, or while the app is open. */

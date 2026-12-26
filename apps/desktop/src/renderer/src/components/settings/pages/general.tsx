@@ -182,6 +182,18 @@ export function NotificationsPage({ app, save }: PageProps) {
         <Row label={t('settings.notify.notifyMe')} hint={t('settings.notify.notifyMeHint')}>
           <Toggle label={t('settings.notify.notifyMe')} value={a.notifications} onChange={(v) => save((s) => ((s.app.notifications = v), s))} />
         </Row>
+        <Row label={t('settings.notify.quiet')} hint={t('settings.notify.quietHint')}>
+          <div className="inline">
+            {a.quietHours.enabled && (
+              <>
+                <input type="time" aria-label={t('settings.notify.quietFrom')} value={a.quietHours.from} onChange={(e) => e.target.value && save((s) => ((s.app.quietHours.from = e.target.value), s))} />
+                <span aria-hidden>–</span>
+                <input type="time" aria-label={t('settings.notify.quietTo')} value={a.quietHours.to} onChange={(e) => e.target.value && save((s) => ((s.app.quietHours.to = e.target.value), s))} />
+              </>
+            )}
+            <Toggle label={t('settings.notify.quiet')} value={a.quietHours.enabled} onChange={(v) => save((s) => ((s.app.quietHours.enabled = v), s))} />
+          </div>
+        </Row>
       </Section>
       <Section title={t('settings.notify.whenChat')}>
         <Row label={t('settings.notify.finishes')} hint={t('settings.notify.finishesHint')}>
