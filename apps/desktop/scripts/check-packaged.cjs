@@ -1,0 +1,153 @@
+// Opens the app that `pnpm dist` packaged, the way a person would, and checks what they'd meet:
+// the first-run window, then the main window, a chat answered by a stand-in model on this
+// computer, and a terminal. Uses a throwaway profile. Pictures go to release/check/.
+const { spawn } = require('node:child_process')
+const fs = require('node:fs')
+const http = require('node:http')
+const os = require('node:os')
+const path = require('node:path')
+
+const { version } = require('../package.json')
+const release = path.join(__dirname, '..', 'release')
+const exe = {
+  darwin: 'mac-universal/Nino.app/Contents/MacOS/Nino',
+  win32: 'win-unpacked/Nino.exe',
+  linux: 'linux-unpacked/nino',
+}[process.platform]
+// `node check-packaged.cjs <file>` checks another copy, such as an installed one.
+const app = process.argv[2] || path.join(release, version, exe)
+const shots = path.join(release, 'check')
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function until(what, fn, ms = 60_000) {
+  const end = Date.now() + ms
+  for (;;) {
+    const v = await fn().catch(() => null)
+    if (v) return v
+    if (Date.now() > end) throw new Error(`Waited too long for ${what}`)
+    await sleep(300)
+  }
+}
+
+/** Starts the app and gives `fn` a way to run code in its window. */
+async function open(name, port, data, fn) {
+  const env = { ...process.env, HARNESS_DATA_DIR: data, XB_TELEMETRY: '0' }
+  delete env.ELECTRON_RUN_AS_NODE
+  const child = spawn(app, [`--remote-debugging-port=${port}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+  let out = ''
+  let exited = null
+  child.stdout.on('data', (d) => (out += d))
+  child.stderr.on('data', (d) => (out += d))
+  child.on('error', (e) => (exited = e.message))
+  child.on('exit', (code, signal) => (exited ??= `it closed (${code ?? signal})`))
+  let ws
+  try {
+    const page = await until(`the ${name} window`, async () => {
+      if (exited) return { gone: exited }
+      const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
+      return list.find((t) => t.type === 'page' && !t.url.includes('quick'))
+    })
+    if (page.gone) throw new Error(`The app did not stay open: ${page.gone}`)
+    ws = new WebSocket(page.webSocketDebuggerUrl)
+    await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = () => no(new Error('No connection to the window')))))
+    const waiting = new Map()
+    let id = 0
+    ws.onmessage = (m) => {
+      const r = JSON.parse(m.data)
+      waiting.get(r.id)?.(r)
+      waiting.delete(r.id)
+    }
+    const send = (method, params) => new Promise((ok) => (waiting.set(++id, ok), ws.send(JSON.stringify({ id, method, params }))))
+    const run = async (expression) => {
+      const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+      if (result?.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? 'The window reported an error')
+      return result?.result?.value
+    }
+    const shot = async (file) => {
+      const r = await Promise.race([send('Page.captureScreenshot', { format: 'png' }), sleep(10_000)])
+      if (r?.result?.data) fs.writeFileSync(path.join(shots, `${process.platform}-${file}.png`), Buffer.from(r.result.data, 'base64'))
+    }
+    try {
+      await fn({ run, shot })
+    } catch (e) {
+      await shot(`${name}-failed`)
+      throw e
+    }
+  } catch (e) {
+    console.error(out.slice(-4000))
+    throw e
+  } finally {
+    ws?.close()
+    if (!exited) child.kill()
+    await until('the app to close', async () => exited, 10_000).catch(() => child.kill('SIGKILL'))
+  }
+}
+
+async function main() {
+  fs.mkdirSync(shots, { recursive: true })
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'nino-check-'))
+  const model = http.createServer((req, res) => {
+    req.resume()
+    if (req.method !== 'POST') return res.setHeader('content-type', 'application/json').end('{"data":[{"id":"stand-in"}]}')
+    res.setHeader('content-type', 'text/event-stream')
+    const part = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', model: 'stand-in', choices: [{ index: 0, delta, finish_reason }] })}\n\n`)
+    part({ role: 'assistant', content: 'The packaged app works.' })
+    part({}, 'stop')
+    res.end('data: [DONE]\n\n')
+  })
+  await new Promise((r) => model.listen(0, '127.0.0.1', r))
+  try {
+    await open('first-run', 9341, path.join(work, 'new'), async ({ run, shot }) => {
+      await until('the first-run screen', () => run(`!!document.querySelector('.onboard')`))
+      await shot('first-run')
+      console.log('ok  first run')
+    })
+
+    const data = path.join(work, 'used')
+    const code = fs.realpathSync.native(work) + path.sep + 'shop'
+    fs.mkdirSync(data)
+    fs.mkdirSync(code)
+    fs.writeFileSync(
+      path.join(data, 'settings.json'),
+      JSON.stringify({
+        app: { onboarded: true, layoutChosen: true, lastWorkspace: code, openWorkspaces: [code], recentWorkspaces: [code] },
+        providers: [{ id: 'stand-in', name: 'Stand-in', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, requiresKey: false }],
+        models: { default: { providerId: 'stand-in', modelId: 'stand-in' } },
+        appearance: { theme: 'dark', language: 'en' },
+        memory: { autoReview: false },
+      }),
+    )
+    await open('main', 9342, data, async ({ run, shot }) => {
+      await until('the main window', () => run(`!!document.querySelector('.rail') && !!document.querySelector('.composer textarea')`))
+      console.log('ok  main window')
+
+      await run(`(() => {
+        const box = document.querySelector('.composer textarea')
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Hello')
+        box.dispatchEvent(new Event('input', { bubbles: true }))
+        setTimeout(() => box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })), 200)
+      })()`)
+      await until('an answer in the chat', () => run(`document.body.innerText.includes('The packaged app works.')`))
+      await sleep(800)
+      await shot('chat')
+      console.log('ok  chat')
+
+      await run(`(async () => {
+        window.checkOutput = ''
+        window.harness.onEvent((e) => { if (e.type === 'term_data') window.checkOutput += e.data })
+        const id = await window.harness.term.open(${JSON.stringify(code)}, 80, 24)
+        setTimeout(() => window.harness.term.write(id, 'echo 6x7=$((6*7))\\r'), 2500)
+      })()`)
+      await until('the terminal', () => run(`window.checkOutput.includes('6x7=42')`))
+      console.log('ok  terminal')
+    })
+  } finally {
+    model.close()
+    fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+
+main().catch((e) => {
+  console.error(`FAILED  ${e.message}`)
+  process.exitCode = 1
+})
