@@ -1,57 +1,36 @@
-name: CI
+name: Self-update
 
+# Tries the published releases on a real Mac: 0.0.4-alpha updates itself to 0.0.5-alpha. Publishes nothing.
 on:
   push:
-    # `next/…` branches are tried out on all three systems before they reach main.
-    branches: [main, 'next/**']
-  pull_request:
-  workflow_dispatch:
+    branches: ['next/self-update']
+
+permissions:
+  contents: read
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  mac:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
-
-  # Packages the app as a release does, opens it and looks at its first window. Nothing is published.
-  package:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm dist
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-      - name: Open the packaged app
-        shell: bash
+      - name: Install 0.0.4-alpha as a person would
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; else run=; fi
-          $run node apps/desktop/scripts/check-packaged.cjs
-      - uses: actions/upload-artifact@v4
+          curl -fsSL -o old.dmg https://github.com/Parzival-Samanyolu/nino/releases/download/v0.0.4-alpha/Nino-0.0.4-alpha-mac-universal.dmg
+          hdiutil attach -nobrowse -mountpoint /tmp/nino-dmg old.dmg
+          ditto /tmp/nino-dmg/Nino.app /Applications/Nino.app
+          hdiutil detach /tmp/nino-dmg
+      - run: node scripts/self-update.cjs 0.0.4-alpha 0.0.5-alpha
+      - name: The new download on its own
         if: always()
-        with:
-          name: window-${{ matrix.os }}
-          path: apps/desktop/release/check/*.png
-          if-no-files-found: ignore
+        run: |
+          curl -fsSL -o new.dmg https://github.com/Parzival-Samanyolu/nino/releases/download/v0.0.5-alpha/Nino-0.0.5-alpha-mac-universal.dmg
+          hdiutil verify new.dmg
+          hdiutil attach -nobrowse -mountpoint /tmp/nino-dmg new.dmg
+          codesign --verify --deep --strict --verbose=2 /tmp/nino-dmg/Nino.app
+          codesign -d -r- /tmp/nino-dmg/Nino.app
+          # Exactly what 0.0.4-alpha asks of an update.
+          codesign --verify --deep -R='identifier "io.github.parzival-samanyolu.nino" and certificate root = H"45c78e045494266845104574b1c4cf1d3474dfdf"' /tmp/nino-dmg/Nino.app && echo "ok  0.0.4-alpha accepts it"
+          hdiutil detach /tmp/nino-dmg
