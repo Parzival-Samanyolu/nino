@@ -1,10 +1,11 @@
-import { formatDate, formatDay, type Lang } from '@harness/core/i18n'
+import { formatDate, type Lang } from '@harness/core/i18n'
 import { useMemo } from 'react'
 import { weekdaysOf } from '@harness/core/schedule'
 import type { AppState, Settings } from '../../../shared/ipc'
 import type { AppIconName } from '../components/icons'
 import { api } from './api'
 import { useFormat, useT } from './i18n'
+import { useWhen } from './when'
 
 export type Automation = Settings['schedules'][number]
 
@@ -18,24 +19,12 @@ export function weekdayNames(lang: Lang, weekday: 'long' | 'short'): string[] {
 export function useAutomationText() {
   const { t, lang } = useT()
   const fmt = useFormat()
+  const at = useWhen()
   return useMemo(() => {
     const time = (ms: number) => fmt.date(ms, { hour: lang === 'en' ? 'numeric' : '2-digit', minute: '2-digit' })
     const clock = (hhmm: string) => {
       const [h, m] = hhmm.split(':').map(Number)
       return time(new Date(2026, 0, 1, h || 0, m || 0).getTime())
-    }
-    /** "tomorrow, 08:00" · "Friday, 08:00" · "14 Mar, 08:00" */
-    const at = (ms: number) => {
-      const d = new Date(ms)
-      const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
-      const days = Math.round((midnight(d) - midnight(new Date())) / 86_400_000)
-      const day =
-        Math.abs(days) <= 1
-          ? formatDay(lang, days as -1 | 0 | 1)
-          : days > 0 && days < 7
-            ? fmt.date(ms, { weekday: 'long' })
-            : fmt.date(ms, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })
-      return `${day}, ${time(ms)}`
     }
     const cap = (s: string) => s.charAt(0).toLocaleUpperCase(lang) + s.slice(1)
     const when = (s: Automation): string => {
@@ -62,7 +51,7 @@ export function useAutomationText() {
       return st?.nextRun ? t('auto.next', { when: at(st.nextRun) }) : ''
     }
     return { at, when, state }
-  }, [t, lang, fmt])
+  }, [t, lang, fmt, at])
 }
 
 export const automationIcon = (s: Pick<Automation, 'kind' | 'brief' | 'trigger'>): AppIconName => (s.brief ? 'sunrise' : s.kind === 'reminder' ? 'bell' : s.kind === 'watch' ? 'eye' : s.trigger === 'mail' ? 'mail' : 'clock')

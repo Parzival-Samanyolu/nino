@@ -12,6 +12,8 @@ import { EDITION } from '../shared/edition'
 import { AppController, type BackgroundNotice } from './controller'
 import { AppError, appName, buildAppMenu, setMainLanguage, tm } from './i18n'
 import { AppTray } from './tray'
+import { TrayPanel } from './tray-panel'
+import type { PanelAct } from '../shared/panel'
 import { errText, log } from './logger'
 import { sampleResources } from './resources'
 import { loadShellPath } from './shell-path'
@@ -99,6 +101,19 @@ function send(e: UiEvent) {
   if (win && !win.isDestroyed()) win.webContents.send(IPC_EVENT, e)
   if (e.type === 'agent' && e.sessionId === controller.mainChatId) quick?.hear(e.event)
   if (e.type === 'permission' && e.sessionId === controller.mainChatId) quick?.needs()
+  // Words arriving change nothing there; beginnings, ends and questions do.
+  if (e.type !== 'agent' || e.event.type === 'turn_start' || e.event.type === 'turn_end') followInTray()
+}
+
+let following: NodeJS.Timeout | null = null
+/** The menu bar icon and its panel keep up with what's going on, a few times a second at most. */
+function followInTray() {
+  following ??= setTimeout(() => {
+    following = null
+    if (quitting) return
+    tray.refresh()
+    panel?.changed()
+  }, 200)
 }
 
 /** The user can see this chat: the window shows it, or the quick entry box shows the main chat's reply. */
@@ -139,10 +154,49 @@ const keepRunning = () => controller?.getSettings().app.keepRunning ?? process.p
 const tray = new AppTray({
   wanted: keepRunning,
   character: () => controller.getSettings().appearance.character,
+  moves: () => controller.getSettings().appearance.nino.move && controller.getSettings().appearance.motion,
+  busy: () => controller.busy(),
   open: () => showWindow(),
   openMain: () => void openMain(),
-  ask: () => (quick && controller.getSettings().app.quickEntry.enabled ? quick.toggle() : void openMain()),
+  ask,
+  settings: openSettings,
+  panel: (icon) => {
+    panel ??= new TrayPanel({ state: () => controller.panelState(windowTheme()), act: fromPanel })
+    panel.toggle(icon)
+  },
 })
+
+/** The panel at the icon, made the first time it opens. */
+let panel: TrayPanel | null = null
+
+function ask() {
+  if (quick && controller.getSettings().app.quickEntry.enabled) quick.toggle()
+  else void openMain()
+}
+
+/** Shows the window at a place. A window that is only now being made gets it once its page is there. */
+function showAt(e: UiEvent) {
+  showWindow()
+  if (win!.webContents.isLoading()) win!.webContents.once('did-finish-load', () => setTimeout(() => send(e), 250))
+  else send(e)
+}
+
+function openSettings() {
+  showAt({ type: 'open_settings' })
+}
+
+function fromPanel(a: PanelAct) {
+  if (a.type === 'chat') {
+    showWindow()
+    controller.openSession(String(a.id)).then((state) => send({ type: 'state', state }), () => {})
+  } else if (a.type === 'automation') {
+    showAt({ type: 'open_automation', id: String(a.id) })
+  } else if (a.type === 'ask') ask()
+  else if (a.type === 'main') void openMain()
+  else if (a.type === 'app') showWindow()
+  else if (a.type === 'settings') openSettings()
+  else if (a.type === 'quit') app.quit()
+}
 
 async function openMain() {
   showWindow()
@@ -198,12 +252,7 @@ function languageChanged() {
   const { language, character } = controller.getSettings().appearance
   setMainLanguage(language, character)
   app.setAboutPanelOptions({ applicationName: appName(), applicationVersion: app.getVersion() })
-  buildAppMenu(() => {
-    if (!win || win.isDestroyed()) createWindow()
-    win?.show()
-    win?.focus()
-    send({ type: 'open_settings' })
-  })
+  buildAppMenu(openSettings)
 }
 
 /** Tell the user about a chat they aren't looking at; clicking opens it. */
@@ -334,7 +383,7 @@ function createWindow() {
   win.on('show', () => controller.seen())
   win.once('closed', () => {
     // A hidden box must not keep the app open, unless the app is to stay.
-    if (!keepRunning()) quick?.close()
+    if (!keepRunning()) (quick?.close(), panel?.close())
     else if (!quitting && process.platform !== 'darwin' && tray.shown) noteStillRunning()
   })
   // In full screen the window buttons are gone, and so is the room kept for them.
@@ -787,6 +836,7 @@ app.on('before-quit', (e) => {
     /* quitting goes on */
   }
   quick?.dispose()
+  panel?.close()
   tray.dispose()
   const done = () => app.quit()
   Promise.race([Promise.all([controller.dispose(), telemetry?.flush(), localApi?.stop()]), new Promise((r) => setTimeout(r, 2000))]).then(done, done)

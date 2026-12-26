@@ -22,7 +22,7 @@ import { isBotChat } from '@harness/core/bots'
 import { StatusBar } from './components/StatusBar'
 import { TasksPage } from './components/TasksPage'
 import { AutomationsPage } from './components/AutomationsPage'
-import { onOpenAutomations } from './lib/automations'
+import { onOpenAutomations, openAutomations } from './lib/automations'
 import { TerminalPanel } from './components/Terminal'
 import { onRunProgram } from './lib/run-program'
 import { Onboarding } from './components/Onboarding'
@@ -389,6 +389,7 @@ export function App() {
       else if (e.type === 'update') setUpdate(e.status)
       else if (e.type === 'open_tasks') (setSettingsPage(null), setArea('tasks'), setPage({ kind: 'tasks' }))
       else if (e.type === 'full_screen') document.documentElement.toggleAttribute('data-full-screen', e.on)
+      else if (e.type === 'open_automation') openAutomations(e.id)
       else if (e.type === 'open_settings') setSettingsPage((p) => p ?? resolvePage(undefined))
     })
   }, [setState, boot])

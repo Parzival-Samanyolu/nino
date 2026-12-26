@@ -212,6 +212,7 @@ import {
 import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@harness/core/synapse'
 import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView, WorkSteps, WorkView } from '../shared/ipc'
 import { LocalModels } from './local-models'
+import type { PanelState } from '../shared/panel'
 import type { QuickState } from '../shared/quick'
 import { AppError, appName, mainLanguage, systemLanguages, tm } from './i18n'
 import { log } from './logger'
@@ -3315,6 +3316,35 @@ export class AppController {
       projects: projects.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
       model: this.mainSession().meta.model.modelId.split('/').at(-1) ?? '',
     }
+  }
+
+  /** Chats at work and chats that wait for you, for the menu bar icon. */
+  busy(): { working: number; waiting: number } {
+    const { needsYou, working } = this.goingOn()
+    return { working: working.length, waiting: needsYou.length }
+  }
+
+  /** The board with the main chat on it, which its own page leaves out. */
+  private goingOn() {
+    const board = this.board()
+    const id = this.mainSession().meta.id
+    const asks = [...this.pending.values()].some((p) => p.sessionId === id) ? 'approval' : [...this.questions.values()].some((p) => p.sessionId === id) ? 'question' : null
+    const item = (state: 'approval' | 'question' | 'working') => ({ sessionId: id, title: appName(), state, at: Date.now() })
+    const others = (list: typeof board.working) => list.filter((x) => x.sessionId !== id || x.workId || x.runId)
+    return {
+      needsYou: [...(asks ? [item(asks)] : []), ...others(board.needsYou)],
+      working: [...(!asks && this.talkOf(id)?.running ? [item('working')] : []), ...others(board.working)],
+    }
+  }
+
+  /** What the panel at the menu bar icon shows. */
+  panelState(theme: PanelState['theme']): PanelState {
+    const { theme: _theme, projects: _projects, model: _model, ...look } = this.quickState(theme)
+    const times = this.settings.schedulesPaused ? [] : this.scheduler.status().flatMap((x) => (x.nextRun ? [{ id: x.id, at: x.nextRun }] : []))
+    const soon = times.sort((a, b) => a.at - b.at)[0]
+    const s = soon && this.settings.schedules.find((x) => x.id === soon.id)
+    const { enabled, shortcut } = this.settings.app.quickEntry
+    return { ...look, theme, ...this.goingOn(), next: s ? { ...soon, name: s.name } : null, shortcut: enabled && !this.quickEntryTaken ? shortcut : null }
   }
 
   /** Starts a chat from the quick entry box and shows it. Resolves to why it couldn't, or null once it runs. */

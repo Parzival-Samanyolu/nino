@@ -1,3 +1,4 @@
+import { TASK_STATE } from '../lib/task-state'
 import { useMemo, useState } from 'react'
 import { DONE_DAYS, taskBoard, type TaskBoard, type TaskItem } from '@harness/core/tasks'
 import type { AppState } from '../../../shared/ipc'
@@ -30,15 +31,6 @@ export function boardOf(app: AppState): TaskBoard {
   return taskBoard({ chats: [...chats, ...live, ...app.works.map((w) => ({ ...w, work: { chat: w.chat } }))], running: app.runningSessions, awaiting: app.awaitingSessions, questions: app.questions.map((q) => q.sessionId), runs: app.automations.runs, now: Date.now() })
 }
 
-const STATE: Record<TaskItem['state'], MessageKey> = {
-  approval: 'shell.status.waiting',
-  question: 'bots.sidebar.hasQuestion',
-  review: 'shell.tasks.review',
-  working: 'bots.sidebar.working',
-  done: 'common.done',
-  stopped: 'shell.tasks.stopped',
-  failed: 'shell.tasks.failed',
-}
 const ICON: Record<TaskItem['state'], AppIconName> = { approval: 'shield', question: 'chats', review: 'file', working: 'bolt', done: 'check', stopped: 'stop', failed: 'close' }
 
 const waits = (x: TaskItem) => x.state === 'approval' || x.state === 'question' || x.state === 'review'
@@ -68,7 +60,7 @@ export function TasksPage({ app, live, onDismiss, onState, onError, onSettings, 
         <span className="project-chat-text">
           <b>{x.title}</b>
           <span className="muted small">
-            {x.state !== 'done' && `${t(STATE[x.state], { count: x.count ?? 0 })} · `}
+            {x.state !== 'done' && `${t(TASK_STATE[x.state], { count: x.count ?? 0 })} · `}
             {x.runId ? t('shell.rail.automations') : (app.projects.find((p) => p.id === x.projectId)?.name ?? t('shell.side.loose'))}
           </span>
         </span>

@@ -600,6 +600,8 @@ export type UiEvent =
   | { type: 'update'; status: UpdateStatus }
   /** Settings chosen in the app menu (macOS). */
   | { type: 'open_settings' }
+  /** Shows one automation on its page. */
+  | { type: 'open_automation'; id: string }
   /** A notification about several chats was clicked. */
   | { type: 'open_tasks' }
   /** macOS: the window went into full screen or out of it. */
