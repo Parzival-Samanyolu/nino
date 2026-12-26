@@ -194,6 +194,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, onP
         </div>
         <div className="picker-filters">
           <button className={`fchip ${picker.freeOnly ? 'on' : ''}`} aria-pressed={picker.freeOnly} onClick={() => savePicker({ freeOnly: !picker.freeOnly })}>
+            {picker.freeOnly && <AppIcon name="check" size={13} />}
             {t('chat.picker.freeOnly')}
           </button>
           <button
@@ -202,6 +203,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, onP
             onClick={() => savePicker({ toolsOnly: !picker.toolsOnly })}
             title={t('chat.picker.toolsTitle')}
           >
+            {picker.toolsOnly && <AppIcon name="check" size={13} />}
             {t('chat.picker.tools')}
           </button>
           <div className="spacer" />
@@ -301,7 +303,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, onP
                 </span>
                 <span className="picker-name" title={m.id} data-current={isCur ? t('chat.picker.currentMark') : undefined}>
                   {displayName(m)}
-                  <span className="muted picker-id"> {m.id}</span>
+                  {displayName(m) !== m.id && <span className="muted picker-id"> {m.id}</span>}
                   {r.section !== 'all' && (
                     <span className="badge">
                       <ProviderLogo id={m.providerId} size={11} />

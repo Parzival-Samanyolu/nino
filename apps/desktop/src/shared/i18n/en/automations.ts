@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 
 // Automations: the sidebar inbox and Settings › Automations (automations, mail accounts, notes).
 export default {
-  'auto.inbox.count': { one: '{count} run', other: '{count} runs' },
   'auto.inbox.unread': { one: '{count} run needs a look', other: '{count} runs need a look' },
   'auto.inbox.markAllRead': 'Mark all read',
   'auto.inbox.manage': 'Manage',

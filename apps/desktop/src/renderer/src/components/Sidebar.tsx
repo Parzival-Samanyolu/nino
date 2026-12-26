@@ -5,7 +5,6 @@ import { EDITION } from '../../../shared/edition'
 import { api } from '../lib/api'
 import { useFormat, useT } from '../lib/i18n'
 import { fold } from '../lib/text'
-import { AutomationsPanel } from './AutomationsPanel'
 import { BotsPanel } from './BotsPanel'
 import { Fold } from './Fold'
 import { useChanged } from '../lib/motion'
@@ -20,12 +19,12 @@ interface Props {
   area: Area
   onState: (s: AppState) => void
   onError: (e: unknown) => void
-  /** Opens Settings at the Automations group. */
-  onAutomations: () => void
   /** Shows the chat on screen in the main area. */
   onChat: () => void
   /** The project whose page is open, if one is. */
   projectPage: string | null
+  /** A page is on screen in place of the chat. */
+  away: boolean
   onProject: (id: string) => void
   onNewProject: () => void
   /** Opens the bot dialog: a bot's id to edit it, nothing for a new one. */
@@ -44,7 +43,7 @@ export function Sidebar(props: Props) {
   const { app, area, onState, onError, onChat, media, onMedia, update } = props
   const { t } = useT()
   return (
-    <aside className="sidebar" aria-label={t(area === 'bots' ? 'shell.rail.bots' : area === 'automations' ? 'shell.rail.automations' : area === 'media' ? 'shell.rail.media' : 'shell.side.label')}>
+    <aside className="sidebar" aria-label={t(area === 'bots' ? 'shell.rail.bots' : area === 'media' ? 'shell.rail.media' : 'shell.side.label')}>
       {area === 'media' ? (
         <>
           <h1 className="side-title">{t('shell.rail.media')}</h1>
@@ -62,14 +61,7 @@ export function Sidebar(props: Props) {
             </ul>
           </div>
         </>
-      ) : area === 'automations' ? (
-        <>
-          <h1 className="side-title">{t('shell.rail.automations')}</h1>
-          <div className="side-panel">
-            <AutomationsPanel app={app} onState={onState} onError={onError} onManage={props.onAutomations} onChat={onChat} />
-          </div>
-        </>
-      ) : area === 'bots' ? (
+      ) : area === 'bots' || !EDITION.features.coding ? (
         <div className="side-panel side-bots">
           <BotsPanel app={app} onState={onState} onError={onError} onEditBot={props.onEditBot} onEditLobby={props.onEditLobby} onChat={onChat} settingsOpen={false} />
         </div>
@@ -84,12 +76,12 @@ export function Sidebar(props: Props) {
 /** Chats with no project shown before "Show more". */
 const LOOSE = 6
 
-function Chats({ app, onState, onError, onChat, projectPage, onProject, onNewProject }: Props) {
+function Chats({ app, onState, onError, onChat, projectPage, away, onProject, onNewProject }: Props) {
   const { t } = useT()
   const mod = app.platform === 'darwin' ? '⌘' : 'Ctrl+'
   const [query, setQuery] = useState('')
   const [more, setMore] = useState(LOOSE)
-  const current = projectPage ? null : app.session?.meta.id
+  const current = away ? null : app.session?.meta.id
   const projects = app.projects.filter((p) => !p.archived)
 
   // The project on screen is open; others open and close with their arrow.

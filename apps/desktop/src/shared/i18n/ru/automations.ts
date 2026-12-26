@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 import type en from '../en/automations'
 
 export default {
-  'auto.inbox.count': { one: '{count} запуск', few: '{count} запуска', many: '{count} запусков', other: '{count} запуска' },
   'auto.inbox.unread': { one: '{count} запуск ждёт вашего внимания', few: '{count} запуска ждут вашего внимания', many: '{count} запусков ждут вашего внимания', other: '{count} запуска ждут вашего внимания' },
   'auto.inbox.markAllRead': 'Отметить всё прочитанным',
   'auto.inbox.manage': 'Настроить',

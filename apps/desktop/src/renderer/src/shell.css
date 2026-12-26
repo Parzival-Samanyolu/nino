@@ -6,7 +6,7 @@
 .app {
   display: flex;
   height: 100%;
-  --rail: 72px;
+  --rail: 84px;
   --side: 268px;
 }
 .app-body {
@@ -56,9 +56,16 @@
 [data-theme='light'] .rail {
   border-right-color: #000;
 }
-/* Room for the window buttons on macOS. */
+/* Room for the window buttons on macOS (main/index.ts puts them in the middle of these 84 points).
+   They don't grow or shrink with the page's zoom, so the room is measured in the screen's points. */
+[data-platform='darwin'] .app {
+  --rail: max(84px, 84px / var(--zoom, 1));
+}
 [data-platform='darwin'] .rail {
-  padding-top: 52px;
+  padding-top: calc(52px / var(--zoom, 1));
+}
+[data-platform='darwin'][data-full-screen] .rail {
+  padding-top: 14px;
 }
 .rail-item {
   position: relative;
@@ -580,6 +587,20 @@
 .main-head button {
   -webkit-app-region: no-drag;
 }
+/* The files panel's tabs line up with the chat's title beside them. */
+.rpanel .ptabs,
+[data-platform='darwin'] .rpanel .ptabs {
+  height: 58px;
+  padding: 0 12px;
+}
+.rpanel .phead {
+  min-height: 40px;
+  padding: 4px 14px 4px 18px;
+}
+.media-head {
+  min-height: 58px;
+  padding: 8px 24px;
+}
 .main-head-text {
   flex: 1;
   min-width: 0;
@@ -644,7 +665,7 @@
   width: 100%;
   max-width: calc(var(--column) + var(--gutter) + 48px);
   margin: 0 auto;
-  padding-left: calc(24px + var(--gutter));
+  padding-left: 24px;
   padding-right: 24px;
 }
 .chat-foot > .composer {
@@ -1032,9 +1053,6 @@
 .slash-menu {
   left: 24px;
 }
-.chat-foot .slash-menu {
-  left: calc(24px + var(--gutter));
-}
 .project-main .composer,
 .project-main .slash-menu {
   max-width: none;
@@ -1092,14 +1110,8 @@ button.sb-item:hover {
 
 /* Narrow: faces move above the text and the gutter closes. */
 @container (max-width: 760px) {
-  .chat-inner,
-  .chat-foot > .composer,
-  .chat-foot > .statusbar,
-  .status-line {
+  .chat-inner {
     padding-left: 24px;
-  }
-  .chat-foot .slash-menu {
-    left: 24px;
   }
   .nino-speaker {
     display: flex;
@@ -1539,12 +1551,18 @@ input.editable {
   padding: 8px 6px 0;
 }
 .so-side-foot .icon-btn {
-  width: 32px;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 32px;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 6px;
   border-radius: 8px;
+  font-size: 0.86em;
   color: var(--muted);
+  white-space: nowrap;
 }
 .so-side-foot .icon-btn:hover {
   color: var(--text);
@@ -1678,7 +1696,7 @@ input.editable {
 
 .themes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 16px;
 }
 .theme-card {
@@ -1985,6 +2003,28 @@ input.editable {
 .tasks-page {
   max-width: 860px;
   gap: 30px;
+}
+.auto-acts {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.auto-runs {
+  gap: 4px;
+}
+.auto-run {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 11px;
+}
+.auto-run-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .task-group {
   display: flex;

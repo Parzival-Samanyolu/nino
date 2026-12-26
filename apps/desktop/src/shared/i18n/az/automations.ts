@@ -2,7 +2,6 @@ import type { Message } from '@harness/core/i18n'
 import type en from '../en/automations'
 
 export default {
-  'auto.inbox.count': { one: '{count} işə salma', other: '{count} işə salma' },
   'auto.inbox.unread': { one: '{count} işə salmaya baxmalısınız', other: '{count} işə salmaya baxmalısınız' },
   'auto.inbox.markAllRead': 'Hamısını oxunmuş say',
   'auto.inbox.manage': 'İdarə et',

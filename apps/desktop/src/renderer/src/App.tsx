@@ -18,6 +18,7 @@ import { StatusLine } from './components/StatusLine'
 import { isBotChat } from '@harness/core/bots'
 import { StatusBar } from './components/StatusBar'
 import { TasksPage } from './components/TasksPage'
+import { AutomationsPage } from './components/AutomationsPanel'
 import { TerminalPanel } from './components/Terminal'
 import { onRunProgram } from './lib/run-program'
 import { Onboarding } from './components/Onboarding'
@@ -255,7 +256,7 @@ export function App() {
   /** What the sidebar lists. */
   const [area, setArea] = useState<Area>(HOME)
   /** What the main area shows in place of the chat: the Media studio, every project, or one project's page. */
-  const [page, setPage] = useState<{ kind: 'media'; media: MediaKind } | { kind: 'tasks' } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
+  const [page, setPage] = useState<{ kind: 'media'; media: MediaKind } | { kind: 'tasks' } | { kind: 'automations' } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
   const [newProject, setNewProject] = useState(false)
   const [rightTab, setRightTab] = useState<RightTab>('files')
   /** The empty chat behind a project page's message box. The page stays until something is sent in it. */
@@ -301,11 +302,14 @@ export function App() {
 
   // Opening or starting a chat shows it, with the list it belongs to (a notification click, ⌘1–9, a new chat).
   const sessionId = app?.session?.meta.id
+  const keepArea = useRef(false)
   const inBots = !!app?.session && (isBotChat(app.settings, app.session.meta) || !!app.session.meta.lobbyId)
   useEffect(() => {
     if (!sessionId || sessionId === pageChat.current) return
     showChat()
-    setArea((a) => (inBots ? 'bots' : a === 'automations' ? a : HOME))
+    // Leaving a project page for Bots puts back the chat that was open; the list stays where you went.
+    if (keepArea.current) keepArea.current = false
+    else setArea(inBots ? 'bots' : HOME)
   }, [sessionId, inBots, showChat])
   // Sending from a project page goes on in the chat.
   const pageBusy = !!app && sessionId === pageChat.current && (app.running || !!app.session?.messages.length)
@@ -359,9 +363,18 @@ export function App() {
       else if (e.type === 'permission_cancelled') setPending((p) => p.filter((r) => !(r.sessionId === e.sessionId && r.request.callId === e.callId)))
       else if (e.type === 'update') setUpdate(e.status)
       else if (e.type === 'open_tasks') (setSettingsPage(null), setArea('tasks'), setPage({ kind: 'tasks' }))
+      else if (e.type === 'full_screen') document.documentElement.toggleAttribute('data-full-screen', e.on)
       else if (e.type === 'open_settings') setSettingsPage((p) => p ?? resolvePage(undefined))
     })
   }, [setState, boot])
+
+  // The page's zoom, for what lies under the window buttons, which don't zoom.
+  useEffect(() => {
+    const measure = () => document.documentElement.style.setProperty('--zoom', (window.outerWidth && window.innerWidth ? window.outerWidth / window.innerWidth : 1).toFixed(3))
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
 
   // Appearance settings → CSS.
   const appearance = app?.settings.appearance
@@ -541,13 +554,16 @@ export function App() {
     setArea(a)
     if (a === 'media') setPage((p) => (p?.kind === 'media' ? p : { kind: 'media', media: 'image' }))
     else if (a === 'projects') setPage({ kind: 'projects' })
-    else if (a === 'tasks') setPage({ kind: 'tasks' })
+    else if (a === 'tasks' || a === 'automations') setPage({ kind: a })
     else {
       // Back from a project page without writing anything: the chat you left.
       const back = beforePage.current
       const unused = sessionId === pageChat.current && !app.session?.messages.length && !hasDraft(sessionId ?? '')
       showChat()
-      if (unused && back && [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].some((s) => s.id === back)) api.sessions.open(back).then(setState, fail)
+      if (unused && back && [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].some((s) => s.id === back)) {
+        keepArea.current = a === 'bots'
+        api.sessions.open(back).then(setState, (e) => ((keepArea.current = false), fail(e)))
+      }
       beforePage.current = null
     }
   }
@@ -565,9 +581,9 @@ export function App() {
             area={area}
             onState={setState}
             onError={fail}
-            onAutomations={() => openSettings('schedules')}
             onChat={showChat}
             projectPage={page?.kind === 'project' ? page.id : null}
+            away={!!page}
             onProject={openProject}
             onNewProject={() => setNewProject(true)}
             onEditBot={editBot}
@@ -579,6 +595,8 @@ export function App() {
           <main className="main">
             {page?.kind === 'media' ? (
               <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(HOME)} onSettings={openSettings} onError={fail} />
+            ) : page?.kind === 'automations' ? (
+              <AutomationsPage app={app} onState={setState} onError={fail} onManage={() => openSettings('schedules')} onChat={() => (showChat(), setArea('chats'))} />
             ) : page?.kind === 'tasks' ? (
               <TasksPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onChat={() => (showChat(), setArea('chats'))} />
             ) : page?.kind === 'projects' || (page && !shownProject) ? (

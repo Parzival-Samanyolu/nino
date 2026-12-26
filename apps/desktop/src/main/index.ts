@@ -274,6 +274,15 @@ async function microphoneAccess(): Promise<boolean> {
   return systemPreferences.askForMediaAccess('microphone')
 }
 
+/**
+ * macOS: the red, yellow and green buttons sit in the middle of the rail's top, which is 84 points
+ * wide there (shell.css). From macOS 26 on they stand further apart, 60 points in all instead of 54.
+ */
+function windowButtons() {
+  const major = Number(process.getSystemVersion().split('.')[0])
+  return { x: major >= 26 || major === 16 ? 12 : 15, y: 19 }
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -283,7 +292,7 @@ function createWindow() {
     show: false,
     title: EDITION.name,
     backgroundColor: windowBackground(),
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    ...(process.platform === 'darwin' && { titleBarStyle: 'hidden' as const, trafficLightPosition: windowButtons() }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -294,6 +303,8 @@ function createWindow() {
   })
   win.once('ready-to-show', () => win?.show())
   win.once('closed', () => quick?.close())
+  // In full screen the window buttons are gone, and so is the room kept for them.
+  for (const event of ['enter-full-screen', 'leave-full-screen'] as const) win.on(event as 'enter-full-screen', () => send({ type: 'full_screen', on: event === 'enter-full-screen' }))
 
   // Links open in the real browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {

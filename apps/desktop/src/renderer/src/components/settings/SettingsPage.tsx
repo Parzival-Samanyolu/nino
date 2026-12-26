@@ -225,13 +225,16 @@ export function SettingsPage({ app, page, onPage, onState, onClose, update, onEd
         )}
         <div className="so-side-foot">
           <button className="icon-btn" aria-label={t('settings.importLabel')} title={t('settings.importTitle')} onClick={importFile}>
-            <Icon name="download" />
+            <Icon name="download" size={17} />
+            <span aria-hidden>{t('settings.foot.import')}</span>
           </button>
           <button className="icon-btn" aria-label={t('settings.exportLabel')} title={t('settings.exportTitle')} onClick={exportFile}>
-            <Icon name="upload" />
+            <Icon name="upload" size={17} />
+            <span aria-hidden>{t('settings.foot.export')}</span>
           </button>
           <button className="icon-btn" aria-label={t('settings.resetLabel')} title={t('settings.resetTitle')} onClick={reset}>
-            <Icon name="reset" />
+            <Icon name="reset" size={17} />
+            <span aria-hidden>{t('settings.foot.reset')}</span>
           </button>
         </div>
       </nav>

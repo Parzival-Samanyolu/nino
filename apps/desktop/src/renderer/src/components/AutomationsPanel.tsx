@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AppState, AutomationRunView, MailDraftView } from '../../../shared/ipc'
 import { api } from '../lib/api'
 import { useFormat, useT } from '../lib/i18n'
+import { AppIcon } from './icons'
 
 interface Props {
   app: AppState
@@ -15,8 +16,8 @@ interface Props {
 
 const waiting = (r: AutomationRunView) => r.drafts.filter((d) => d.status === 'pending' || d.status === 'failed').length
 
-/** The sidebar's Automations tab: every run, newest first, with the emails it wrote. */
-export function AutomationsPanel({ app, onState, onError, onManage, onChat }: Props) {
+/** The Automations page: every run, newest first, with the emails it wrote. */
+export function AutomationsPage({ app, onState, onError, onManage, onChat }: Props) {
   const { t } = useT()
   const fmt = useFormat()
   const runs = app.automations.runs
@@ -29,19 +30,28 @@ export function AutomationsPanel({ app, onState, onError, onManage, onChat }: Pr
     if (!r.read) api.automations.markRead(r.id).then(onState, onError)
   }
   return (
-    <div className="auto-panel">
-      <div className="auto-head">
-        <span className="muted small">{t('auto.inbox.count', { count: runs.length })}</span>
-        <div className="spacer" />
-        {app.automations.unread > 0 && (
-          <button className="link small" onClick={() => api.automations.markRead('all').then(onState, onError)}>
-            {t('auto.inbox.markAllRead')}
-          </button>
-        )}
-        <button className="link small" onClick={onManage}>
-          {t('auto.inbox.manage')}
-        </button>
-      </div>
+    <div className="page-scroll">
+      <div className="page-drag" />
+      <div className="projects-page tasks-page">
+      <header className="projects-head">
+        <div>
+          <h1>{t('shell.rail.automations')}</h1>
+          <p className="muted">{t('shell.auto.intro')}</p>
+        </div>
+        <div className="auto-acts">
+          {app.automations.unread > 0 && (
+            <button className="btn" onClick={() => api.automations.markRead('all').then(onState, onError)}>
+              {t('auto.inbox.markAllRead')}
+            </button>
+          )}
+          {/* With nothing here yet, the box below has the button. */}
+          {runs.length > 0 && (
+            <button className="btn" onClick={onManage}>
+              {t('auto.inbox.manage')}
+            </button>
+          )}
+        </div>
+      </header>
       {runs.length === 0 ? (
         <div className="empty-box">
           <b>{t('auto.inbox.empty')}</b>
@@ -59,8 +69,12 @@ export function AutomationsPanel({ app, onState, onError, onManage, onChat }: Pr
             return (
               <li key={r.id}>
                 <button className={`auto-run ${r.read && !n ? '' : 'unread'} ${open === r.id ? 'active' : ''}`} onClick={() => openRun(r)}>
+                  <span className="task-mark">
+                    <AppIcon name={r.automationId ? 'automations' : 'chats'} size={16} />
+                  </span>
+                  <span className="auto-run-text">
                   <span className="auto-run-top">
-                    <span className="auto-run-name">{r.automationId ? `⏰ ${r.name}` : `💬 ${r.name}`}</span>
+                    <span className="auto-run-name">{r.name}</span>
                     <span className="muted small">{fmt.ago(r.startedAt)}</span>
                   </span>
                   <span className="auto-run-bottom">
@@ -68,12 +82,14 @@ export function AutomationsPanel({ app, onState, onError, onManage, onChat }: Pr
                     {n > 0 && <span className="badge warn">{t('auto.inbox.toReview', { count: n })}</span>}
                   </span>
                   {r.summary && <span className="auto-run-summary muted small">{r.summary}</span>}
+                  </span>
                 </button>
               </li>
             )
           })}
         </ul>
       )}
+      </div>
       {shown && <RunDialog app={app} run={shown} onClose={() => setOpen(null)} onState={onState} onError={onError} onChat={onChat} />}
     </div>
   )
