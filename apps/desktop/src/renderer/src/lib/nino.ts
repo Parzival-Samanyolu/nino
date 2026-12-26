@@ -14,6 +14,8 @@ export interface Pose {
   talk: number
   wind: number
   tilt: number
+  /** How far the hair trails behind the head, in degrees. The player works it out; still faces have none. */
+  sway?: number
 }
 
 export const MOODS: Record<NinoMood, Pose> = {
@@ -67,13 +69,76 @@ const FAR = {base:180, ix:455, iy:170.5, r:9, hr:2.3, gs:.85,
   extra:[] as string[],
   closed:'M430,180 C442,185 458,183 471,174 C460,188.5 441,190 430,180Z M436,170 C444,163.5 455,161.5 465,163 C455,163.5 445,166 436,170Z'};
 
+// ---------- her hair ----------
+
+/** Where the hair meets her face and neck, top to bottom on both sides. Nothing here ever moves, so no gap can open. */
+const JOIN: [number, number][] = [
+  [327, 392], [332, 350], [329, 320], [324, 292], [320, 270], [316, 254], [312, 226], [313, 205], [321, 180], [331, 163], [340, 150], [348, 128], [353, 108], [360, 95], [372, 84], [385, 79], [398, 76],
+  [414, 75], [431, 77], [446, 90], [456, 110], [463, 130], [467.5, 150], [471, 172], [476, 190], [479, 199],
+]
+/** How far a point is from that line. */
+function fromJoin(x: number, y: number): number {
+  let best = Infinity
+  for (let i = 1; i < JOIN.length; i++) {
+    const [ax, ay] = JOIN[i - 1], [bx, by] = JOIN[i]
+    const u = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))
+    best = Math.min(best, Math.hypot(x - ax - u * (bx - ax), y - ay - u * (by - ay)))
+  }
+  return best
+}
+
+/** A point of the hair: where it rests, how far from her face, and its share of the breeze and of the long hair's wind. */
+interface Strand { x: number; y: number; far: number; free: number; tail: number }
+
+/** The hair's paths taken apart once, so a frame only has to put the numbers back in. */
+function strands(svg: string): { text: string[]; points: Strand[] } {
+  const text: string[] = [], points: Strand[] = []
+  let from = 0
+  for (const d of svg.matchAll(/ d="([^"]+)"/g))
+    for (const m of d[1].matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)) {
+      const at = d.index + 4 + m.index, x = +m[1], y = +m[2], far = fromJoin(x, y)
+      text.push(svg.slice(from, at))
+      from = at + m[0].length
+      const tail = Math.pow(clamp((285 - x) / 265), 1.4) * clamp((y - 110) / 170)
+      const loose = clamp((far - 6) / 90)
+      points.push({ x, y, far, tail, free: loose * (2 - loose) * (1 - tail) })
+    }
+  text.push(svg.slice(from))
+  return { text, points }
+}
+const HAIR = strands(L.hair + L.shine)
+
+/** Her hair at `t`: the long hair streams, the rest stirs in a light breeze that runs outwards from her face. */
+function hair(t: number, p: Pose): string {
+  // A still face is the drawing at 0, exactly as it was approved.
+  const air = clamp(t) * Math.sqrt(p.wind) * (0.8 + 0.2 * Math.sin(t * 0.47))
+  const turn = ((p.sway ?? 0) * Math.PI) / 180
+  let out = HAIR.text[0]
+  HAIR.points.forEach(({ x, y, far, free, tail }, i) => {
+    let dx = 0, dy = 0
+    if (tail) {
+      const a = t * 2.2 - (285 - x) / 85 - y / 260
+      dx = p.wind * tail * 9 * Math.sin(a * 0.8 + 1)
+      dy = p.wind * tail * (17 * Math.sin(a) + 5 * Math.sin(a * 1.9))
+    }
+    if (free && air) {
+      const a = t * 2.1 - far / 48 - x / 210
+      dx += air * free * (9 * Math.sin(a) + 3 * Math.sin(a * 2.3 + 0.7))
+      dy += air * free * (8 * Math.sin(a * 0.9 + 1.3) + 3 * Math.sin(a * 1.9))
+    }
+    // It turns a little later than the head does, and swings past before it settles.
+    if (turn) {
+      const k = Math.max(free, tail)
+      dx -= (y - 130) * turn * k
+      dy += (x - 400) * turn * k
+    }
+    out += n(x + dx) + ',' + n(y + dy) + HAIR.text[i + 1]
+  })
+  return out
+}
+
 // t in seconds, p = pose numbers, blink 0..1, id = prefix so several Ninos can share a page
 const drawNino: Draw = (t, p, blink, id) => {
-  const wind: Move = (x, y) => {
-    const k = Math.pow(clamp((285 - x) / 265), 1.4) * clamp((y - 110) / 170);
-    const a = t * 2.2 - (285 - x) / 85 - y / 260;
-    return [x + p.wind * k * 9 * Math.sin(a * .8 + 1), y + p.wind * k * (17 * Math.sin(a) + 5 * Math.sin(a * 1.9))];
-  };
   const breath = Math.sin(t * 1.7);
   const talk = p.talk * clamp(.42 + .4 * Math.sin(t * 13) + .3 * Math.sin(t * 7.3 + 1));
   const lip: Move = (x, y) => { const u = (x - 428) / 25; return [x + u * p.smile * 3, y - p.smile * (u * u * 5 - 1.5)]; };
@@ -92,7 +157,7 @@ const drawNino: Draw = (t, p, blink, id) => {
   const neck = L.neck.replace(/M350,288 C376,298 402,305 434,306|350,288Z/g, d => warp(` d="${d}"`, jaw).slice(4, -1));
   return `<g transform="translate(0 ${n(breath * -.9)})">${neck}${L.top}</g>` +
     `<g transform="translate(0 ${n(breath * -1.5)}) rotate(${n(tilt)} 400 320)">` +
-    L.face + L.contour + L.nose + mouth + brows + eyes + warp(L.hair, wind) + warp(L.shine, wind) + L.ear + '</g>';
+    L.face + L.contour + L.nose + mouth + brows + eyes + hair(t, p) + L.ear + '</g>';
 }
 
 type Draw = (t: number, p: Pose, blink: number, id: string) => string
@@ -123,6 +188,9 @@ export function player(id: string, { draw, facing }: Character) {
   let since = 0
   let next = 1.6
   let start = -9
+  // The hair as a weight on a spring behind the head.
+  let hang: number | null = null
+  let speed = 0
   const rand = () => {
     const r = Math.sin(next * 91.7) * 9999
     return r - Math.floor(r)
@@ -153,7 +221,14 @@ export function player(id: string, { draw, facing }: Character) {
         ease = 2
       } else if (mood === 'celebrating') goal.tilt += 3.5 * Math.sin((t - since) * 9)
       else if (mood === 'listening') goal.tilt += 0.9 * Math.sin((t - since) * 2.1)
-      for (const k of Object.keys(p) as (keyof Pose)[]) p[k] += (goal[k] - p[k]) * (1 - Math.exp(-dt * ease))
+      for (const k of Object.keys(MOODS.idle) as (keyof typeof goal)[]) p[k] = p[k]! + (goal[k]! - p[k]!) * (1 - Math.exp(-dt * ease))
+      hang ??= p.tilt
+      for (let left = dt; left > 0; left -= 0.02) {
+        const step = Math.min(left, 0.02)
+        speed += ((p.tilt - hang) * 42 - speed * 4.2) * step
+        hang += speed * step
+      }
+      p.sway = Math.max(-5, Math.min(5, hang - p.tilt))
       if (t >= next) {
         start = t
         next = t + 2.2 + rand() * 2.6
