@@ -18,6 +18,7 @@ import { StatusLine } from './components/StatusLine'
 import { isBotChat } from '@harness/core/bots'
 import { StatusBar } from './components/StatusBar'
 import { TerminalPanel } from './components/Terminal'
+import { onRunProgram } from './lib/run-program'
 import { Onboarding } from './components/Onboarding'
 import { Welcome } from './components/Welcome'
 import { BotDialog } from './components/BotDialog'
@@ -426,6 +427,18 @@ export function App() {
     [setState, fail],
   )
   const toggleBottom = useCallback(() => panels && savePanels({ bottomOpen: !panels.bottomOpen }), [panels, savePanels])
+  // One of the makers' own terminal programs, asked for from Settings.
+  const [wanted, setWanted] = useState<{ program: string; n: number } | null>(null)
+  useEffect(
+    () =>
+      onRunProgram((program) => {
+        setWanted((w) => ({ program, n: (w?.n ?? 0) + 1 }))
+        setSettingsPage(null)
+        showChat()
+        savePanels({ bottomOpen: true })
+      }),
+    [savePanels, showChat],
+  )
   const toggleRight = useCallback(() => panels && savePanels({ rightOpen: !panels.rightOpen }), [panels, savePanels])
   const showChanges = useCallback(() => {
     setRightTab('changes')
@@ -624,7 +637,7 @@ export function App() {
             <WithT>{(t) => (
             <section className="side-bottom" hidden={!showBottom} style={{ height: panels.bottom }} aria-label={t('chat.app.terminalPanel')}>
               <Resizer axis="y" label={t('chat.app.resizeTerminal')} value={panels.bottom} min={120} max={Math.max(120, Math.min(1000, window.innerHeight - 220))} onChange={(bottom) => setPanels({ ...panels, bottom })} onCommit={(bottom) => savePanels({ bottom })} />
-              <TerminalPanel app={app} visible={showBottom && !settingsPage} onError={fail} />
+              <TerminalPanel app={app} visible={showBottom && !settingsPage} wanted={wanted} onError={fail} />
             </section>
             )}</WithT>
           )}

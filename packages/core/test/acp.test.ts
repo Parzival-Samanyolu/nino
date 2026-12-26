@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { AcpChat, findProgram, newSession, type AcpProgram, type AgentEvent, type PermissionAnswer, type PermissionRequest, type Session } from '../src/index.js'
+import { AcpChat, ACP_PROGRAMS, acpProgram, findProgram, TERMINAL_PROGRAMS, newSession, type AcpProgram, type AgentEvent, type PermissionAnswer, type PermissionRequest, type Session } from '../src/index.js'
 
 const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'acp-agent.mjs')
 const program: AcpProgram = { id: 'antigravity', name: 'Antigravity', maker: 'Google', command: 'agy', args: [], installUrl: 'https://example.com' }
@@ -159,5 +159,15 @@ describe('a chat run by another program (ACP)', () => {
     expect(findProgram('agy', { PATH: dir }, 'linux', '/nobody')).toBeNull()
     fs.chmodSync(bin, 0o755)
     expect(findProgram('agy', { PATH: `/nowhere:${dir}` }, 'linux', '/nobody')).toBe(bin)
+  })
+})
+
+describe('programs that keep their own window', () => {
+  it('are opened as published and never run as a chat', () => {
+    for (const p of TERMINAL_PROGRAMS) {
+      expect(p.args).toEqual([])
+      expect(acpProgram(p.id)).toBeUndefined()
+      expect(ACP_PROGRAMS.some((a) => a.command === p.command)).toBe(false)
+    }
   })
 })

@@ -47,6 +47,7 @@ import {
   shownBots,
   LobbyChat,
   ACP_PROGRAMS,
+  TERMINAL_PROGRAMS,
   AcpChat,
   acpProgram,
   findProgram,
@@ -2223,7 +2224,7 @@ export class AppController {
     if (!this.programs || Date.now() - this.programs.at > 3000)
       this.programs = {
         at: Date.now(),
-        list: ACP_PROGRAMS.map(({ id, name, maker, installUrl, command }) => ({ id, name, maker, installUrl, command, found: !!findProgram(command) })),
+        list: [...ACP_PROGRAMS, ...TERMINAL_PROGRAMS].map((p) => ({ id: p.id, name: p.name, maker: p.maker, installUrl: p.installUrl, command: p.command, runs: acpProgram(p.id) ? ('chat' as const) : ('terminal' as const), found: !!findProgram(p.command) })),
       }
     return this.programs.list
   }
@@ -2854,10 +2855,14 @@ export class AppController {
     return checkpointChanges(session.checkpoints ?? [], session.meta.cwd)
   }
 
-  termOpen(cwd: string, cols: number, rows: number): string {
+  /** A shell in `cwd`, or one of `TERMINAL_PROGRAMS` by its id. */
+  termOpen(cwd: string, cols: number, rows: number, programId?: string): string {
     this.openRoot(cwd)
     if (!fs.statSync(cwd).isDirectory()) throw new AppError('main.error.notAFolder', { path: cwd })
-    return this.terminals.open(cwd.normalize('NFC'), cols, rows)
+    const program = programId === undefined ? undefined : TERMINAL_PROGRAMS.find((p) => p.id === programId)
+    const file = program && findProgram(program.command)
+    if (programId !== undefined && !file) throw new AppError('main.error.programMissing', { name: program?.name ?? programId })
+    return this.terminals.open(cwd.normalize('NFC'), cols, rows, program && file ? { file, args: program.args } : undefined)
   }
 
   termWrite(id: string, data: string) {
