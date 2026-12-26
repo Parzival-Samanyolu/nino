@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # `next/…` branches are tried out on all three systems before they reach main.
+    branches: [main, 'next/**']
   pull_request:
   workflow_dispatch:
 

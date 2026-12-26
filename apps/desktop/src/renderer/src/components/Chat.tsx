@@ -15,12 +15,11 @@ import { useListening, useAway } from '../lib/motion'
 import { Count } from './Count'
 import { Fold } from './Fold'
 import { AppIcon } from './icons'
-import { HELPER, HelperFace } from './Helper'
+import { HelperFace } from './Helper'
 import { Nino } from './Nino'
 import { quickReplies } from '@harness/core/replies'
 import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
-import { EDITION } from '../../../shared/edition'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
 import { speakerFor, type SpeakAs } from '../lib/speech'
@@ -28,6 +27,7 @@ import { useFormat, useT } from '../lib/i18n'
 import { rich } from '../lib/rich'
 import { MediaPreview } from './MediaPreview'
 import './tool-motion.css'
+import { useCast } from '../lib/cast'
 
 type ToolCallT = NonNullable<Extract<ChatMessage, { role: 'assistant' }>['toolCalls']>[number]
 
@@ -106,6 +106,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
   const chatVoice = useMemo(() => speakerFor(app), [app.session?.meta.botId, app.settings.bots])
   const botVoices = useMemo(() => Object.fromEntries(app.settings.bots.map((b) => [b.id, b.voice ?? null])), [app.settings.bots])
   const { t } = useT()
+  const cast = useCast()
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
   // True while the reader has scrolled away from the bottom; the chat then leaves their place alone.
@@ -194,7 +195,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
 
   // In a bot chat, the bot's face and name start each of its replies (the first message after yours).
   const talking = app.running && !!live.streamText
-  const who = program ? program.name : botOn ? bot.name : EDITION.name
+  const who = program ? program.name : botOn ? bot.name : cast.main.name
   const faces: Faces = !appearance.nino.show ? 'off' : appearance.nino.move ? 'move' : 'still'
   const speaker = () =>
     botOn ? (
@@ -306,7 +307,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         {approval && !owned(lastCalls, (session.messages[lastCalls] as AssistantMessageT | undefined)?.toolCalls) && (
           // Fallback: the tool card isn't rendered yet, so show the approval on its own.
           <div className="tool tool-awaiting asking">
-            <Approval key={approval.request.callId} request={approval.request} who={!program && approval.request.callId.includes('/') ? HELPER.name : who} onAnswer={approval.onAnswer} />
+            <Approval key={approval.request.callId} request={approval.request} who={!program && approval.request.callId.includes('/') ? cast.helper.name : who} onAnswer={approval.onAnswer} />
           </div>
         )}
         {app.running && !approval && !question && (
@@ -735,6 +736,7 @@ function owns(callId: string, request: PermissionRequest): boolean {
 
 function Thinking({ tools, status }: { tools: Record<string, ToolLive>; status?: string }) {
   const { t } = useT()
+  const cast = useCast()
   const running = Object.values(tools).find((x) => !x.done)
   return (
     <div className="thinking">
@@ -743,7 +745,7 @@ function Thinking({ tools, status }: { tools: Record<string, ToolLive>; status?:
         <i />
         <i />
       </span>
-      {running ? (running.name === 'task' ? t('chat.live.helper', { name: HELPER.name, count: Object.values(tools).filter((x) => !x.done && x.name === 'task').length }) : t('chat.live.running', { tool: running.name })) : (status ?? t('chat.live.working'))}
+      {running ? (running.name === 'task' ? t('chat.live.helper', { name: cast.helper.name, count: Object.values(tools).filter((x) => !x.done && x.name === 'task').length }) : t('chat.live.running', { tool: running.name })) : (status ?? t('chat.live.working'))}
     </div>
   )
 }
@@ -800,6 +802,7 @@ const ToolCard = memo(function ToolCard(props: {
 }) {
   const { call, live, result, display, denied, approval, question } = props
   const { t } = useT()
+  const cast = useCast()
   // null = follow the default (diffs open automatically once they arrive); a click overrides it.
   const [toggled, setToggled] = useState<boolean | null>(null)
   const input = useMemo<Record<string, unknown>>(() => {
@@ -850,7 +853,7 @@ const ToolCard = memo(function ToolCard(props: {
                 {task ? (
                   <>
                     {props.faces !== 'off' && <HelperFace size={30} state={state} move={props.faces === 'move'} durationMs={live?.durationMs} />}
-                    <span className="helper-name">{HELPER.name}</span>
+                    <span className="helper-name">{cast.helper.name}</span>
                     {input.type !== 'general' && <span className="helper-note">{t('chat.tool.readOnly')}</span>}
                   </>
                 ) : (
@@ -868,7 +871,7 @@ const ToolCard = memo(function ToolCard(props: {
           )}
         </div>
       )}
-      {approval && <Approval key={approval.request.callId} request={approval.request} who={task ? HELPER.name : props.who} onAnswer={approval.onAnswer} />}
+      {approval && <Approval key={approval.request.callId} request={approval.request} who={task ? cast.helper.name : props.who} onAnswer={approval.onAnswer} />}
       <Fold open={open && !approval}>
         <div className="tool-body">
           {diff ? (

@@ -909,10 +909,12 @@ export const SettingsSchema = z.object({
       diffColors: z.boolean().default(true),
       /** Menus, messages and pages move. Off holds the whole app still; the computer's reduced-motion setting does too. */
       motion: z.boolean().default(true),
-      /** Nino, the face beside replies and in the status line. */
+      /** Who answers you and is the app's logo; the other one helps with jobs handed off. The app stays Nino. */
+      character: z.enum(['nino', 'ali']).catch('nino').default('nino'),
+      /** The faces beside replies and in the status line. */
       nino: z
         .object({
-          /** Blinks, thinks and reacts. Off (or with reduced motion) she's a still picture. */
+          /** Blinks, thinks and reacts. Off (or with reduced motion) it's a still picture. */
           move: z.boolean().default(true),
           show: z.boolean().default(true),
         })

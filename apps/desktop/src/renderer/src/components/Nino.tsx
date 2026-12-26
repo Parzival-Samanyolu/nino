@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { isStill, pointer, useStill } from '../lib/motion'
-import { FULL_BOX, MOODS, NINO, ninoOutline, player as makePlayer, still as stillFace, type Character, type NinoMood } from '../lib/nino'
+import { useCast } from '../lib/cast'
+import { FULL_BOX, MOODS, ninoOutline, player as makePlayer, still as stillFace, type Character, type NinoMood } from '../lib/nino'
 
 /** Frames per second: smooth enough for a small face, and light on the battery. Asleep she needs fewer. */
 const FPS = 24
@@ -8,7 +9,7 @@ const SLOW_FPS = 10
 
 interface Props {
   size: number
-  /** Whose face; Nino's when left out. */
+  /** Whose face; the one you chose in Settings when left out. */
   who?: Character
   mood?: NinoMood
   /** Moves while on screen. Off, or while the app holds still, she is a still picture that changes with the mood. */
@@ -17,10 +18,12 @@ interface Props {
   whole?: boolean
 }
 
-/** Nino's face in a circle, or a helper's. Decorative: the text beside it says what is going on. */
-export function Nino({ size, who = NINO, mood = 'idle', move, whole }: Props) {
+/** The chosen character's face in a circle, or a helper's. Decorative: the text beside it says what is going on. */
+export function Nino({ size, who: given, mood = 'idle', move, whole }: Props) {
+  const cast = useCast()
+  const who = given ?? cast.main.who
   if (!move && !whole) return <img className="nino" src={stillFace(who, mood)} width={size} height={size} alt="" draggable={false} />
-  const face = <LiveNino who={who} size={size} mood={mood} move={move} whole={whole} />
+  const face = <LiveNino key={who.face} who={who} size={size} mood={mood} move={move} whole={whole} />
   if (!move || (mood !== 'sleepy' && mood !== 'celebrating')) return <span className={whole ? 'nino-spot whole' : 'nino-spot'}>{face}</span>
   return (
     <span className={whole ? 'nino-spot whole' : 'nino-spot'} data-mood={mood} aria-hidden>
@@ -42,7 +45,7 @@ export function Nino({ size, who = NINO, mood = 'idle', move, whole }: Props) {
   )
 }
 
-function LiveNino({ size, who = NINO, mood = 'idle', move, whole }: Props) {
+function LiveNino({ size, who, mood = 'idle', move, whole }: Props & { who: Character }) {
   const id = `nino${useId().replace(/\W/g, '')}`
   const svg = useRef<SVGSVGElement>(null)
   const player = useRef<ReturnType<typeof makePlayer>>(null)

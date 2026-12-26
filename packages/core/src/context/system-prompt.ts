@@ -88,6 +88,8 @@ export interface SystemPromptInput {
   memory?: { global: string[]; project: string[]; bot?: string[] }
   /** The chat's bot persona, if any. */
   bot?: { name: string; persona: string }
+  /** The name the app's face goes by, when it isn't Nino. */
+  character?: string
   /** Settings › Agent › Instructions. */
   profile?: UserProfile
   /** Skills the agent can load; undefined when there are none or skills are off. */
@@ -118,6 +120,7 @@ export function buildSystemPrompt(i: SystemPromptInput): string {
     instructions: loadProjectInstructions(i.cwd, i.instructionFiles),
     memory: i.memory,
     bot: i.bot,
+    character: i.character,
     profile: i.profile,
     skills: i.skills,
     customInstructions: i.customInstructions,

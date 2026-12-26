@@ -25,6 +25,7 @@ import { Welcome } from './components/Welcome'
 import { BotDialog } from './components/BotDialog'
 import { LobbyDialog } from './components/LobbyDialog'
 import { Loading } from './components/Loading'
+import { CastContext, castOf } from './lib/cast'
 import { UndoDialog } from './components/UndoDialog'
 import { I18nProvider, useT } from './lib/i18n'
 import { makeT, type Vars } from '@harness/core/i18n'
@@ -517,8 +518,10 @@ export function App() {
   if (!app.settings.app.onboarded)
     return (
       <I18nProvider setting={language} system={system}>
-        <Onboarding app={app} onState={setState} onError={fail} />
-        <ChatGptWelcome app={app} onState={setState} />
+        <CastContext value={castOf(app.settings.appearance.character)}>
+          <Onboarding app={app} onState={setState} onError={fail} />
+          <ChatGptWelcome app={app} onState={setState} />
+        </CastContext>
       </I18nProvider>
     )
 
@@ -552,6 +555,7 @@ export function App() {
 
   return (
     <I18nProvider setting={language} system={system}>
+      <CastContext value={castOf(app.settings.appearance.character)}>
       <div className={`app ${settingsPage ? 'in-settings' : ''}`}>
         <Rail app={app} area={settingsPage ? null : area} onArea={chooseArea} onSettings={() => (settingsPage ? setSettingsPage(null) : openSettings())} shortcut={formatCombo(shortcutFor(app.settings, 'settings'), isMac(app.platform))} />
         {/* The app stays as it is behind Settings: a half-written message, a recording, a running terminal. */}
@@ -658,6 +662,7 @@ export function App() {
         {lobbyDialog && <LobbyDialog key={lobbyDialog.lobbyId ?? 'new'} app={app} lobbyId={lobbyDialog.lobbyId} onClose={() => setLobbyDialog(null)} onState={setState} onError={fail} />}
         {botDialog && <BotDialog key={botDialog.botId ?? 'new'} app={app} botId={botDialog.botId} onClose={() => setBotDialog(null)} onState={setState} />}
       </div>
+      </CastContext>
     </I18nProvider>
   )
 }

@@ -12,13 +12,14 @@ Nino is the app's mascot and logo: a modern young woman with loose dark hair, dr
 
 ## Ali
 
-Ali does the jobs Nino hands off to subagents, so his face is on their cards and next to hers in the status line. He is drawn the same way, in a chokha, facing her. He is never the app's icon or logo.
+Ali does the jobs Nino hands off to subagents, so his face is on their cards and next to hers in the status line. He is drawn the same way, in a chokha, facing her. Choose him in Settings › Appearance and the two swap parts: he answers and is the logo, and Nino helps.
 
 | File | Use |
 |---|---|
 | `ali.svg` | His whole picture, in layers |
+| `ali-icon.svg`, `ali-icon-1024.png` | His icon, on the same grid as Nino's. `apps/desktop/src/main/icons/` holds both at 512px for the Dock and windows of a running app |
 | `apps/desktop/src/renderer/src/lib/ali.ts` | The same drawing inside the app, on Nino's rig: the same moods, with a moustache that moves with his mouth |
-| `apps/desktop/src/renderer/src/components/Helper.tsx` | His name and where he appears; change it there |
+| `apps/desktop/src/renderer/src/lib/cast.ts` | Who answers and who helps; change it there |
 
 ## On dark backgrounds
 

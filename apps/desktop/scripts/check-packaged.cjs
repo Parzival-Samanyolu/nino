@@ -146,6 +146,17 @@ async function main() {
       console.log('ok  chat')
 
       await run(`(async () => {
+        const { settings } = await window.harness.getState()
+        settings.appearance.character = 'ali'
+        await window.harness.settings.set(settings)
+      })()`)
+      await sleep(500)
+      const logs = fs.readdirSync(path.join(data, 'logs')).map((f) => fs.readFileSync(path.join(data, 'logs', f), 'utf8')).join('')
+      if (logs.includes('icon could not be read')) throw new Error('The character icon is missing from the app')
+      if (process.platform === 'darwin' && !logs.includes('The Dock shows ali')) throw new Error('The Dock icon did not change')
+      console.log('ok  character icon')
+
+      await run(`(async () => {
         window.checkOutput = ''
         window.harness.onEvent((e) => { if (e.type === 'term_data') window.checkOutput += e.data })
         const id = await window.harness.term.open(${JSON.stringify(code)}, 80, 24)

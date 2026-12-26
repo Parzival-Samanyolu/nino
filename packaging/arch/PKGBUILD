@@ -3,9 +3,9 @@
 #   makepkg -si
 pkgname=nino-ai-bin
 _pkgname=nino
-# Arch versions have no dashes: 0.0.1-alpha is 0.0.1alpha here, and still older than 0.0.1.
-pkgver=0.0.1alpha
-_version=0.0.1-alpha
+# Arch versions have no dashes: 0.0.2-alpha is 0.0.2alpha here, and still older than 0.0.2.
+pkgver=0.0.2alpha
+_version=0.0.2-alpha
 _appimage="Nino-$_version-linux-x86_64.AppImage"
 pkgrel=1
 pkgdesc='Desktop AI coding agent for OpenRouter, Ollama and any OpenAI-compatible provider'

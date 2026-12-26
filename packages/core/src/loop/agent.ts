@@ -504,6 +504,7 @@ export class Agent {
       lean: this.leanPrompt(ref),
       memory: this.memoryOn ? this.promptMemory() : undefined,
       bot: this.bot && { name: this.bot.name, persona: this.bot.persona },
+      character: this.settings.appearance.character === 'ali' && !this.o.subagent ? 'Ali' : undefined,
       profile: this.settings.profile,
       skills: this.allowedSkills?.map((s) => ({ name: s.name, description: s.description })),
     })

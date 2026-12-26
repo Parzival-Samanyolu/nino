@@ -709,7 +709,7 @@
   margin-bottom: 14px;
 }
 
-/* Nino, and a helper facing her while he works. */
+/* The one who answers, and a helper facing them while it works. */
 .faces {
   display: flex;
   flex: none;
@@ -2036,4 +2036,32 @@ input.editable {
 .quick-replies .chip {
   height: 34px;
   padding: 0 14px;
+}
+
+/* Settings › Appearance: who answers you and is the logo. */
+.characters {
+  display: flex;
+  gap: 14px;
+}
+.character {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 128px;
+  padding: 16px 0 13px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+}
+.character:hover {
+  border-color: var(--accent);
+}
+.character.on {
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--accent);
+  font-weight: 600;
+}
+.character:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
 }

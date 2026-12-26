@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ALI } from '../lib/ali'
+import { useCast } from '../lib/cast'
 import { useAway } from '../lib/motion'
 import type { NinoMood } from '../lib/nino'
 import { Nino } from './Nino'
-
-/**
- * Who does the jobs Nino hands off (subagents). His name and face are set here and nowhere else:
- * change these two lines to give helpers another name or face.
- */
-export const HELPER = { name: 'Ali', who: ALI }
 
 type State = 'awaiting' | 'denied' | 'running' | 'error' | 'ok'
 
@@ -18,8 +12,9 @@ const LINGER = 4000
 const PARTY = 5200
 const BIG_MS = 60_000
 
-/** A helper's face beside a job of his. It moves only while he works and just after. */
+/** The helper's face beside a job handed off (subagents); who that is: lib/cast.ts. It moves only while he works and just after. */
 export function HelperFace({ size, state, move, durationMs }: { size: number; state: State; move: boolean; durationMs?: number }) {
+  const { helper } = useCast()
   const away = useAway()
   const [phase, setPhase] = useState<'briefed' | 'working' | 'after' | 'rest'>(state === 'running' ? 'briefed' : 'rest')
   const active = state === 'running' || state === 'awaiting'
@@ -42,5 +37,5 @@ export function HelperFace({ size, state, move, durationMs }: { size: number; st
   const bad = state === 'error' || state === 'denied'
   const mood: NinoMood =
     state === 'awaiting' ? 'idle' : active ? (phase === 'briefed' ? 'listening' : 'thinking') : bad ? 'worried' : phase === 'after' ? (away ? 'sleepy' : big ? 'celebrating' : 'happy') : 'idle'
-  return <Nino who={HELPER.who} size={size} mood={mood} move={move && (active || phase === 'after')} />
+  return <Nino who={helper.who} size={size} mood={mood} move={move && (active || phase === 'after')} />
 }

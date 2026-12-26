@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
 import { applyImport, LocalApi, LocalApiError, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl, quietUntil } from '@harness/core'
+import { characterIcon, showCharacter } from './character-icon'
 import { QuickEntry } from './quick-entry'
 import { IPC_EVENT, type RendererError, type TrackEvent, type UiEvent } from '../shared/ipc'
 import { encodeAppError } from '../shared/app-error'
@@ -118,6 +119,7 @@ function applyDesktopSettings() {
   if (loginItems && app.isPackaged && app.getLoginItemSettings().openAtLogin !== s.launchAtLogin) app.setLoginItemSettings({ openAtLogin: s.launchAtLogin })
   keepAwake(controller.state().runningSessions.length > 0)
   if (s.onboarded) quick?.apply()
+  showCharacter(controller.getSettings().appearance.character, win)
 }
 
 /** The box that starts a chat from anywhere (quick-entry.ts). */
@@ -203,7 +205,7 @@ function showHeld() {
 
 /** A notification: a click opens its chat, or the Tasks page when it's about several. */
 function showNote(n: Pick<BackgroundNotice, 'title' | 'body'> & Partial<BackgroundNotice>) {
-  const note = new Notification({ title: n.title, body: n.body, silent: false })
+  const note = new Notification({ title: n.title, body: n.body, silent: false, ...(process.platform !== 'darwin' && { icon: characterIcon(controller.getSettings().appearance.character) }) })
   note.on('click', () => {
     if (!win || win.isDestroyed()) createWindow()
     win?.show()
@@ -311,10 +313,12 @@ function createWindow() {
     telemetry?.event('crash.renderer_gone', { reason: details.reason, exitCode: details.exitCode })
   })
 
-  // The theme rides along in the URL so the page paints its loading screen in it before settings arrive.
+  // The theme and the face ride along in the URL so the page paints its loading screen with them before settings arrive.
   const theme = windowTheme()
-  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}?theme=${theme}`)
-  else win.loadFile(path.join(__dirname, '../renderer/index.html'), { query: { theme } })
+  const face = controller?.getSettings().appearance.character ?? 'nino'
+  showCharacter(face, win)
+  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}?theme=${theme}&face=${face}`)
+  else win.loadFile(path.join(__dirname, '../renderer/index.html'), { query: { theme, face } })
 }
 
 /**

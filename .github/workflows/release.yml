@@ -1,7 +1,8 @@
 name: Release
 
 # Push a tag like v0.1.0 to build installers for all platforms and publish them
-# to a GitHub Release. A tag with a dash, like v0.0.1-alpha, becomes a pre-release. The installed app auto-updates from these releases.
+# to a GitHub Release, which the installed app updates from. A tag with a dash, like
+# v0.0.2-alpha, becomes a pre-release.
 on:
   push:
     tags: ['v*']

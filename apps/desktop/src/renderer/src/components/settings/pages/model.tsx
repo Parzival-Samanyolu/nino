@@ -1,4 +1,4 @@
-import { HELPER } from '../../Helper'
+import { useCast } from '../../../lib/cast'
 import { useState } from 'react'
 import { EFFORT_LEVELS, refKey } from '@harness/core/catalog'
 import type { ModelRef, Settings } from '../../../../../shared/ipc'
@@ -203,7 +203,7 @@ export function SubagentsPage({ app, save, onState, onError }: PageProps) {
   const a = app.settings.agent.subagents
   return (
     <Section>
-      <Row label={t('settings.subagents.allow')} hint={t('settings.subagents.allowHint', { name: HELPER.name })}>
+      <Row label={t('settings.subagents.allow')} hint={t('settings.subagents.allowHint', { name: useCast().helper.name })}>
         <Toggle label={t('settings.subagents.allow')} value={a.enabled} onChange={(v) => save((s) => ((s.agent.subagents.enabled = v), s))} />
       </Row>
       <Row label={t('settings.subagents.model')} hint={t('settings.subagents.modelHint')}>

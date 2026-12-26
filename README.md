@@ -14,6 +14,7 @@ Nino grew out of [Xarı](https://github.com/Parzival-Samanyolu/xari-bulbul). It 
 - **Any model.** OpenRouter, Ollama Cloud, Google AI Studio (Gemini), Anthropic, OpenAI, Mistral, xAI, Groq, Cerebras, NVIDIA, Z.ai, Samanyolu AI Synapse, or any OpenAI-compatible API (local Ollama, LM Studio, vLLM). With a ChatGPT Plus or Pro plan, use **Continue with ChatGPT** instead of an API key. Switch models mid-chat with ⌘/Ctrl+K.
 - **Plans you already pay for.** A Gemini plan works in chats of its own, run by Google's Antigravity on your computer with Nino as the window. Your own Claude Code opens in Nino's terminal. Nino never sees either sign-in.
 - **Projects.** A project keeps its instructions, files, memory and chats together. Its code folder is one setting, and chats work without a project too.
+- **Nino or Ali.** Choose who answers you in **Settings › Appearance**. The logo changes with them where your system allows it: the Dock while the app is open, and its window on Windows and Linux.
 - **You stay in control.** Four permission modes (Ask, Auto-edit, Plan, Full auto). Destructive commands such as `rm` or `git reset --hard` always ask, even in Full auto. You can **undo a turn's changes** in one step.
 - **Desktop and terminal share everything.** The same chats, settings, memory and usage. Start in one, continue in the other.
 - **Runs in CI.** A [GitHub Action](docs/github-action/README.md) reviews pull requests or fixes tests with the same agent.
@@ -251,7 +252,7 @@ pnpm typecheck
 pnpm dist         # builds installers for the current OS into apps/desktop/release/
 ```
 
-Pushing a tag that matches the version in `apps/desktop/package.json`, like `v0.1.0`, runs `.github/workflows/release.yml`. A tag with a dash, like `v0.0.1-alpha`, becomes a pre-release: alpha users get the next alpha, and later the finished version. It builds on macOS, Windows and Linux and publishes these files to a GitHub Release, which installed apps check for updates:
+Pushing a tag that matches the version in `apps/desktop/package.json`, like `v0.1.0`, runs `.github/workflows/release.yml`. A tag with a dash, like `v0.0.2-alpha`, becomes a pre-release: alpha users get the next alpha, and later the finished version. It builds on macOS, Windows and Linux and publishes these files to a GitHub Release, which installed apps check for updates:
 - macOS: `.dmg` (plus the `.zip` the updater installs from)
 - Windows: `.exe`
 - Linux: `.AppImage`

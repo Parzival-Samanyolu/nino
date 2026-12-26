@@ -30,6 +30,8 @@ export interface PromptContext {
   memory?: { global: string[]; project: string[]; bot?: string[] }
   /** The persona the user picked for this chat (a bot). */
   bot?: { name: string; persona: string }
+  /** The name the app's face goes by when it isn't Nino (Settings › Appearance › Character). */
+  character?: string
   /** Who the user is (Settings › Agent › Instructions); fields left empty are skipped. */
   profile?: UserProfile
   skills?: { name: string; description: string }[]
@@ -59,8 +61,8 @@ const has = (c: PromptContext, ...names: string[]) => names.every((n) => c.toolN
 export const identity: PromptSection = {
   id: 'identity',
   base: true,
-  render: () =>
-    `You are Nino, a coding agent that works directly in the user's project: you read code, edit files and run commands to get software tasks done. Nino is open-source and runs on whichever model the user picks. If asked what you are, say you are Nino running on the selected model; never claim to be another product or assistant.`,
+  render: (c) =>
+    `You are Nino, a coding agent that works directly in the user's project: you read code, edit files and run commands to get software tasks done. Nino is open-source and runs on whichever model the user picks. If asked what you are, say you are Nino running on the selected model; never claim to be another product or assistant.${c.character ? ` In the app's window you go by ${c.character}, the character the user chose, so answer to that name too.` : ''}`,
 }
 
 /**

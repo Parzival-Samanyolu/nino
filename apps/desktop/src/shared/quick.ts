@@ -4,7 +4,7 @@ export interface QuickState {
   language: string
   systemLanguages: string[]
   platform: string
-  nino: { show: boolean; move: boolean }
+  nino: { show: boolean; move: boolean; character: 'nino' | 'ali' }
   fontFamily: string
   projects: { id: string; name: string }[]
   /** The project on screen in the main window, or null. */

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppState } from '../../../shared/ipc'
 import type { LiveState } from '../App'
+import { useCast } from '../lib/cast'
 import { useAway, useListening } from '../lib/motion'
 import type { NinoMood } from '../lib/nino'
 import { useT } from '../lib/i18n'
-import { HELPER, HelperFace } from './Helper'
+import { HelperFace } from './Helper'
 import { Nino } from './Nino'
 
 interface Props {
@@ -24,9 +25,10 @@ const BIG_STEPS = 3
 
 type After = 'happy' | 'worried' | 'celebrating'
 
-/** Nino above the message box while the chat works: what she's doing, and a face to match. */
+/** Nino, or whoever you chose, above the message box while the chat works: the work, and a face to match. */
 export function StatusLine({ app, live, waiting }: Props) {
   const { t } = useT()
+  const cast = useCast()
   const away = useAway()
   const listening = useListening()
   const session = app.session
@@ -67,7 +69,7 @@ export function StatusLine({ app, live, waiting }: Props) {
         : app.running
           ? tool
             ? tool.name === 'task'
-              ? t('chat.live.helper', { name: HELPER.name, count: helping })
+              ? t('chat.live.helper', { name: cast.helper.name, count: helping })
               : t('chat.live.running', { tool: tool.name })
             : live.status
               ? t(live.status.key, live.status.vars)
@@ -76,13 +78,15 @@ export function StatusLine({ app, live, waiting }: Props) {
             ? t('chat.handsfree.listening')
             : t(after === 'worried' ? 'shell.status.failed' : 'common.done')
   const { show, move } = app.settings.appearance.nino
+  const helper = <HelperFace size={38} state={waiting ? 'awaiting' : 'running'} move={move} />
   return (
     <div className="status-line">
       {show ? (
         <span className="faces">
+          {/* They face each other: Nino is drawn looking right and Ali left, whoever is helping. */}
+          {helping > 0 && cast.main.who.facing === -1 && helper}
           <Nino size={38} mood={mood} move={move} />
-          {/* He faces her, so they stand side by side while he works. */}
-          {helping > 0 && <HelperFace size={38} state={waiting ? 'awaiting' : 'running'} move={move} />}
+          {helping > 0 && cast.main.who.facing === 1 && helper}
         </span>
       ) : (
         app.running && (

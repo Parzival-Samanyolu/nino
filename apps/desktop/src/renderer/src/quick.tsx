@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import type { QuickApi, QuickState } from '../../shared/quick'
 import { AppIcon } from './components/icons'
 import { Nino } from './components/Nino'
+import { CastContext, castOf } from './lib/cast'
 import { I18nProvider, useT } from './lib/i18n'
 import './styles.css'
 import './shell.css'
@@ -101,7 +102,9 @@ function Quick() {
   if (!state) return null
   return (
     <I18nProvider setting={state.language} system={state.systemLanguages}>
-      <Box state={state} shown={shown} />
+      <CastContext value={castOf(state.nino.character)}>
+        <Box state={state} shown={shown} />
+      </CastContext>
     </I18nProvider>
   )
 }

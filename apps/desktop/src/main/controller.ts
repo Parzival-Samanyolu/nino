@@ -2616,7 +2616,7 @@ export class AppController {
       language: appearance.language,
       systemLanguages: systemLanguages(),
       platform: process.platform,
-      nino: { show: appearance.nino.show, move: appearance.nino.move && appearance.motion },
+      nino: { show: appearance.nino.show, move: appearance.nino.move && appearance.motion, character: appearance.character },
       fontFamily: appearance.fontFamily,
       projects: projects.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
       projectId: this.currentProject()?.id ?? null,

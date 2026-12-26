@@ -1,4 +1,5 @@
-import { HELPER } from '../../Helper'
+import { castOf, ROLES } from '../../../lib/cast'
+import { CharacterPicker } from '../../CharacterPicker'
 import { useState } from 'react'
 import { LANGS, LANGUAGE_NAMES } from '@harness/core/i18n'
 import type { MessageKey } from '../../../../../shared/i18n/catalog'
@@ -7,7 +8,6 @@ import { FIXED_SHORTCUTS, SHORTCUTS, comboFromEvent, comboProblem, formatCombo, 
 import { ListField, Row, Section, Segmented, Select, Slider, TextField, Toggle } from '../../fields'
 import { LayoutPicker, withLayout } from '../../LayoutPicker'
 import { ThemePicker } from '../../ThemePicker'
-import { EDITION } from '../../../../../shared/edition'
 import type { PageProps } from '../common'
 import { promptStyles } from './model'
 
@@ -139,11 +139,14 @@ export function AppearancePage({ app, save }: PageProps) {
           <Toggle label={t('shell.look.motion')} value={a.motion} onChange={(v) => save((s) => ((s.appearance.motion = v), s))} />
         </Row>
       </Section>
-      <Section title={t('shell.look.faces', { nino: EDITION.name, helper: HELPER.name })}>
+      <Section title={t('shell.look.faces', { nino: ROLES.nino.name, helper: ROLES.ali.name })}>
+        <Row label={t('shell.look.character')} hint={t('shell.look.characterHint', { main: castOf(a.character).main.name, helper: castOf(a.character).helper.name })} wide>
+          <CharacterPicker value={a.character} onChange={(v) => save((s) => ((s.appearance.character = v), s))} />
+        </Row>
         <Row label={t('shell.look.move')} hint={t('shell.look.moveHint')}>
           <Toggle label={t('shell.look.move')} value={a.nino.move} onChange={(v) => save((s) => ((s.appearance.nino.move = v), s))} />
         </Row>
-        <Row label={t('shell.look.show')} hint={t('shell.look.showHint', { helper: HELPER.name })}>
+        <Row label={t('shell.look.show')} hint={t('shell.look.showHint', { helper: castOf(a.character).helper.name })}>
           <Toggle label={t('shell.look.show')} value={a.nino.show} onChange={(v) => save((s) => ((s.appearance.nino.show = v), s))} />
         </Row>
       </Section>

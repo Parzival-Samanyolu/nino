@@ -436,6 +436,7 @@ export const TABS: TabDef[] = [
           ['settings.general.codeFont', 'settings.kw.codeFont'],
           ['settings.general.density', 'settings.kw.density'],
           ['shell.look.motion', 'shell.look.kwMotion'],
+          ['shell.look.character', 'shell.look.kwCharacter'],
           ['shell.look.move', 'shell.look.kwNino'],
           ['shell.look.show', 'shell.look.kwNino'],
           ['shell.look.diff', 'shell.look.kwDiff'],
