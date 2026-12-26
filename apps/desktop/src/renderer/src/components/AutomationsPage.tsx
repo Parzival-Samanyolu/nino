@@ -18,7 +18,7 @@ interface Props {
   /** Says it in the main chat, and shows that chat. */
   onSay: (text: string) => void
   /** Shows the chat area again after opening a run's chat. */
-  onChat: () => void
+  onChat: (s: AppState) => void
 }
 
 const STARTERS = ['mail', 'remind', 'watch', 'week'] as const

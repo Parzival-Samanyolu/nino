@@ -14,8 +14,8 @@ export interface QuickEntryHost {
   settings(): { enabled: boolean; shortcut: string }
   state(): QuickState
   background(): string
-  /** Asks the main chat, or starts a chat and shows it in the window. Resolves to why it couldn't, or null. */
-  send(text: string, to: string | null): Promise<string | null>
+  /** Asks the main chat (`main`), or starts a chat in a project and shows it in the window. Resolves to why it couldn't, or null. */
+  send(text: string, to: string): Promise<string | null>
   /** Shows the main chat in the window. */
   open(): void
   /** Whether the shortcut could be registered changed. */
@@ -35,7 +35,7 @@ export class QuickEntry {
     ipcMain.handle('quick.hide', (e) => void (own(e) && this.hide()))
     ipcMain.handle('quick.send', async (e, text: unknown, projectId: unknown) => {
       if (!own(e) || typeof text !== 'string' || !text.trim()) return null
-      const to = typeof projectId === 'string' ? projectId : null
+      const to = typeof projectId === 'string' && projectId ? projectId : 'main'
       this.asked = to === 'main'
       const why = await this.host.send(text.trim(), to)
       if (!why && to !== 'main') this.hide()

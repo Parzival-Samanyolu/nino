@@ -24,7 +24,6 @@ export default {
   'shell.rail.waiting': { one: '{count} чат ждёт вас', few: '{count} чата ждут вас', many: '{count} чатов ждут вас', other: '{count} чата ждут вас' },
   'shell.quick.placeholder': 'Напишите Nino…',
   'shell.quick.project': 'Проект',
-  'shell.quick.noProject': 'Без проекта',
   'shell.tasks.needsYou': 'Ждёт вас',
   'shell.tasks.working': 'В работе',
   'shell.tasks.noneNeeds': 'Ничего.',

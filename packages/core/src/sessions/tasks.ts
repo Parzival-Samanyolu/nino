@@ -10,7 +10,7 @@ export interface TaskItem {
   sessionId: string
   /** Set when an automation started it. */
   runId?: string
-  /** Set for a job in the background of the chat to open. */
+  /** Set for a job in the background of the chat to open, and for such a run. */
   workId?: string
   title: string
   projectId?: string
@@ -35,6 +35,8 @@ export interface TaskSources {
   awaiting: readonly string[]
   questions: readonly string[]
   runs: readonly AutomationRun[]
+  /** The main chat. Runs that tell their result there open it. */
+  main?: string
   now: number
 }
 
@@ -42,7 +44,7 @@ export interface TaskSources {
 export const DONE_DAYS = 7
 export const DONE_MAX = 40
 
-export function taskBoard({ chats, running, awaiting, questions, runs, now }: TaskSources): TaskBoard {
+export function taskBoard({ chats, running, awaiting, questions, runs, main, now }: TaskSources): TaskBoard {
   const all: TaskItem[] = []
   const runOf = new Map(runs.filter((r) => r.automationId).map((r) => [r.sessionId, r]))
   const seen = new Set<string>()
@@ -55,7 +57,7 @@ export function taskBoard({ chats, running, awaiting, questions, runs, now }: Ta
     if (r.automationId) seen.add(r.sessionId)
     const state = busy(r.sessionId) ?? (r.status === 'running' ? 'working' : review ? 'review' : r.status === 'failed' ? 'failed' : 'done')
     if (!r.automationId && state !== 'review') continue
-    all.push({ sessionId: r.sessionId, runId: r.id, title: r.name, projectId: c?.projectId, state, ...(state === 'review' && { count: review }), at: r.finishedAt ?? r.startedAt })
+    all.push({ ...(r.told && main ? { sessionId: main, workId: r.sessionId } : { sessionId: r.sessionId }), runId: r.id, title: r.name, projectId: c?.projectId, state, ...(state === 'review' && { count: review }), at: r.finishedAt ?? r.startedAt })
   }
   for (const c of chats) {
     if (seen.has(c.id) || runOf.has(c.id)) continue

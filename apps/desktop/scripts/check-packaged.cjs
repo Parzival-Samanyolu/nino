@@ -102,7 +102,7 @@ function pressMenuBarIcon(how) {
       }
     } else item.click()
     const m = $.CGEventGetLocation($.CGEventCreate($()))
-    JSON.stringify({ icon: [x, y, w, h], mouse: [m.x, m.y], may: $.CGPreflightPostEventAccess() })`
+    JSON.stringify({ icon: [x, y, w, h], mouse: [m.x, m.y] })`
   const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', script], { timeout: 20_000, encoding: 'utf8' })
   console.log(`    ${how}: ${(r.status === 0 ? r.stdout : r.stderr)?.trim()}`)
 }

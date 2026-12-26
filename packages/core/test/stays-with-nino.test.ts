@@ -1,0 +1,174 @@
+import fs from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import path from 'node:path'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { AppController as Controller } from '../../../apps/desktop/src/main/controller.js'
+import type { AppState, UiEvent } from '../../../apps/desktop/src/shared/ipc.js'
+import { ScheduleSchema } from '../src/index.js'
+import { tmpDir } from './helpers.js'
+
+// The app's own controller, with a stand-in for Electron and for the model: what you say to Nino
+// stays with Nino, and nothing but you changes which chat the window shows.
+
+vi.mock('electron', () => ({
+  app: { getPath: () => '', getLocale: () => 'en', getPreferredSystemLanguages: () => ['en'], getAppPath: () => '', isPackaged: false },
+  Menu: {},
+  shell: {},
+  safeStorage: { isEncryptionAvailable: () => false, encryptString: (s: string) => Buffer.from(s), decryptString: (b: Buffer) => b.toString() },
+}))
+
+type Reply = { say?: string; call?: [string, unknown]; wait?: Promise<void> }
+let answer: (ask: string, results: number) => Reply
+let server: http.Server
+let dir: string
+let nino: Controller
+let events: UiEvent[]
+
+const chunk = (delta: unknown, finish_reason: string | null = null) => `data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason }] })}\n\n`
+
+async function start(settings: Record<string, unknown> = {}) {
+  const shop = path.join(dir, 'shop')
+  fs.mkdirSync(shop, { recursive: true })
+  const data = path.join(dir, 'data')
+  fs.mkdirSync(data, { recursive: true })
+  fs.writeFileSync(
+    path.join(data, 'settings.json'),
+    JSON.stringify({
+      app: { onboarded: true, layoutChosen: true, projectsMade: true },
+      projects: [{ id: 'shop', name: 'Shop', folder: shop }],
+      providers: [{ id: 'mock', name: 'Mock', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, requiresKey: false }],
+      models: { default: { providerId: 'mock', modelId: 'm' } },
+      memory: { autoReview: false },
+      ...settings,
+    }),
+  )
+  const { AppController } = await import('../../../apps/desktop/src/main/controller.js')
+  events = []
+  nino = new AppController(data, '0.0.0', (e) => events.push(e))
+  await nino.restoreWorkspace()
+}
+
+const until = async (what: string, fn: () => boolean) => {
+  for (const end = Date.now() + 8000; !fn(); await new Promise((r) => setTimeout(r, 20))) if (Date.now() > end) throw new Error(`Waited too long for ${what}`)
+}
+const text = (s: AppState) => JSON.stringify(s.session?.messages)
+
+beforeEach(async () => {
+  dir = fs.realpathSync(tmpDir())
+  server = http.createServer((req, res) => {
+    let body = ''
+    req.on('data', (d) => (body += d))
+    req.on('end', async () => {
+      if (req.method !== 'POST') return res.end('{"data":[{"id":"m"}]}')
+      const { messages, tools } = JSON.parse(body) as { messages: { role: string; content: unknown }[]; tools?: unknown[] }
+      const last = messages.findLastIndex((m) => m.role === 'user')
+      const r = tools?.length ? answer(String(messages[last]?.content), messages.slice(last).filter((m) => m.role === 'tool').length) : { say: 'A title' }
+      await r.wait
+      res.setHeader('content-type', 'text/event-stream')
+      if (r.call) res.write(chunk({ tool_calls: [{ index: 0, id: `c${Date.now()}`, type: 'function', function: { name: r.call[0], arguments: JSON.stringify(r.call[1]) } }] }))
+      else res.write(chunk({ content: r.say }))
+      res.end(`${chunk({}, r.call ? 'tool_calls' : 'stop')}data: [DONE]\n\n`)
+    })
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+})
+
+afterEach(async () => {
+  await nino?.dispose()
+  server.closeAllConnections()
+  server.close()
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+})
+
+it('keeps what you say in the quick entry box with Nino, unless you pick a project', async () => {
+  answer = () => ({ say: 'Hello from Nino.' })
+  await start()
+  const main = nino.mainChatId
+  expect(nino.shownId).toBe(main)
+  // In another chat meanwhile: the box doesn't take the window along.
+  const other = (await nino.newProjectChat('shop')).session!.meta.id
+  for (const say of [() => nino.askMain('hi'), () => nino.quickStart('hi again', '')]) {
+    expect(await say()).toBeNull()
+    expect(nino.shownId).toBe(other)
+  }
+  await until('the answers', () => !nino.state().runningSessions.length)
+  expect(events.some((e) => e.type === 'state' && e.show)).toBe(false)
+  const state = await nino.openMain()
+  expect(text(state)).toContain('hi again')
+  expect(state.looseChats).toEqual([])
+  // With a project it's a chat there, and it is shown.
+  expect(await nino.quickStart('fix the cart', 'shop')).toBeNull()
+  expect(nino.shownId).not.toBe(main)
+  expect(nino.state().projectId).toBe('shop')
+  expect(events.some((e) => e.type === 'state' && e.show)).toBe(true)
+  await until('that answer', () => !nino.state().runningSessions.length)
+})
+
+for (const where of ['the main chat', 'a project chat'] as const) {
+  it(`shows a helper's work, question and result in ${where}, and nowhere else`, async () => {
+    let go = () => {}
+    const held = new Promise<void>((r) => (go = r))
+    answer = (ask, n) => {
+      if (/tidy it up/.test(ask)) return n ? { say: 'Started.' } : { call: ['start_work', { title: 'Tidy the shop', instructions: 'HELPER: write done.txt' }] }
+      if (/HELPER/.test(ask)) return n ? { say: 'The shop is tidy.', wait: held } : { call: ['write_file', { path: 'done.txt', content: 'x' }] }
+      return { say: 'Noted.' }
+    }
+    await start()
+    if (where === 'a project chat') await nino.newProjectChat('shop')
+    const chat = nino.shownId!
+    await nino.sendMessage('tidy it up')
+    // It asks here, and you can go on talking.
+    await until('its question', () => events.some((e) => e.type === 'permission'))
+    const ask = events.find((e) => e.type === 'permission')!
+    expect(nino.shownId).toBe(chat)
+    const [work] = nino.state().works
+    expect(work).toMatchObject({ chat, title: 'Tidy the shop' })
+    expect(ask).toMatchObject({ sessionId: work.id })
+    await nino.sendMessage('how are you?')
+    expect(text(nino.state())).toContain('Noted.')
+    // Asking for the job itself, from Tasks, a notification or the menu bar, leads to this chat.
+    expect((await nino.openSession(work.id)).session!.meta.id).toBe(chat)
+    if (ask.type === 'permission') nino.respond(work.id, ask.request.callId, { type: 'allow' })
+    await until('the file', () => fs.readdirSync(dir, { recursive: true }).some((f) => String(f).endsWith('done.txt')))
+    expect(nino.readWork(work.id)!.messages.length).toBeGreaterThan(1)
+    go()
+    await until('its report', () => text(nino.state()).includes('The shop is tidy.'))
+    expect(nino.shownId).toBe(chat)
+    const lists = nino.state()
+    expect([...lists.projects.flatMap((p) => p.sessions), ...lists.looseChats].map((s) => s.id)).not.toContain(work.id)
+    expect(events.some((e) => e.type === 'state' && (e.show || e.state.session?.meta.id !== chat) && events.indexOf(e) > events.indexOf(ask))).toBe(false)
+  })
+}
+
+it('runs an automation in the main chat while another chat stays on screen', async () => {
+  let go = () => {}
+  const held = new Promise<void>((r) => (go = r))
+  answer = (ask) => (/LOOK/.test(ask) ? { say: 'Two letters came.', wait: held } : { say: 'Noted.' })
+  await start({ schedules: [ScheduleSchema.parse({ id: 'post', name: 'Post', cwd: dir, prompt: 'LOOK at the post', when: { kind: 'daily', time: '09:00' }, after: { chat: true } })] })
+  const other = (await nino.newProjectChat('shop')).session!.meta.id
+  nino.runScheduleNow('post')
+  await until('the run', () => nino.state().works.length === 1)
+  const [run] = nino.state().works
+  expect(run).toMatchObject({ chat: nino.mainChatId, title: 'Post', run: true })
+  expect(nino.shownId).toBe(other)
+  go()
+  await until('its result', () => nino.state().main.unread)
+  expect(nino.shownId).toBe(other)
+  expect(nino.state().works).toEqual([])
+  expect(text(await nino.openMain())).toContain('Two letters came.')
+})
+
+it('keeps jobs that older versions put in chats of their own', async () => {
+  answer = () => ({ say: 'Noted.' })
+  const sessions = path.join(dir, 'data', 'sessions')
+  fs.mkdirSync(sessions, { recursive: true })
+  const meta = { id: 'old-job', title: 'Tidy the web app', cwd: dir, model: { providerId: 'mock', modelId: 'm' }, createdAt: Date.now() - 1000, updatedAt: Date.now() - 500, fromMain: true, ended: 'done' }
+  fs.writeFileSync(path.join(sessions, 'old-job.json'), JSON.stringify({ meta, messages: [{ role: 'user', content: 'Tidy it' }, { role: 'assistant', content: 'It is tidy.' }], todos: [] }))
+  await start()
+  const state = nino.state()
+  expect([...state.projects.flatMap((p) => p.sessions), ...state.looseChats].map((s) => s.id)).toContain('old-job')
+  // Its card in the main chat reads it there.
+  expect(nino.readWork('old-job')!.messages).toHaveLength(2)
+  expect(nino.shownId).toBe(nino.mainChatId)
+})

@@ -53,7 +53,7 @@ The apps aren't signed by Apple or Microsoft yet, so each system asks the first 
 - **Tasks:** one page for what needs you, what is being worked on and what is done, in every project.
 - **Quick replies:** when a reply ends in a short question, its answers show as buttons. A tap sends the words; it never approves a tool.
 - **Always there:** the main chat, first in the bar on the left, belongs to no project and never ends. Ask it anything. In any chat, long work runs beside the conversation: you keep talking, and its report comes back to the same chat. If a model hits its limit you can go on with another, and what you write offline goes out once you're back. With the window closed, Nino stays in the menu bar or tray (off at first on Linux; **Settings › System**). The icon moves while Nino works and gets a dot when something waits for you. A click shows what is going on, what needs you and the next automation.
-- **Quick entry:** ⌥⇧Space (Alt+Shift+Space) opens a small box over any app. The main chat answers right in it, or it starts a chat in a project. Change it or turn it off in **Settings › System**.
+- **Quick entry:** ⌥⇧Space (Alt+Shift+Space) opens a small box over any app. The main chat answers right in it and your window stays as it is. Pick a project to start a chat there. Change it or turn it off in **Settings › System**.
 - **Undo:** put back the files a turn changed, from the chat, with `/undo`, a shortcut or the changes panel.
 - **Stats:** streaks, a calendar of your year, when you work, badges, model by model and fun facts, in **Settings › Usage**.
 </details>

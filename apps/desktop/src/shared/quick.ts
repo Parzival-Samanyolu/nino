@@ -12,8 +12,8 @@ export interface QuickState {
 
 export interface QuickApi {
   state(): Promise<QuickState>
-  /** Asks the main chat (`main`, its reply comes to the box), or starts a chat in a project (`null`: in none) and shows it. Resolves to why it couldn't, or null. */
-  send(text: string, to: 'main' | string | null): Promise<string | null>
+  /** Asks the main chat (`main`, its reply comes to the box), or starts a chat in a project and shows it. Resolves to why it couldn't, or null. */
+  send(text: string, to: 'main' | string): Promise<string | null>
   hide(): Promise<void>
   /** Shows the main chat in the window. */
   open(): Promise<void>

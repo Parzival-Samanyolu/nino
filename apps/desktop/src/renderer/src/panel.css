@@ -3,11 +3,12 @@ body {
   background: transparent !important;
   overflow: hidden;
 }
-/* The window is a little larger than the card, for the shadow (tray-panel.ts has the same 14px). */
+/* The window is a little larger than the card, for the shadow, and near the icon at its side (GAP and NEAR in tray-panel.ts). */
 .panel {
-  padding: 14px;
+  padding: 6px 14px 14px;
 }
 .panel.above {
+  padding: 14px 14px 6px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -17,7 +18,7 @@ body {
 .panel-card {
   box-sizing: border-box;
   width: 304px;
-  max-height: calc(100vh - 28px);
+  max-height: calc(100vh - 20px);
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--control-border);

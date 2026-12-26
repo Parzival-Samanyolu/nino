@@ -24,7 +24,6 @@ export default {
   'shell.rail.waiting': { one: '{count} söhbət sizi gözləyir', other: '{count} söhbət sizi gözləyir' },
   'shell.quick.placeholder': 'Nino-ya yazın…',
   'shell.quick.project': 'Layihə',
-  'shell.quick.noProject': 'Layihəsiz',
   'shell.tasks.needsYou': 'Sizi gözləyir',
   'shell.tasks.working': 'İşləyir',
   'shell.tasks.noneNeeds': 'Yoxdur.',

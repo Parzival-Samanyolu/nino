@@ -336,6 +336,14 @@ export function App() {
     if (keepArea.current) keepArea.current = false
     else setArea(inMain ? 'home' : inBots ? 'bots' : CHATS)
   }, [sessionId, inMain, inBots, showChat])
+  /** Shows the chat of a state that was asked for, in front of any page, with the list it belongs to. */
+  const reveal = (s: AppState) => {
+    setState(s)
+    showChat()
+    setArea(isHome(s) ? 'home' : s.session?.meta.lobbyId || isBotChat(s.settings, s.session?.meta ?? {}) ? 'bots' : CHATS)
+  }
+  const revealRef = useRef(reveal)
+  revealRef.current = reveal
   // Sending from a project page goes on in the chat.
   const pageBusy = !!app && sessionId === pageChat.current && (app.running || !!app.session?.messages.length)
   useEffect(() => {
@@ -382,7 +390,7 @@ export function App() {
   useEffect(() => {
     boot()
     return api.onEvent((e) => {
-      if (e.type === 'state') setState(e.state)
+      if (e.type === 'state') e.show ? revealRef.current(e.state) : setState(e.state)
       else if (e.type === 'agent') dispatch({ type: 'agent', sessionId: e.sessionId, event: e.event })
       else if (e.type === 'permission') setPending((p) => [...p, { sessionId: e.sessionId, request: e.request }])
       else if (e.type === 'permission_cancelled') setPending((p) => p.filter((r) => !(r.sessionId === e.sessionId && r.request.callId === e.callId)))
@@ -651,14 +659,14 @@ export function App() {
                 onArea={(area) => setPage({ kind: 'media', area, project: page.project })}
                 onProject={(project) => setPage({ kind: 'media', area: page.area, project })}
                 onState={setState}
-                onChat={() => chooseArea(CHATS)}
+                onChat={() => chooseArea(inMain ? 'home' : CHATS)}
                 onSettings={openSettings}
                 onError={fail}
               />
             ) : page?.kind === 'automations' ? (
-              <AutomationsPage app={app} open={autoOpen} onState={setState} onError={fail} onSay={sayInMain} onChat={() => (showChat(), setArea('chats'))} />
+              <AutomationsPage app={app} open={autoOpen} onState={setState} onError={fail} onSay={sayInMain} onChat={reveal} />
             ) : page?.kind === 'tasks' ? (
-              <TasksPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onChat={() => (showChat(), setArea('chats'))} />
+              <TasksPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onChat={reveal} />
             ) : page?.kind === 'projects' || (page && !shownProject) ? (
               <ProjectsPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onProject={openProject} onNew={() => setNewProject(true)} />
             ) : shownProject ? (

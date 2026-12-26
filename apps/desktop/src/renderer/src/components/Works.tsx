@@ -221,11 +221,6 @@ export function WorkCard({ work, fresh, chat, onState, onError }: { work: Work; 
           {work.title}
         </b>
         <span className="muted small">{t(work.ok ? 'common.done' : work.stopped ? 'shell.tasks.stopped' : 'shell.tasks.failed')}</span>
-        {chat && (
-          <button className="btn" onClick={() => void api.sessions.open(work.sessionId).then(onState, onError)}>
-            {t('common.open')}
-          </button>
-        )}
       </header>
       {work.report.trim() && (
         <div className={`work-report ${long && !all ? 'cut' : ''}`}>
@@ -238,7 +233,7 @@ export function WorkCard({ work, fresh, chat, onState, onError }: { work: Work; 
             {t(all ? 'home.reportLess' : 'home.reportMore')}
           </button>
         )}
-        {mine && (
+        {(mine || chat) && (
           <button className="link small" aria-expanded={steps} onClick={() => setSteps(!steps)}>
             {t('work.steps')}
           </button>

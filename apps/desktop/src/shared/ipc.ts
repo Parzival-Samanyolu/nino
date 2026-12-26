@@ -120,6 +120,8 @@ export interface WorkView {
   ended?: SessionMeta['ended']
   /** Its changes were put back. */
   undone?: boolean
+  /** An automation's run that is told in this chat; listed only while it goes on. */
+  run?: boolean
 }
 
 export interface WorkSteps {
@@ -596,7 +598,8 @@ export type UiEvent =
   | { type: 'agent'; sessionId: string; event: AgentEvent }
   | { type: 'permission'; sessionId: string; request: PermissionRequest }
   | { type: 'permission_cancelled'; sessionId: string; callId: string }
-  | { type: 'state'; state: AppState }
+  /** `show`: the person asked to see this chat, so it comes in front of whatever page is open. */
+  | { type: 'state'; state: AppState; show?: boolean }
   | { type: 'update'; status: UpdateStatus }
   /** Settings chosen in the app menu (macOS). */
   | { type: 'open_settings' }

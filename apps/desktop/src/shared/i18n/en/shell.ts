@@ -24,7 +24,6 @@ export default {
   'shell.rail.waiting': { one: '{count} chat needs you', other: '{count} chats need you' },
   'shell.quick.placeholder': 'Write to Nino…',
   'shell.quick.project': 'Project',
-  'shell.quick.noProject': 'No project',
   'shell.tasks.needsYou': 'Needs you',
   'shell.tasks.working': 'Working',
   'shell.tasks.noneNeeds': 'Nothing.',

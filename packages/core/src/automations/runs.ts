@@ -33,6 +33,8 @@ export interface AutomationRun {
   automationId: string
   name: string
   sessionId: string
+  /** Its result is told in the main chat, which also shows the run while it goes on. */
+  told?: boolean
   trigger: RunTrigger
   startedAt: number
   finishedAt: number | null

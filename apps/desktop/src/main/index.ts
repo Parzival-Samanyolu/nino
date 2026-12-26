@@ -188,7 +188,7 @@ function openSettings() {
 function fromPanel(a: PanelAct) {
   if (a.type === 'chat') {
     showWindow()
-    controller.openSession(String(a.id)).then((state) => send({ type: 'state', state }), () => {})
+    controller.openSession(String(a.id)).then((state) => send({ type: 'state', state, show: true }), () => {})
   } else if (a.type === 'automation') {
     showAt({ type: 'open_automation', id: String(a.id) })
   } else if (a.type === 'ask') ask()
@@ -200,7 +200,7 @@ function fromPanel(a: PanelAct) {
 
 async function openMain() {
   showWindow()
-  await controller.openMain().then((state) => send({ type: 'state', state }), () => {})
+  await controller.openMain().then((state) => send({ type: 'state', state, show: true }), () => {})
 }
 
 /** The box that starts a chat from anywhere (quick-entry.ts). */
@@ -290,7 +290,7 @@ function showNote(n: Pick<BackgroundNotice, 'title' | 'body'> & Partial<Backgrou
     win?.focus()
     // The chat may have been deleted meanwhile.
     if (!n.sessionId) return send({ type: 'open_tasks' })
-    controller.openSession(n.sessionId).then((state) => send({ type: 'state', state }), () => {})
+    controller.openSession(n.sessionId).then((state) => send({ type: 'state', state, show: true }), () => {})
   })
   note.show()
 }
@@ -781,7 +781,7 @@ app.whenReady().then(async () => {
     send: async (text, projectId) => {
       if (projectId === 'main') return controller.askMain(text)
       const why = await controller.quickStart(text, projectId)
-      if (!why) showWindow()
+      if (!why && controller.shownId !== controller.mainChatId) showWindow()
       return why
     },
     open: () => void openMain(),

@@ -33,6 +33,8 @@ function Box({ state, shown }: { state: QuickState; shown: number }) {
   useEffect(() => {
     setProblem(null)
     setReply((r) => (r?.state === 'working' ? r : null))
+    // A project is picked for one message at a time.
+    setTo('main')
     input.current?.focus()
   }, [shown])
   useEffect(
@@ -60,7 +62,7 @@ function Box({ state, shown }: { state: QuickState; shown: number }) {
     setBusy(true)
     if (to === 'main') setReply({ text: '', state: 'working' })
     setText('')
-    const why = await quick.send(said, to === '' ? null : to).catch((e: Error) => e.message)
+    const why = await quick.send(said, to).catch((e: Error) => e.message)
     setBusy(false)
     if (why) (setProblem(why), setText((cur) => cur || said), setReply(null))
   }
@@ -97,15 +99,16 @@ function Box({ state, shown }: { state: QuickState; shown: number }) {
         </div>
       )}
       <div className="quick-foot">
-        <select aria-label={t('shell.quick.project')} value={to} onChange={(e) => setTo(e.target.value)}>
-          <option value="main">{who}</option>
-          <option value="">{t('shell.quick.noProject')}</option>
-          {state.projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {t('shell.quick.inProject', { name: p.name })}
-            </option>
-          ))}
-        </select>
+        {state.projects.length > 0 && (
+          <select aria-label={t('shell.quick.project')} value={to} onChange={(e) => setTo(e.target.value)}>
+            <option value="main">{who}</option>
+            {state.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {t('shell.quick.inProject', { name: p.name })}
+              </option>
+            ))}
+          </select>
+        )}
         {problem ? (
           <span className="small warn ellipsis" role="alert" title={problem}>
             {problem}

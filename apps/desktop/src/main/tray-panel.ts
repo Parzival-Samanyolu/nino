@@ -4,8 +4,9 @@ import { BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent, type Rectangle
 import type { PanelAct, PanelState } from '../shared/panel'
 import { PANEL_WIDTH } from '../shared/panel'
 
-/** Room around the card for its shadow; the page draws the card inside it. */
+/** Room around the card for its shadow, and less at the icon's side: a Mac keeps the whole window under its menu bar. */
 const GAP = 14
+const NEAR = 6
 /** How long the closing takes, as panel.css has it. */
 const CLOSE_MS = 130
 
@@ -81,16 +82,16 @@ export class TrayPanel {
   private place(icon: Rectangle): Rectangle {
     const { workArea: a } = screen.getDisplayMatching(icon)
     const width = PANEL_WIDTH + 2 * GAP
-    const height = Math.min(this.height + 2 * GAP, a.height)
+    const height = Math.min(this.height + GAP + NEAR, a.height)
     const x = Math.round(Math.max(a.x + 6 - GAP, Math.min(icon.x + icon.width / 2 - width / 2, a.x + a.width - width - 6 + GAP)))
-    const y = this.above(icon) ? Math.min(icon.y, a.y + a.height) - height + GAP - 6 : Math.max(icon.y + icon.height, a.y) - GAP + 6
+    const y = this.above(icon) ? Math.min(icon.y, a.y + a.height) - height : Math.max(icon.y + icon.height, a.y)
     return { x, y: Math.round(y), width, height }
   }
 
   private create(): BrowserWindow {
     const win = new BrowserWindow({
       width: PANEL_WIDTH + 2 * GAP,
-      height: this.height + 2 * GAP,
+      height: this.height + GAP + NEAR,
       show: false,
       frame: false,
       transparent: true,

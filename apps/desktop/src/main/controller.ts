@@ -1421,7 +1421,7 @@ export class AppController {
 
   private board() {
     const running = this.talks().filter((t) => t.running).map((t) => t.session.meta.id)
-    return taskBoard({ chats: [...this.plainChats(), ...this.workMetas()].map((m) => ({ ...m, projectId: this.projectOf(m)?.id })), running, awaiting: [...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId), questions: [...this.questions.values()].map((x) => x.sessionId), runs: this.automations.runs.list(), now: Date.now() })
+    return taskBoard({ chats: [...this.plainChats(), ...this.workMetas()].map((m) => ({ ...m, projectId: this.projectOf(m)?.id })), running, awaiting: [...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId), questions: [...this.questions.values()].map((x) => x.sessionId), runs: this.automations.runs.list(), main: this.mainId ?? undefined, now: Date.now() })
   }
 
   /** What's on the Tasks page, for the morning brief's prompt. */
@@ -1463,7 +1463,7 @@ export class AppController {
     const { runs } = this.automations
     const before = runs.list().find((r) => r.automationId === s.id)
     if (tells) extra = [extra, runNote(s, before ? { at: before.startedAt, told: runs.latest(s.id)?.summary ?? '' } : null)].filter(Boolean).join('\n\n')
-    const run = this.automations.runs.start({ automationId: s.id, name, sessionId: session.meta.id, trigger: why })
+    const run = this.automations.runs.start({ automationId: s.id, name, sessionId: session.meta.id, trigger: why, ...(tells && { told: true }) })
     const talk = this.open(session, { tools: s.brief ? tools.filter((x) => x.readOnly) : tools, skills: ext.skills, schedule: s })
     this.count('feature.schedule_run')
     this.pushState()
@@ -2460,8 +2460,8 @@ export class AppController {
     const session = this.talkOf(id)?.session ?? this.store.load(id)
     if (!session) throw new AppError('main.error.chatNotFound')
     if (session.meta.lobbyId) return this.showLobby(id, session)
-    // Background work shows in the chat it belongs to.
-    if (session.meta.work) return this.openSession(session.meta.work.chat)
+    // Background work shows in the chat it belongs to, and a run that tells its result in the main chat goes on there.
+    if (session.meta.work || (session.meta.auto && this.talkOf(id)?.running)) return this.openSession(this.shownIn(session.meta))
     this.activate(session)
     if (session.meta.main) this.unreadMain = false
     // A chat in another folder switches folders (and that folder's extensions).
@@ -3167,13 +3167,13 @@ export class AppController {
     return [...fresh, ...saved].filter((m) => m.work && (!chat || m.work.chat === chat))
   }
 
-  /** The chat on screen that shows this one: itself, or for background work the chat it belongs to. */
+  /** The chat on screen that shows this one: itself, or for background work and an automation's run the chat that is told. */
   private shownIn(meta: SessionMeta): string {
-    return meta.work?.chat ?? meta.id
+    return meta.work?.chat ?? (meta.auto ? this.mainSession().meta.id : meta.id)
   }
 
   private works(): WorkView[] {
-    return this.workMetas()
+    const jobs = this.workMetas()
       .filter((m) => m.work!.chat === this.activeId || Date.now() - m.updatedAt < 7 * DAY_MS)
       .map((m) => ({
         id: m.id,
@@ -3185,6 +3185,15 @@ export class AppController {
         ended: m.ended,
         ...(m.work!.undone && { undone: true }),
       }))
+    return [...jobs, ...this.runsNow()]
+  }
+
+  /** Automations that run right now and tell their result in the main chat: they show there like its other work. */
+  private runsNow(): WorkView[] {
+    return this.automations.runs.list().flatMap((r) => {
+      const talk = r.told && r.status === 'running' ? this.talkOf(r.sessionId) : undefined
+      return talk?.running ? [{ id: r.sessionId, chat: this.mainSession().meta.id, title: r.name, startedAt: r.startedAt, updatedAt: r.startedAt, run: true }] : []
+    })
   }
 
   private workHost(id: string): WorkHost {
@@ -3213,14 +3222,15 @@ export class AppController {
   }
 
   endWork(id: string): AppState {
-    if (this.index?.get(id)?.work || this.talkOf(id)?.session.meta.work) this.stopWork(id)
+    const meta = this.talkOf(id)?.session.meta ?? this.index?.get(id)
+    if (meta?.work || meta?.auto) this.stopWork(id)
     return this.state()
   }
 
   /** What a job did so far, for its card. */
   readWork(id: string): WorkSteps | null {
     const s = this.talkOf(id)?.session ?? this.store.load(id)
-    if (!s?.meta.work) return null
+    if (!s || !(isWork(s.meta) || s.meta.auto)) return null
     return { messages: s.messages, displays: s.displays ?? {}, denied: s.denied ?? [], checkpoints: s.checkpoints ?? [], cwd: s.meta.cwd }
   }
 
@@ -3347,11 +3357,13 @@ export class AppController {
     return { ...look, theme, ...this.goingOn(), next: s ? { ...soon, name: s.name } : null, shortcut: enabled && !this.quickEntryTaken ? shortcut : null }
   }
 
-  /** Starts a chat from the quick entry box and shows it. Resolves to why it couldn't, or null once it runs. */
-  async quickStart(text: string, projectId: string | null): Promise<string | null> {
+  /** Starts a chat in a project from the quick entry box and shows it. Resolves to why it couldn't, or null once it runs. */
+  async quickStart(text: string, projectId: string): Promise<string | null> {
     try {
+      // Without a project it's for the main chat, and the window stays as it is.
+      if (!this.settings.projects.some((p) => p.id === projectId)) return await this.askMain(text)
       const state = await this.newProjectChat(projectId)
-      this.send({ type: 'state', state })
+      this.send({ type: 'state', state, show: true })
       const turn = this.sendMessage(text)
       // The turn goes on by itself; only what stops it from starting (no key, no folder) is told in the box.
       turn.catch(() => {})
