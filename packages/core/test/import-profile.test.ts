@@ -70,6 +70,19 @@ describe('bringing in a Xarı profile', () => {
     expect(memory.list('project', '/code/app')).toEqual(['uses pnpm'])
   })
 
+  it('copies folders inside folders, links and file times', () => {
+    const deep = path.join(from, 'home', 'göy', 'dağ')
+    fs.mkdirSync(deep, { recursive: true })
+    fs.writeFileSync(path.join(deep, 'ə.txt'), 'salam')
+    fs.utimesSync(path.join(deep, 'ə.txt'), 1000, 1000)
+    if (process.platform !== 'win32') fs.symlinkSync('göy', path.join(from, 'home', 'link'))
+    importXariProfile(from, to)
+    const copy = path.join(to, 'home', 'göy', 'dağ', 'ə.txt')
+    expect(fs.readFileSync(copy, 'utf8')).toBe('salam')
+    expect(fs.statSync(copy).mtimeMs).toBe(1_000_000)
+    if (process.platform !== 'win32') expect(fs.readFileSync(path.join(to, 'home', 'link', 'dağ', 'ə.txt'), 'utf8')).toBe('salam')
+  })
+
   it('brings keys only from a keychain, and names what must be entered again', () => {
     const mine = store('keychain')
     expect(importXariProfile(from, to, { from: store('keychain', { openrouter: 'k1', 'oauth:chatgpt': 'tok' }), to: mine })).toMatchObject({ keys: 1, missingKeys: [] })

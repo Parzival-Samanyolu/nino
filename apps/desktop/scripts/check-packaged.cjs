@@ -1,5 +1,5 @@
 // Opens the app that `pnpm dist` packaged, the way a person would, and checks what they'd meet:
-// the first-run window, then the main window, a chat answered by a stand-in model on this
+// the first-run window, chats brought in from Xarı, then the main window, a chat answered by a stand-in model on this
 // computer, and a terminal. Uses a throwaway profile. Pictures go to release/check/.
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
@@ -30,8 +30,8 @@ async function until(what, fn, ms = 60_000) {
 }
 
 /** Starts the app and gives `fn` a way to run code in its window. */
-async function open(name, port, data, fn) {
-  const env = { ...process.env, HARNESS_DATA_DIR: data, XB_TELEMETRY: '0' }
+async function open(name, port, data, fn, extra = {}) {
+  const env = { ...process.env, HARNESS_DATA_DIR: data, XB_TELEMETRY: '0', ...extra }
   delete env.ELECTRON_RUN_AS_NODE
   const child = spawn(app, [`--remote-debugging-port=${port}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], { env, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
@@ -102,6 +102,19 @@ async function main() {
       await shot('first-run')
       console.log('ok  first run')
     })
+
+    // The folder's own letters matter: Windows once closed the app over them.
+    const xari = path.join(work, 'Xarı Bülbül')
+    fs.mkdirSync(path.join(xari, 'sessions'), { recursive: true })
+    fs.writeFileSync(path.join(xari, 'settings.json'), '{}')
+    fs.writeFileSync(path.join(xari, 'sessions', 'one.json'), JSON.stringify({ meta: { id: 'one', title: 'Köhnə söhbət', cwd: work, model: { providerId: 'x', modelId: 'y' }, createdAt: 1, updatedAt: 2 }, messages: [{ role: 'user', content: 'salam' }], todos: [] }))
+    await open('from-xari', 9343, path.join(work, 'moved'), async ({ run, shot }) => {
+      await until('the first-run screen', () => run(`!!document.querySelector('.onboard')`))
+      const report = await run(`window.harness.importXari()`)
+      if (report?.chats !== 1) throw new Error(`The Xarı chat did not come along: ${JSON.stringify(report)}`)
+      await shot('from-xari')
+      console.log('ok  chats from Xarı')
+    }, { NINO_IMPORT_FROM: xari })
 
     const data = path.join(work, 'used')
     const code = fs.realpathSync.native(work) + path.sep + 'shop'

@@ -67,6 +67,27 @@ function moved<T>(value: T, from: string, to: string): T {
   return walk(value) as T
 }
 
+/**
+ * Copies a file or a folder with everything in it, keeping file times. Not fs.cpSync: on Windows
+ * that ends the whole app when a path has letters outside the system's own set, as "Xarı" does.
+ */
+function copyTree(from: string, to: string) {
+  const stat = fs.lstatSync(from)
+  if (stat.isDirectory()) {
+    fs.mkdirSync(to, { recursive: true })
+    for (const name of fs.readdirSync(from)) copyTree(path.join(from, name), path.join(to, name))
+  } else if (stat.isSymbolicLink()) {
+    try {
+      fs.symlinkSync(path.resolve(path.dirname(from), fs.readlinkSync(from)), to)
+    } catch {
+      // Windows makes links only with extra rights; the link's target stays where it is.
+    }
+  } else if (stat.isFile()) {
+    fs.copyFileSync(from, to, fs.constants.COPYFILE_FICLONE)
+    fs.utimesSync(to, stat.atime, stat.mtime)
+  }
+}
+
 /** Copies a Xarı profile into an empty Nino one. Settings take effect at the next start (`applyImport`). */
 export function importXariProfile(from: string, to: string, secrets?: { from: SecretBackend; to: SecretBackend }): ImportReport {
   if (chatFiles(to).length) throw new Error('This profile already has chats.')
@@ -74,7 +95,7 @@ export function importXariProfile(from: string, to: string, secrets?: { from: Se
   fs.mkdirSync(to, { recursive: true })
   for (const part of PARTS) {
     const src = path.join(from, part)
-    if (fs.existsSync(src)) fs.cpSync(src, path.join(to, part), { recursive: true, preserveTimestamps: true, mode: fs.constants.COPYFILE_FICLONE })
+    if (fs.existsSync(src)) copyTree(src, path.join(to, part))
   }
 
   // Chats in Xarı's own folders now live in Nino's; their folder memory is filed under the new path.
