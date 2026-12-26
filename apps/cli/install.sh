@@ -134,8 +134,6 @@ link_cli() {
 exec "$NODE" "$PREFIX/bin/nino.mjs" "\$@"
 EOF
   chmod 755 /usr/local/bin/nino
-  # The app is called Nino now; `nino` keeps working.
-  ln -sf /usr/local/bin/nino /usr/local/bin/nino
   say "Installed: $(nino --version) → /usr/local/bin/nino"
 }
 
