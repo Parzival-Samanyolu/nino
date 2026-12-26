@@ -4,9 +4,8 @@
 name: CLI build
 
 on:
-  push:
-    branches: [main, 'claude/**']
-    paths: ['apps/cli/**', 'packages/core/**', 'pnpm-lock.yaml', '.github/workflows/cli.yml']
+  # Only by hand: a push never publishes. To publish with every push to main again, add
+  #   push: { branches: [main], paths: ['apps/cli/**', 'packages/core/**', 'pnpm-lock.yaml'] }
   workflow_dispatch:
 
 permissions:
