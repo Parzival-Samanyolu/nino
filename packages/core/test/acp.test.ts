@@ -127,7 +127,7 @@ describe('a chat run by another program (ACP)', () => {
     expect(waiting.session.messages.some((m) => m.role === 'assistant' && m.content.includes('Done'))).toBe(false)
   })
 
-  it('picks an old chat up again without repeating it, and says when it is gone', async () => {
+  it('picks an old chat up again without repeating it, and hands it over when it is gone', async () => {
     const a = open()
     await a.chat.send('echo')
     const before = structuredClone(a.session.messages)
@@ -139,7 +139,10 @@ describe('a chat run by another program (ACP)', () => {
     a.session.meta.acp!.session = 'gone'
     const c = open(undefined, a.session)
     await c.chat.start()
-    expect(c.events).toEqual([{ type: 'notice', level: 'info', text: 'Antigravity no longer has the earlier messages of this chat, so it starts from here.' }])
+    expect(c.events).toEqual([])
+    await c.chat.send('tell me everything')
+    expect(a.session.messages.at(-1)!.content).toContain('conversation-so-far')
+    expect(a.session.messages.at(-1)!.content).toContain('User:\\necho')
   })
 
   it('says why it could not start or went away', async () => {

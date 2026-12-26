@@ -21,7 +21,7 @@ export function mixtureTranscript(messages: ChatMessage[], maxChars = TRANSCRIPT
   for (const m of messages) {
     if (m.role === 'system') continue
     if (m.role === 'user') {
-      if (m.synthetic) continue
+      if (m.synthetic && m.synthetic !== 'work') continue
       const files = (m.files ?? []).map((f) => `[Attached file ${f.name}]\n${clip(f.text, 4000)}`)
       const images = (m.images ?? []).map((i) => `[Attached image ${i.name}, not shown here]`)
       latest = blocks.length

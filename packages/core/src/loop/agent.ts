@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { compactionSplit, estimateTokens, summarize } from '../context/compact.js'
-import { buildSystemPrompt, gatherEnvironment, type PromptEnvironment } from '../context/system-prompt.js'
+import { buildBackground, buildSystemPrompt, gatherEnvironment, type PromptEnvironment, type SystemPromptInput } from '../context/system-prompt.js'
 import { Reminders } from './reminders.js'
 import { answerAside, ASIDE_LATER, ASIDE_NOTE, ASIDE_TAIL, asideRequest, nothingLeft, type Aside } from './aside.js'
 import { asksToContinue, isCodePath } from './askback.js'
@@ -20,6 +20,7 @@ import { failoverKind, failureLabel, fallbackChain, ProviderUnavailableError, sh
 import { moaOn } from '../moa/config.js'
 import { aggregatorMessages, collectText, mixtureTranscript, proposerMessages, runProposers } from '../moa/mixture.js'
 import { newSession, titleFrom, type Checkpoint, type Session, type UndoneTurn } from '../sessions/store.js'
+import { keepForUndo, revertTurn, rewind } from '../sessions/undo.js'
 import { generateTitle } from '../sessions/title.js'
 import { modelKey, type Bot, type Settings } from '../settings/schema.js'
 import { activeBot, filterBotSkills, filterBotTools } from '../bots/bots.js'
@@ -65,6 +66,8 @@ export type AgentEvent =
   /** What you wrote while the turn runs, with the replies so far; empty once it joined the history. */
   | { type: 'asides'; asides: Aside[] }
   | { type: 'compacted'; removedMessages: number }
+  /** How full the chat is, from a program that runs it (acp/). */
+  | { type: 'context'; tokens: number; length: number }
   /** The title model renamed the chat. */
   | { type: 'title'; title: string }
   /** The memory review saved or removed facts after the turn. */
@@ -121,9 +124,6 @@ function fileMtime(abs: string): number | null {
 /** How long a turn's next step waits for a reply that is still being written. */
 const ASIDE_WAIT = 20_000
 export const CHARACTER_NAME = { nino: 'Nino', ali: 'Ali' } as const
-
-/** Files larger than this aren't kept for undo. */
-const MAX_CHECKPOINT_BYTES = 2_000_000
 
 /** Share of a model's context the tool definitions may take. */
 const TOOL_BUDGET = 0.3
@@ -611,8 +611,8 @@ export class Agent {
     }
   }
 
-  private systemPrompt(tools: Tool[], ref: ModelRef = this.model): string {
-    const prompt = buildSystemPrompt({
+  private promptInput(tools: Tool[], ref: ModelRef): SystemPromptInput {
+    return {
       cwd: this.session.meta.cwd,
       project: this.o.project?.(),
       mode: this.o.permissions.mode,
@@ -632,9 +632,18 @@ export class Agent {
       character: this.settings.appearance.character === 'ali' && !this.o.subagent ? 'Ali' : undefined,
       profile: this.settings.profile,
       skills: this.allowedSkills?.map((s) => ({ name: s.name, description: s.description })),
-    })
+    }
+  }
+
+  private systemPrompt(tools: Tool[], ref: ModelRef = this.model): string {
+    const prompt = buildSystemPrompt(this.promptInput(tools, ref))
     const extra = this.o.subagent ? undefined : this.o.extraPrompt?.()
     return extra ? `${prompt}\n\n${extra}` : prompt
+  }
+
+  /** What a program that runs this chat should know from the start (acp/chat.ts). */
+  background(program: string, tools: Tool[]): string {
+    return buildBackground(this.promptInput(tools, this.model), this.name, program, this.o.extraPrompt?.())
   }
 
   private promptMemory(): { global: string[]; project: string[]; bot?: string[] } {
@@ -778,12 +787,7 @@ export class Agent {
     if (this.abort) throw new Error('Agent is already running')
     const m = this.session.messages[index]
     if (m?.role !== 'user' || m.synthetic) throw new Error('Only your own messages can be edited.')
-    const dropped = (this.session.checkpoints ?? []).filter((c) => c.at >= index)
-    if (opts.revert) for (const c of [...dropped].sort((a, b) => b.at - a.at)) this.restore(c.files)
-    this.session.checkpoints = (this.session.checkpoints ?? []).filter((c) => c.at < index)
-    if (this.session.undone) this.session.undone = this.session.undone.filter((u) => u.at < index)
-    this.session.messages = this.session.messages.slice(0, index)
-    this.session.lastPromptTokens = undefined
+    rewind(this.session, index, !!opts.revert, this.warn)
     this.save()
     return this.send(text, { files: m.files, images: m.images })
   }
@@ -804,51 +808,17 @@ export class Agent {
    */
   revert(at: number, file?: string): string[] {
     if (this.abort) throw new Error('Wait for the turn to finish, or stop it, before reverting.')
-    const cp = this.checkpoints.find((c) => c.at === at)
-    if (!cp) return []
-    const files = file ? (file in cp.files ? { [file]: cp.files[file] } : {}) : cp.files
-    const restored = this.restore(files)
-    for (const f of Object.keys(files)) delete cp.files[f]
-    if (!Object.keys(cp.files).length) this.session.checkpoints = this.checkpoints.filter((c) => c !== cp)
-    if (restored.length) {
-      const undone = (this.session.undone ??= [])
-      const u = undone.find((x) => x.at === at)
-      if (u) u.files = [...new Set([...u.files, ...restored])]
-      else undone.push({ at, files: restored })
-      const list = restored.map((f) => `- ${f}`).join('\n')
-      const note = `The user reverted your changes to these files; they are back to how they were before that turn:\n${list}\nRe-read them before editing.`
-      this.session.pendingNote = [this.session.pendingNote, note].filter(Boolean).join('\n\n')
-      for (const f of restored) this.readFiles.delete(f)
-    }
+    const restored = revertTurn(this.session, at, file, this.warn)
+    for (const f of restored) this.readFiles.delete(f)
     this.save()
     return restored
   }
 
-  private restore(files: Record<string, string | null>): string[] {
-    const done: string[] = []
-    for (const [file, content] of Object.entries(files)) {
-      try {
-        if (content === null) fs.rmSync(file, { force: true })
-        else {
-          fs.mkdirSync(path.dirname(file), { recursive: true })
-          fs.writeFileSync(file, content)
-        }
-        done.push(file)
-      } catch (err) {
-        this.emit({ type: 'notice', level: 'warn', text: `Couldn't restore ${file}: ${(err as Error).message}` })
-      }
-    }
-    return done
-  }
+  private readonly warn = (text: string) => this.emit({ type: 'notice', level: 'warn', text })
 
   /** Keeps a file's content from before the running turn first touched it. */
   private checkpoint(abs: string, before: string | null) {
-    if (this.o.subagent || this.turnAt < 0) return
-    if (before !== null && Buffer.byteLength(before) > MAX_CHECKPOINT_BYTES) return
-    const list = (this.session.checkpoints ??= [])
-    let cp = list.find((c) => c.at === this.turnAt)
-    if (!cp) list.push((cp = { at: this.turnAt, files: {} }))
-    if (!(abs in cp.files)) cp.files[abs] = before
+    if (!this.o.subagent) keepForUndo(this.session, this.turnAt, abs, before)
   }
 
   private async run(abort: AbortController): Promise<TurnEndReason> {
@@ -1618,6 +1588,37 @@ export class Agent {
     const post = signal.aborted ? null : await this.hooks('post', tool, subject, input, signal, result)
     if (post?.append) result = { ...result, content: `${result.content}\n\n${post.append}` }
     await finish(result)
+  }
+
+  // ---------------------------------------------------------------- lending tools to a program (acp/tools.ts)
+
+  /** The tools a program that runs this chat may borrow: what it has no way to do itself. */
+  lent(names: ReadonlySet<string>): Tool[] {
+    return this.activeTools().filter((t) => names.has(t.name) || (t.source && t.source !== 'builtin'))
+  }
+
+  /** Runs one of them for the program: the same hooks, rules and approvals as for the app's own agent. */
+  async lend(callId: string, name: string, raw: unknown, signal: AbortSignal): Promise<ToolResult> {
+    const tool = this.activeTools().find((t) => t.name === name)
+    if (!tool) return { content: `Unknown or unavailable tool "${name}".`, isError: true }
+    try {
+      const input = tool.parse(raw ?? {})
+      const subject = tool.subject(input)
+      const pre = await this.hooks('pre', tool, subject, input, signal)
+      if (pre?.block) return { content: `Blocked by a hook: ${pre.block}`, isError: true }
+      const verdict = this.o.permissions.check(tool, subject)
+      if (verdict.decision === 'deny') return { content: `Permission denied: ${verdict.reason}`, isError: true }
+      if (verdict.decision === 'ask') {
+        const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: verdict.reason, suggestedRule: this.o.permissions.suggestRule(tool, subject) })
+        if (answer.type === 'deny') return { content: `The user denied this action.${answer.feedback?.trim() ? ` Their feedback: ${answer.feedback.trim()}` : ''}`, isError: true }
+        if (answer.type === 'allowAlways') this.o.permissions.remember(tool, subject)
+      }
+      const result = await untilAborted(tool.execute(input, this.toolContext(callId, signal)), signal)
+      const post = await this.hooks('post', tool, subject, input, signal, result)
+      return post?.append ? { ...result, content: `${result.content}\n\n${post.append}` } : result
+    } catch (e) {
+      return { content: signal.aborted ? 'Interrupted by user.' : (e as Error).message, isError: true }
+    }
   }
 
   /** Notes which files this turn edited and whether a command has run since, for the review and the resume note. */

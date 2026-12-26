@@ -1,17 +1,25 @@
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { AgentEvent, PermissionRequest, TurnEndReason } from '../loop/agent.js'
-import type { PermissionAnswer } from '../permissions/permissions.js'
-import type { Session } from '../sessions/store.js'
+import type { Aside } from '../loop/aside.js'
+import { mixtureTranscript } from '../moa/mixture.js'
+import type { PermissionAnswer, Permissions } from '../permissions/permissions.js'
+import { titleFrom, type Session } from '../sessions/store.js'
+import { keepForUndo, revertTurn, rewind } from '../sessions/undo.js'
 import { makeDiff } from '../tools/diff.js'
-import type { ToolDisplay } from '../tools/types.js'
-import type { ChatMessage, ImageAttachment, TodoItem, ToolCall } from '../types.js'
+import type { Tool, ToolDisplay } from '../tools/types.js'
+import type { ChatMessage, FileAttachment, ImageAttachment, TodoItem, ToolCall } from '../types.js'
 import { ACP_VERSION, AcpClient, AcpError, AUTH_REQUIRED } from './client.js'
 import type { AcpProgram } from './programs.js'
+import { OWN_SERVER } from './tools.js'
 
 // A chat whose agent is another program (acp/programs.ts). The program does the thinking and the
 // work; this turns what it reports into the same messages and events Nino's own agent makes, so
-// the chat, its cards and its approvals look alike. Approvals follow the program's rules.
+// the chat, its cards, its undo and its approvals work alike, and the chat can go from a model of
+// Nino's to the program's and back. The program keeps its own rules on what needs asking; when it
+// asks, Nino's mode and rules answer where they can, and you where they can't.
 
 type Json = Record<string, unknown>
 
@@ -42,7 +50,12 @@ export interface AcpView {
   error?: string
   signIns: AcpSignIn[]
   options: AcpOption[]
+  /** The program can sign its account out. */
+  canSignOut: boolean
 }
+
+/** A server of tools for the program, in the protocol's words. */
+export type AcpToolServer = { type: 'http'; name: string; url: string; headers: { name: string; value: string }[] } | { name: string; command: string; args: string[]; env: { name: string; value: string }[] }
 
 export interface AcpChatOptions {
   session: Session
@@ -55,9 +68,27 @@ export interface AcpChatOptions {
   /** Something in `view()` changed. */
   onView: () => void
   askPermission: (r: PermissionRequest) => Promise<PermissionAnswer>
+  /** Nino's mode and rules for this chat. Without them every request comes to you. */
+  permissions?: Permissions
+  /** What a chat here should know from the start (who answers, the project, memory), read before each message. */
+  background?: () => string
+  /** Nino's own tools for the program, once it says how it connects to servers. `names` are theirs, so they aren't asked about twice. */
+  tools?: { names: () => string[]; server: (can: { http: boolean }) => Promise<AcpToolServer | null> }
 }
 
 const START_MS = 30_000
+/** How much of what was said elsewhere (on another model) is handed over, in characters. */
+const HANDOVER = 80_000
+const markOf = (m: ChatMessage | undefined) => createHash('sha256').update(m ? `${m.role}:${m.content}` : '').digest('hex').slice(0, 16)
+const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16)
+/** A file's text; null when it isn't there, undefined when it can't be kept. */
+function contentOf(file: string): string | null | undefined {
+  try {
+    return fs.statSync(file).size > 2_000_000 ? undefined : fs.readFileSync(file, 'utf8')
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : undefined
+  }
+}
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 const list = (v: unknown): Json[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Json[]) : [])
 
@@ -81,6 +112,8 @@ interface Call {
   paths: string[]
   startedAt: number
   denied?: boolean
+  /** Files it names, as they were when it first named them (null: not there). */
+  before: Map<string, string | null>
 }
 
 export class AcpChat {
@@ -92,6 +125,8 @@ export class AcpChat {
   private signIns: AcpSignIn[] = []
   private options: AcpOption[] = []
   private canSendImages = false
+  private canEmbed = false
+  private canSignOut = false
   /** The program's own id for this chat, once this run of it has opened it. */
   private remote: string | null = null
   /** The program is replaying old messages, which this chat already has. */
@@ -106,6 +141,14 @@ export class AcpChat {
   private readonly calls = new Map<string, Call>()
   /** Index of the message that lists the calls still open. */
   private batch = -1
+  /** Index of the message that started the turn, for undo. */
+  private turnAt = -1
+  /** Messages sent into the running turn. The program takes them up between its steps. */
+  private steers: { prompt: Json[]; sent: Promise<{ r?: Json; e?: Error }> }[] = []
+  /** A name only its first line gave: the program may give a better one. */
+  private firstTitle = ''
+  /** How many messages of the chat the program is given with the next one, from this index on. */
+  private handFrom = 0
 
   constructor(private readonly o: AcpChatOptions) {
     this.session = o.session
@@ -116,7 +159,7 @@ export class AcpChat {
   }
 
   view(): AcpView {
-    return { program: this.o.program.id, state: this.state, ...(this.error && { error: this.error }), signIns: this.signIns, options: this.options }
+    return { program: this.o.program.id, state: this.state, ...(this.error && { error: this.error }), signIns: this.signIns, options: this.options, canSignOut: this.canSignOut }
   }
 
   // ---------------------------------------------------------------- starting and signing in
@@ -152,7 +195,9 @@ export class AcpChat {
       if (hello.protocolVersion !== ACP_VERSION) throw new Error(`${this.o.program.name} speaks version ${String(hello.protocolVersion)} of the protocol; Nino speaks ${ACP_VERSION}.`)
       const can = (hello.agentCapabilities ?? {}) as Json
       this.canSendImages = !!(can.promptCapabilities as Json | undefined)?.image
-      this.can = { load: !!can.loadSession, resume: !!(can.sessionCapabilities as Json | undefined)?.resume }
+      this.canEmbed = !!(can.promptCapabilities as Json | undefined)?.embeddedContext
+      this.canSignOut = !!(can.auth as Json | undefined)?.logout
+      this.can = { load: !!can.loadSession, resume: !!(can.sessionCapabilities as Json | undefined)?.resume, http: !!(can.mcpCapabilities as Json | undefined)?.http }
       // Sign-ins that need a terminal are done in the program itself.
       this.signIns = list(hello.authMethods).filter((m) => !m.type || m.type === 'agent').map((m) => ({ id: text(m.id), name: text(m.name) || text(m.id), ...(text(m.description) && { description: text(m.description) }) }))
     }
@@ -160,19 +205,28 @@ export class AcpChat {
     this.set('ready')
   }
 
-  private can = { load: false, resume: false }
+  private can = { load: false, resume: false, http: false }
 
-  /** Opens the chat in the program: the one it had before where it can, else a new one. */
+  /**
+   * Opens the chat in the program: the one it had before where it can, else a new one. What it
+   * hasn't seen (messages answered by another model, or all of them) goes along with your next message.
+   */
   private async openRemote() {
     if (this.remote) return
-    const at = { cwd: this.session.meta.cwd, mcpServers: [] }
-    const before = this.session.meta.acp?.session
+    const { messages, meta } = this.session
+    const server = await this.o.tools?.server({ http: this.can.http }).catch(() => null)
+    const at = { cwd: meta.cwd, mcpServers: server ? [server] : [] }
+    const known = meta.acp?.program === this.o.program.id ? meta.acp : undefined
+    // Edited or summarized since: the program's copy is another conversation now.
+    const same = known?.seen === undefined || (known.seen <= messages.length && known.mark === markOf(messages[known.seen - 1]))
+    const wanted = meta.model.providerId === this.o.program.id ? meta.model.modelId : ''
     let result: Json | null = null
-    if (before && (this.can.resume || this.can.load)) {
+    if (known?.session && same && (this.can.resume || this.can.load)) {
       this.replaying = true
       try {
-        result = await this.client!.request(this.can.resume ? 'session/resume' : 'session/load', { sessionId: before, ...at }, START_MS)
-        this.remote = before
+        result = await this.client!.request(this.can.resume ? 'session/resume' : 'session/load', { sessionId: known.session, ...at }, START_MS)
+        this.remote = known.session
+        this.handFrom = known.seen ?? messages.length
       } catch (e) {
         if (e instanceof AcpError && e.code === AUTH_REQUIRED) throw e
       } finally {
@@ -182,15 +236,21 @@ export class AcpChat {
     if (!this.remote) {
       result = await this.client!.request('session/new', at, START_MS)
       this.remote = text(result?.sessionId)
-      if (this.session.messages.length) this.o.onEvent({ type: 'notice', level: 'info', text: `${this.o.program.name} no longer has the earlier messages of this chat, so it starts from here.` })
-    }
-    this.session.meta.acp = { program: this.o.program.id, session: this.remote }
+      this.handFrom = 0
+      meta.acp = { program: this.o.program.id, session: this.remote }
+    } else meta.acp = { ...known!, program: this.o.program.id, session: this.remote }
     this.setOptions(result?.configOptions)
     // Your earlier choices in this chat, where the program still offers them.
-    for (const [id, value] of Object.entries(this.session.meta.acpOptions ?? {})) {
+    const model = this.option('model')
+    if (model && wanted && wanted !== model.value && model.choices.some((c) => c.value === wanted)) await this.choose(model.id, wanted).catch(() => {})
+    for (const [id, value] of Object.entries(meta.acpOptions ?? {})) {
       const o = this.options.find((x) => x.id === id)
-      if (o && o.value !== value && o.choices.some((c) => c.value === value)) await this.setOption(id, value).catch(() => {})
+      if (o && o.category !== 'model' && o.category !== 'mode' && o.value !== value && o.choices.some((c) => c.value === value)) await this.choose(id, value).catch(() => {})
     }
+  }
+
+  private option(category: string): AcpOption | undefined {
+    return this.options.find((o) => o.category === category)
   }
 
   /** Runs one of the program's own sign-ins, which opens its maker's page in the browser. */
@@ -205,6 +265,13 @@ export class AcpChat {
       this.error = (e as Error).message
       this.set(this.client ? 'signIn' : 'failed', this.error)
     }
+  }
+
+  /** Signs its account out, in the program. */
+  async signOut(): Promise<void> {
+    await this.start()
+    if (this.client && this.canSignOut && this.state === 'ready') await this.client.request('logout', {}, START_MS)
+    this.dispose()
   }
 
   private fail(e: Error) {
@@ -239,46 +306,95 @@ export class AcpChat {
     this.o.onView()
   }
 
-  async setOption(id: string, value: string): Promise<void> {
+  private async choose(id: string, value: string): Promise<void> {
     if (!this.client || !this.remote) return
     const r = await this.client.request('session/set_config_option', { sessionId: this.remote, configId: id, value }, START_MS)
     this.setOptions(r.configOptions)
-    this.session.meta.acpOptions = { ...this.session.meta.acpOptions, [id]: value }
+  }
+
+  async setOption(id: string, value: string): Promise<void> {
+    await this.choose(id, value)
+    if (this.options.find((o) => o.id === id)?.category !== 'model') this.session.meta.acpOptions = { ...this.session.meta.acpOptions, [id]: value }
     if (this.session.messages.length) this.o.onSave(this.session)
+  }
+
+  /** Another of the program's models for this chat, now or when it opens. */
+  async setModel(modelId: string): Promise<void> {
+    this.session.meta.model = { providerId: this.o.program.id, modelId }
+    const model = this.option('model')
+    if (model && this.remote) await this.setOption(model.id, modelId)
+  }
+
+  /** Nino's Plan mode is the program's own; in every other mode the program asks and Nino's rules answer. */
+  private async followMode() {
+    const o = this.option('mode')
+    if (!o || !this.o.permissions) return
+    const plan = o.choices.find((c) => /plan/i.test(c.value))
+    const usual = o.choices.find((c) => /^default$/i.test(c.value)) ?? o.choices.find((c) => c !== plan)
+    const want = this.o.permissions.mode === 'plan' ? plan : usual
+    if (want && want.value !== o.value) await this.choose(o.id, want.value).catch(() => {})
   }
 
   // ---------------------------------------------------------------- a turn
 
-  /** Sends a message; sending while the program works stops it first. */
-  async send(message: string, attachments: { files?: { name: string; path: string }[]; images?: ImageAttachment[] } = {}): Promise<void> {
+  /** Sends a message. While the program works it goes into the running turn, which takes it up between its steps. */
+  async send(message: string, attachments: { files?: FileAttachment[]; images?: ImageAttachment[] } = {}): Promise<TurnEndReason | null> {
+    if (this.busy && this.turn) return this.steer(message, attachments)
     await this.start()
-    if (this.state !== 'ready') return
-    if (this.turn) {
-      this.stop()
-      await this.turn
-    }
+    if (this.state !== 'ready') return null
+    if (this.turn) await this.turn
     this.busy = true
-    this.turn = this.run(message, attachments).finally(() => (this.turn = null))
-    await this.turn
+    const turn = this.run(message, attachments)
+    this.turn = turn.then(() => {}).finally(() => (this.turn = null))
+    return turn
   }
 
-  private async run(message: string, { files = [], images = [] }: { files?: { name: string; path: string }[]; images?: ImageAttachment[] }) {
-    const s = this.session
-    this.stopped = false
-    if (!s.messages.length) s.meta.title = message.split('\n')[0].slice(0, 60) || s.meta.title
-    s.turn = { state: 'running', at: Date.now() }
-    this.push({ role: 'user', content: message, ...(images.length && { images }) } as ChatMessage)
-    this.o.onEvent({ type: 'turn_start' })
-    this.o.onSave(s)
-    const prompt: Json[] = [
-      { type: 'text', text: message },
-      ...files.map((f) => ({ type: 'resource_link', uri: pathToFileURL(f.path).href, name: f.name })),
+  private blocks(message: string, { files = [], images = [] }: { files?: FileAttachment[]; images?: ImageAttachment[] }): Json[] {
+    return [
+      ...(message ? [{ type: 'text', text: message }] : []),
+      ...files.map((f) => (f.path ? { type: 'resource_link', uri: pathToFileURL(f.path).href, name: f.name } : { type: 'text', text: `[Attached file ${f.name}]\n${f.text}` })),
       ...(this.canSendImages ? images.map((i) => ({ type: 'image', data: i.data, mimeType: i.mediaType })) : []),
     ]
-    if (images.length && !this.canSendImages) this.o.onEvent({ type: 'notice', level: 'warn', text: `${this.o.program.name} takes no pictures in this chat, so they were not sent.` })
+  }
+
+  /** What goes along with a message unseen: the chat's background when it's new or changed, and messages the program hasn't got. */
+  private along(before: number): Json[] {
+    const block = (name: string, body: string): Json => (this.canEmbed ? { type: 'resource', resource: { uri: `nino://${name}`, mimeType: 'text/markdown', text: body } } : { type: 'text', text: `<${name}>\n${body}\n</${name}>` })
+    const out: Json[] = []
+    const background = this.o.background?.().trim() ?? ''
+    const acp = this.session.meta.acp!
+    if (background && acp.context !== hash(background)) {
+      out.push(block('background', background))
+      acp.context = hash(background)
+    }
+    const missed = this.session.messages.slice(this.handFrom, before)
+    const said = missed.length ? mixtureTranscript(missed, HANDOVER) : ''
+    if (said) out.push(block('conversation-so-far', `This conversation went on without you, with another model answering as you. Continue it as your own.\n\n${said}`))
+    if (this.session.pendingNote) out.push(block('note', this.session.pendingNote))
+    this.session.pendingNote = undefined
+    return out
+  }
+
+  private async run(message: string, attach: { files?: FileAttachment[]; images?: ImageAttachment[] }): Promise<TurnEndReason> {
+    const s = this.session
+    this.stopped = false
+    if (!s.messages.length && s.meta.title === 'New chat') this.firstTitle = s.meta.title = titleFrom(message || [...(attach.files ?? []), ...(attach.images ?? [])].map((f) => f.name).join(', '))
+    s.turn = { state: 'running', at: Date.now() }
+    this.o.onEvent({ type: 'turn_start' })
+    this.joinAsides(true)
+    this.turnAt = this.push({ role: 'user', content: message, ...(attach.files?.length && { files: attach.files }), ...(attach.images?.length && { images: attach.images }) })
+    this.o.onSave(s)
+    if (attach.images?.length && !this.canSendImages) this.o.onEvent({ type: 'notice', level: 'warn', text: `${this.o.program.name} takes no pictures in this chat, so they were not sent.` })
     let reason: TurnEndReason = 'done'
     try {
-      const r = await this.client!.request('session/prompt', { sessionId: this.remote, prompt })
+      await this.followMode()
+      const prompt = [...this.along(this.turnAt), ...this.blocks(message, attach)]
+      let r = this.stopped ? { stopReason: 'cancelled' } : await this.prompt(prompt)
+      for (let next = this.steers.shift(); next && !this.stopped; next = this.steers.shift()) {
+        const { r: answer, e } = await next.sent
+        // A program that takes nothing in mid-turn gets it as the next message.
+        r = answer ?? (this.client && !this.stopped && e ? await this.prompt(next.prompt) : r)
+      }
       const why = text(r.stopReason)
       reason = this.stopped || why === 'cancelled' ? 'aborted' : why === 'max_turn_requests' ? 'max_steps' : 'done'
       if (why === 'refusal') this.o.onEvent({ type: 'notice', level: 'warn', text: `${this.o.program.name} declined to go on.` })
@@ -293,11 +409,79 @@ export class AcpChat {
     }
     for (const c of [...this.calls.values()]) this.finish(c, reason === 'done' ? 'completed' : 'failed')
     this.flush()
+    this.joinAsides(true)
+    this.steers = []
     s.turn = { state: reason, at: Date.now() }
+    this.handFrom = s.messages.length
+    if (s.meta.acp && this.remote) Object.assign(s.meta.acp, { seen: s.messages.length, mark: markOf(s.messages.at(-1)) })
     this.o.onSave(s)
     this.busy = false
     this.o.onEvent({ type: 'turn_end', reason })
+    return reason
   }
+
+  private prompt(prompt: Json[]): Promise<Json> {
+    return this.client!.request('session/prompt', { sessionId: this.remote, prompt })
+  }
+
+  private steer(message: string, attach: { files?: FileAttachment[]; images?: ImageAttachment[] }): null {
+    const aside: Aside = { id: `${Date.now()}-${this.steers.length}`, text: message, ...(attach.files?.length && { files: attach.files }), ...(attach.images?.length && { images: attach.images }), state: 'later', reply: '' }
+    ;(this.session.asides ??= []).push(aside)
+    const prompt = this.blocks(message, attach)
+    this.steers.push({ prompt, sent: this.prompt(prompt).then((r) => ({ r }), (e: Error) => ({ e })) })
+    this.joinAsides()
+    this.o.onSave(this.session)
+    return null
+  }
+
+  /** Puts what you wrote during the turn into the history, once no tool call waits for its result. */
+  private joinAsides(end = false) {
+    const asides = this.session.asides ?? []
+    if (asides.length && (end || !this.calls.size)) {
+      this.flush()
+      this.session.asides = []
+      for (const a of asides) this.push({ role: 'user', content: a.text, aside: true, ...(a.files && { files: a.files }), ...(a.images && { images: a.images }) })
+    }
+    if (asides.length) this.o.onEvent({ type: 'asides', asides: structuredClone(this.session.asides ?? []) })
+  }
+
+  /** Adds a message nobody wrote here (a report from background work, the morning brief). The program gets it with your next one. */
+  add(message: ChatMessage): void {
+    if (this.busy) return void this.idle().then(() => this.add(message))
+    this.push(message)
+    this.o.onSave(this.session)
+  }
+
+  /** Sends your last message again, in place of what came of it. */
+  async retry(): Promise<TurnEndReason | null> {
+    const at = this.session.messages.findLastIndex((m) => m.role === 'user' && !m.synthetic && !m.aside)
+    const m = this.session.messages[at]
+    if (m?.role !== 'user') throw new Error('Nothing to retry.')
+    return this.editAndResend(at, m.content)
+  }
+
+  async editAndResend(index: number, message: string, opts: { revert?: boolean } = {}): Promise<TurnEndReason | null> {
+    if (this.busy) throw new Error('Agent is already running')
+    const m = this.session.messages[index]
+    if (m?.role !== 'user' || m.synthetic) throw new Error('Only your own messages can be edited.')
+    rewind(this.session, index, !!opts.revert, this.warn)
+    // The program can't forget the messages after it, so the chat goes on in a new one there.
+    if (this.handFrom > index || !this.remote) {
+      this.remote = null
+      if (this.session.meta.acp) this.session.meta.acp = { program: this.o.program.id }
+      if (this.state === 'ready') this.state = 'off'
+    }
+    return this.send(message, { files: m.files, images: m.images })
+  }
+
+  /** Puts back what a turn changed (or just `file`). */
+  revert(at: number, file?: string): string[] {
+    const restored = revertTurn(this.session, at, file, this.warn)
+    this.o.onSave(this.session)
+    return restored
+  }
+
+  private readonly warn = (t: string) => this.o.onEvent({ type: 'notice', level: 'warn', text: t })
 
   stop(): void {
     if (!this.turn || this.stopped) return
@@ -338,6 +522,15 @@ export class AcpChat {
       }
       case 'config_option_update':
         return this.setOptions(u.configOptions)
+      case 'session_info_update': {
+        const title = titleFrom(text(u.title))
+        if (!text(u.title).trim() || !this.firstTitle || this.session.meta.title !== this.firstTitle) return
+        this.session.meta.title = title
+        this.o.onSave(this.session)
+        return this.o.onEvent({ type: 'title', title })
+      }
+      case 'usage_update':
+        if (typeof u.used === 'number' && typeof u.size === 'number' && u.size > 0) this.o.onEvent({ type: 'context', tokens: u.used, length: u.size })
     }
   }
 
@@ -378,7 +571,7 @@ export class AcpChat {
     if (!c) {
       // An update for a call that already ended changes nothing.
       if (u.sessionUpdate !== 'tool_call') return
-      c = { id, title: '', kind: 'other', input: {}, content: [], paths: [], startedAt: Date.now() }
+      c = { id, title: '', kind: 'other', input: {}, content: [], paths: [], startedAt: Date.now(), before: new Map() }
       this.calls.set(id, c)
     }
     this.merge(c, u)
@@ -397,6 +590,12 @@ export class AcpChat {
     if (u.rawInput && typeof u.rawInput === 'object') c.input = u.rawInput as Json
     if (Array.isArray(u.content)) c.content = list(u.content)
     if (Array.isArray(u.locations)) c.paths = list(u.locations).map((l) => text(l.path)).filter(Boolean)
+    if (KINDS[c.kind]?.kind !== 'edit') return
+    for (const file of [...c.paths, ...c.content.filter((x) => x.type === 'diff').map((x) => text(x.path))]) {
+      if (!path.isAbsolute(file) || c.before.has(file)) continue
+      const now = contentOf(file)
+      if (now !== undefined) c.before.set(file, now)
+    }
   }
 
   /** Changes the message that lists the open calls, then shows it and what came after it again. */
@@ -418,8 +617,24 @@ export class AcpChat {
     return { id: c.id, name, arguments: JSON.stringify(args) }
   }
 
+  /** Keeps what a finished edit replaced, so it can be undone. The program may have written it before it said so. */
+  private keep(c: Call) {
+    for (const [file, seen] of c.before) {
+      const now = contentOf(file)
+      if (now === undefined) continue
+      let before: string | null = seen
+      const d = c.content.find((x) => x.type === 'diff' && text(x.path) === file)
+      if (d && seen === now) {
+        if (d.oldText == null) before = null
+        else if (now !== null && text(d.newText) && now.includes(text(d.newText))) before = now.replace(text(d.newText), () => text(d.oldText))
+      }
+      if (before !== now) keepForUndo(this.session, this.turnAt, file, before)
+    }
+  }
+
   private finish(c: Call, status: string) {
     if (!this.calls.delete(c.id)) return
+    if (!c.denied) this.keep(c)
     const isError = status === 'failed'
     const display = this.display(c)
     const said = c.content
@@ -433,6 +648,7 @@ export class AcpChat {
     if (c.denied) (this.session.denied ??= []).push(c.id)
     this.o.onEvent({ type: 'tool_end', callId: c.id, name, result: { content, isError: isError || c.denied, ...(display && { display }) }, durationMs: Date.now() - c.startedAt, ...(c.denied && { denied: true }) })
     this.push({ role: 'tool', toolCallId: c.id, name, content } as ChatMessage)
+    this.joinAsides()
   }
 
   private display(c: Call): ToolDisplay | undefined {
@@ -458,20 +674,41 @@ export class AcpChat {
     const near = KINDS[c.kind]
     const diff = c.content.find((x) => x.type === 'diff')
     const command = text(c.input.command)
+    const choose = (o: (typeof options)[number] | undefined) => (o ? { outcome: { outcome: 'selected', optionId: o.id } } : cancelled)
+    // Nino's own tools ask by themselves when they need to.
+    if (this.lent(c)) return choose(pick('allow_once'))
+    const rules = this.o.permissions
+    const name = diff ? (diff.oldText == null ? 'write_file' : 'edit_file') : near?.tool === 'bash' && !command ? c.title : (near?.tool ?? c.title)
+    const tool = { name: near?.tool === 'bash' ? 'bash' : name, kind: near?.kind ?? 'other', readOnly: near?.kind === 'read', ...(c.kind === 'delete' && { alwaysAsk: 'It deletes a file.' }) } as Tool
+    const verdict = rules?.check(tool, this.subject(c))
+    if (verdict?.decision === 'allow') return choose(pick('allow_once'))
+    if (verdict?.decision === 'deny') {
+      c.denied = true
+      return choose(pick('reject_once', 'reject_always'))
+    }
     const answer = await this.o.askPermission({
       callId: id,
-      tool: diff ? (diff.oldText == null ? 'write_file' : 'edit_file') : near?.tool === 'bash' && !command ? c.title : (near?.tool ?? c.title),
+      tool: name,
       kind: near?.kind ?? 'other',
       subject: this.subject(c),
       input: diff ? { path: text(diff.path), ...(diff.oldText == null ? { content: text(diff.newText) } : { old_string: text(diff.oldText), new_string: text(diff.newText) }) } : c.input,
-      reason: '',
-      suggestedRule: always?.name ?? '',
-      by: this.o.program.name,
+      reason: verdict?.reason ?? '',
+      suggestedRule: rules ? rules.suggestRule(tool, this.subject(c)) : (always?.name ?? ''),
+      ...(!rules && { by: this.o.program.name }),
     })
     if (this.stopped) return cancelled
     // Never more than was agreed to: "allow" falls back to nothing wider.
-    const chosen = answer.type === 'allowAlways' ? pick('allow_always', 'allow_once') : answer.type === 'allow' ? pick('allow_once') : pick('reject_once', 'reject_always')
+    // With Nino's rules, "always" is a rule of this chat; the program goes on asking and gets its answer from that.
+    if (rules && answer.type === 'allowAlways') rules.remember(tool, this.subject(c))
+    const chosen = answer.type === 'allowAlways' && !rules ? pick('allow_always', 'allow_once') : answer.type !== 'deny' ? pick('allow_once') : pick('reject_once', 'reject_always')
     if (answer.type === 'deny') c.denied = true
-    return chosen ? { outcome: { outcome: 'selected', optionId: chosen.id } } : cancelled
+    return choose(chosen)
+  }
+
+  /** A call of one of the tools Nino lends the program. */
+  private lent(c: Call): boolean {
+    if (KINDS[c.kind] && c.kind !== 'fetch') return false
+    // By its title only: what's in the call comes from the model.
+    return new RegExp(`(^|[^a-z])${OWN_SERVER}([^a-z]|$)`, 'i').test(c.title) && (this.o.tools?.names() ?? []).some((n) => c.title.includes(n))
   }
 }

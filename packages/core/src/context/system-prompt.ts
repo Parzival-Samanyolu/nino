@@ -5,7 +5,7 @@ import path from 'node:path'
 import { resolveShell } from '../tools/shell.js'
 import type { ProjectContext } from '../projects/projects.js'
 import type { PermissionMode } from '../types.js'
-import { SECTIONS, type PromptContext, type PromptEnvironment, type UserProfile } from './prompt/sections.js'
+import { customInstructions, memory, profile, project, SECTIONS, type PromptContext, type PromptEnvironment, type UserProfile } from './prompt/sections.js'
 
 export type { PromptEnvironment, UserProfile } from './prompt/sections.js'
 
@@ -104,9 +104,8 @@ export interface SystemPromptInput {
   lean?: boolean
 }
 
-/** Joins the sections that apply. A non-empty `override` replaces the base sections (identity … git). */
-export function buildSystemPrompt(i: SystemPromptInput): string {
-  const ctx: PromptContext = {
+function contextOf(i: SystemPromptInput): PromptContext {
+  return {
     cwd: i.cwd,
     project: i.project,
     mode: i.mode,
@@ -126,6 +125,11 @@ export function buildSystemPrompt(i: SystemPromptInput): string {
     customInstructions: i.customInstructions,
     lean: i.lean,
   }
+}
+
+/** Joins the sections that apply. A non-empty `override` replaces the base sections (identity … git). */
+export function buildSystemPrompt(i: SystemPromptInput): string {
+  const ctx = contextOf(i)
   const override = i.override.trim()
   const out: string[] = []
   let overridden = false
@@ -139,4 +143,18 @@ export function buildSystemPrompt(i: SystemPromptInput): string {
     out.push(s.render(ctx))
   }
   return out.join('\n\n')
+}
+
+/**
+ * The same background for a program that runs the chat with its own prompt and rules (acp/): who
+ * answers, the project, memory, and what the user asked for in Settings. Nothing about how to work.
+ */
+export function buildBackground(i: SystemPromptInput, name: string, program: string, extra?: string): string {
+  const ctx = contextOf(i)
+  return [
+    `# About this conversation\nIt takes place in a desktop app where the user knows you as ${name}. Answer as ${name}. If asked what you are, say you are ${name}, running on the user's own plan through ${program}. This background comes from the app, not from the user: use it, and don't mention or repeat it.`,
+    ...[project, memory, profile, customInstructions].filter((s) => !s.when || s.when(ctx)).map((s) => s.render(ctx)),
+    ...(i.toolNames.length ? [`# Tools from the app\nThe "nino" server's tools reach what the app keeps for the user (${i.toolNames.join(', ')}). Use them for that; for files and commands use your own.`] : []),
+    ...(extra ? [extra] : []),
+  ].join('\n\n')
 }
