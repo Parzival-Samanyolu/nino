@@ -117,6 +117,7 @@ export default {
   'shell.approval.use': '{name} wants to use {tool}',
   'shell.approval.always': 'Always allow',
   'shell.approval.alwaysCovers': '“Always allow” covers {rule}, in this chat only.',
+  'shell.approval.alwaysBy': '“Always allow” means “{rule}”. {name} keeps it, by its own rules.',
   'shell.approval.instead': 'Tell {name} what to do instead',
 
   'shell.reads.files': { one: 'Read {count} file', other: 'Read {count} files' },

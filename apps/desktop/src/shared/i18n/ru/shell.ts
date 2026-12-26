@@ -117,6 +117,7 @@ export default {
   'shell.approval.use': '{name} хочет использовать {tool}',
   'shell.approval.always': 'Разрешать всегда',
   'shell.approval.alwaysCovers': '«Разрешать всегда» действует на {rule} и только в этом чате.',
+  'shell.approval.alwaysBy': '«Всегда разрешать» означает «{rule}». Это правило хранит {name}.',
   'shell.approval.instead': 'Написать {name}, что сделать вместо этого',
 
   'shell.reads.files': { one: 'Прочитан {count} файл', few: 'Прочитано {count} файла', many: 'Прочитано {count} файлов', other: 'Прочитано {count} файла' },

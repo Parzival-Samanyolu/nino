@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { AppState, ModelInfo, ModelRef, Settings } from '../../../shared/ipc'
+import type { AppState, ModelInfo, ModelRef, ProgramInfo, Settings } from '../../../shared/ipc'
 import { displayName, matchesQuery, passesFilters, sortModels } from '@harness/core/catalog'
 import { api } from '../lib/api'
 import { perMillion, tokens } from '../lib/format'
@@ -16,11 +16,13 @@ interface Props {
   /** When set, the picker returns a choice instead of switching the session model. */
   onPick?: (ref: ModelRef) => void
   title?: string
+  /** Opens Settings at the plans, for a program that isn't on this computer yet. */
+  onPlans?: () => void
 }
 
 type Sort = Settings['models']['picker']['sort']
 type Section = 'current' | 'fav' | 'recent' | 'all'
-type Row = { header: string; providerId?: string; shown?: number; total?: number; collapsed?: boolean } | { model: ModelInfo; section: Section }
+type Row = { header: string; providerId?: string; shown?: number; total?: number; collapsed?: boolean } | { model: ModelInfo; section: Section } | { program: ProgramInfo }
 
 const key = (r: ModelRef) => `${r.providerId}:${r.modelId}`
 const refOf = (m: ModelInfo): ModelRef => ({ providerId: m.providerId, modelId: m.id })
@@ -40,7 +42,7 @@ function price(m: ModelInfo, free: string): string {
   return `${perMillion(m.pricing.prompt, free)} / ${perMillion(m.pricing.completion, free)}`
 }
 
-export function ModelPicker({ app, onClose, onState, onError, onPick, title }: Props) {
+export function ModelPicker({ app, onClose, onState, onError, onPick, title, onPlans }: Props) {
   const { t, lang } = useT()
   const [q, setQ] = useState('')
   const [models, setModels] = useState<Record<string, ModelInfo[]>>({})
@@ -55,7 +57,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
   const providers = app.settings.providers.filter((p) => app.ready[p.id])
   const favorites = app.settings.models.favorites.filter((r) => app.ready[r.providerId])
   const recent = app.settings.models.recent.filter((r) => app.ready[r.providerId])
-  const current = onPick ? undefined : app.session?.meta.model
+  const current = onPick || app.external ? undefined : app.session?.meta.model
   const favSet = new Set(favorites.map(key))
 
   const savePicker = (patch: Partial<typeof picker>) =>
@@ -100,6 +102,9 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
     if (current) pin(t('chat.picker.current'), 'current', [find(current)])
     pin(t('chat.picker.favorites'), 'fav', favorites.map(find))
     if (!terms.length) pin(t('chat.picker.recent'), 'recent', recent.slice(0, 5).map(find))
+    // Plans run in their maker's own program, so they start a chat and can't be picked as a model elsewhere.
+    const plans = onPick ? [] : app.programs.filter((p) => terms.every((x) => `gemini plan ${p.name} ${p.maker}`.toLowerCase().includes(x)))
+    if (plans.length) out.push({ header: t('chat.picker.plans') }, ...plans.map((program) => ({ program })))
     for (const p of providers) {
       const all = models[p.id] ?? []
       const priced = all.some((m) => m.pricing)
@@ -112,13 +117,19 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
       if (!collapsed) shown.forEach((m) => out.push({ model: m, section: 'all' }))
     }
     return out
-  }, [q, models, favorites, recent, picker, current?.providerId, current?.modelId, loading, errors, t])
+  }, [q, models, favorites, recent, picker, current?.providerId, current?.modelId, loading, errors, app.programs, t])
 
-  const selectable = rows.filter((r): r is Extract<Row, { model: ModelInfo }> => 'model' in r)
+  const selectable = rows.filter((r): r is Exclude<Row, { header: string }> => !('header' in r))
   const noMatches = q.trim() !== '' && selectable.length === 0
   const optionId = (i: number) => `model-opt-${i}`
 
-  const choose = (m: ModelInfo) => {
+  const choose = (r: Exclude<Row, { header: string }>) => {
+    if ('program' in r) {
+      if (r.program.found) api.external.start(r.program.id).then(onState, onError)
+      else onPlans?.()
+      return onClose()
+    }
+    const m = r.model
     const ref = refOf(m)
     if (onPick) onPick(ref)
     else api.agent.setModel(ref).then(onState, onError)
@@ -141,8 +152,12 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
       onClose()
     } else if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(s + 1, selectable.length - 1)))
     else if (e.key === 'ArrowUp') (e.preventDefault(), setSel((s) => Math.max(s - 1, 0)))
-    else if (e.key === 'Enter' && e.target === input.current && selectable[sel]) choose(selectable[sel].model)
-    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd' && selectable[sel]) (e.preventDefault(), toggleFav(selectable[sel].model))
+    else if (e.key === 'Enter' && e.target === input.current && selectable[sel]) choose(selectable[sel])
+    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd' && selectable[sel]) {
+      e.preventDefault()
+      const r = selectable[sel]
+      if ('model' in r) toggleFav(r.model)
+    }
     else if (e.key === 'Tab') {
       // Keep focus inside the dialog.
       const f = [...(dialog.current?.querySelectorAll<HTMLElement>('input, select, button:not([disabled])') ?? [])]
@@ -241,9 +256,25 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
                 </div>
               )
             }
-            const m = r.model
             idx++
             const my = idx
+            if ('program' in r) {
+              const p = r.program
+              const isCur = app.external?.program === p.id
+              return (
+                <div key={`p:${p.id}`} id={optionId(my)} role="option" aria-selected={my === sel} className={`picker-row plan ${my === sel ? 'sel' : ''} ${isCur ? 'cur' : ''}`} onMouseEnter={() => setSel(my)} onClick={() => choose(r)}>
+                  <span />
+                  <span className="picker-logo">
+                    <ProviderLogo id={p.id} name={p.name} size={20} />
+                  </span>
+                  <span className="picker-name" data-current={isCur ? t('chat.picker.currentMark') : undefined}>
+                    {t('settings.plans.gemini')} <span className="muted picker-id">{t('chat.picker.through', { maker: p.maker, name: p.name })}</span>
+                  </span>
+                  <span className="muted picker-plan-act">{t(p.found ? 'bots.sidebar.newChat' : 'chat.picker.setUp')}</span>
+                </div>
+              )
+            }
+            const m = r.model
             const isFav = favSet.has(key(refOf(m)))
             const isCur = current && current.providerId === m.providerId && current.modelId === m.id
             return (
@@ -254,7 +285,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title }: P
                 aria-selected={my === sel}
                 className={`picker-row ${my === sel ? 'sel' : ''} ${isCur ? 'cur' : ''}`}
                 onMouseEnter={() => setSel(my)}
-                onClick={() => choose(m)}
+                onClick={() => choose(r)}
               >
                 <button
                   className={`star ${isFav ? 'on' : ''}`}

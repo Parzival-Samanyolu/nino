@@ -20,6 +20,8 @@ afterEach(() => {
 
 function open(answer: (r: PermissionRequest) => PermissionAnswer | Promise<PermissionAnswer> = () => ({ type: 'allow' }), session: Session = newSession(dir, { providerId: 'antigravity', modelId: '' }), find: () => string | null = () => file) {
   const events: AgentEvent[] = []
+  /** Whether the chat counted as running at each event. */
+  const running: [string, boolean][] = []
   const asked: PermissionRequest[] = []
   // What the window would hold after these events (App's reducer).
   const shown: Session['messages'] = [...session.messages]
@@ -27,13 +29,14 @@ function open(answer: (r: PermissionRequest) => PermissionAnswer | Promise<Permi
     session, program, find, version: 'test',
     onEvent: (e) => {
       events.push(e)
+      running.push([e.type, chat.running])
       if (e.type === 'message') shown.splice(e.index, shown.length, e.message)
     },
     onSave: () => {}, onView: () => {},
     askPermission: async (r) => (asked.push(r), answer(r)),
   })
   chats.push(chat)
-  return { chat, session, events, asked, shown }
+  return { chat, session, events, asked, shown, running }
 }
 const kinds = (s: Session) => s.messages.map((m) => (m.role === 'assistant' ? `assistant:${(m.toolCalls ?? []).map((c) => c.name).join('+')}` : m.role))
 
@@ -53,6 +56,13 @@ describe('a chat run by another program (ACP)', () => {
     expect(asked[0]).toMatchObject({ by: 'Antigravity', tool: 'edit_file', subject: 'page.html', suggestedRule: 'Always allow edits in this folder', input: { new_string: '<button>Save</button>\n' } })
     expect(events.at(-1)).toEqual({ type: 'turn_end', reason: 'done' })
     expect(session.meta).toMatchObject({ title: 'Fix the button', acp: { program: 'antigravity' }, model: { providerId: 'antigravity', modelId: 'gemini-3-pro' } })
+  })
+
+  it('counts as running from its first event until its last', async () => {
+    const { chat, running } = open()
+    await chat.send('echo')
+    expect(running.at(-1)).toEqual(['turn_end', false])
+    expect(running.slice(0, -1).every(([, on]) => on)).toBe(true)
   })
 
   it('answers approvals with exactly what you chose', async () => {

@@ -9,7 +9,8 @@ import { KEY_LINKS, SecretInput, type PageProps } from '../common'
 import { rich } from '../../../lib/rich'
 import { StatusDot } from './parts'
 import { errorText as clean } from '../../../lib/errors'
-import { ChatGptConnect } from '../../ChatGpt'
+import { CHATGPT_PROVIDER_ID, ChatGptConnect } from '../../ChatGpt'
+import { ProgramRow } from '../../Programs'
 import { SYNAPSE_PROVIDER_ID, SYNAPSE_SITE } from '@harness/core/synapse'
 
 type Provider = Settings['providers'][number]
@@ -41,7 +42,41 @@ const countText = (t: T, n: number | string | undefined) => (n === undefined ? t
 
 // ---------------------------------------------------------------- Accounts
 
-export function AccountsPage({ app, save, onState, onError, go }: PageProps) {
+/** Plans you already pay for: signing in with ChatGPT, and the makers' own programs that Nino can show. */
+function Plans({ app, onState, onError, close }: Pick<PageProps, 'app' | 'onState' | 'onError' | 'close'>) {
+  const { t } = useT()
+  const chatgpt = app.settings.providers.find((p) => p.id === CHATGPT_PROVIDER_ID)
+  return (
+    <Section title={t('settings.plans.title')} description={t('settings.plans.desc')}>
+      <ul className="account-list">
+        {chatgpt && (
+          <li className="account">
+            <ProviderLogo id="openai" name={chatgpt.name} size={22} />
+            <div className="account-text">
+              <b>{t('settings.plans.chatgpt')}</b>
+              <span className="muted small">{t('settings.plans.chatgptHint')}</span>
+            </div>
+            <ChatGptConnect app={app} onState={onState} onError={onError} />
+          </li>
+        )}
+        {app.programs.map((p) => (
+          <ProgramRow key={p.id} app={app} program={p} onState={onState} onError={onError} onStarted={close} />
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
+export function AccountsPage(props: PageProps) {
+  return (
+    <>
+      <Plans {...props} />
+      <Connected {...props} />
+    </>
+  )
+}
+
+function Connected({ app, save, onState, onError, go }: PageProps) {
   const { t } = useT()
   const connected = app.settings.providers.filter((p) => app.ready[p.id])
   const counts = useModelCounts(connected.map((p) => p.id))
@@ -76,7 +111,7 @@ export function AccountsPage({ app, save, onState, onError, go }: PageProps) {
       </Section>
     )
   return (
-    <Section>
+    <Section title={t('settings.plans.connected')}>
       <ul className="account-list">
         {connected.map((p) => (
           <li key={p.id} className="account">
@@ -183,6 +218,11 @@ function ProviderKeyRow({ p, index, app, save, onState, onError }: { p: Provider
           {!builtin && <span className="badge">{t('settings.providers.custom')}</span>}
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} className="muted" />
         </button>
+        {!plan && KEY_LINKS[p.id] && (
+          <button className="link small key-get" aria-label={t('settings.providers.getKeyFor', { name: p.name })} onClick={() => api.app.openExternal(KEY_LINKS[p.id])}>
+            {t('settings.providers.getKey')}
+          </button>
+        )}
         {plan ? (
           <ChatGptConnect app={app} onState={onState} onError={onError} />
         ) : p.requiresKey && multi ? (
@@ -222,11 +262,6 @@ function ProviderKeyRow({ p, index, app, save, onState, onError }: { p: Provider
               <button className="btn" disabled={!ready || test === 'running'} onClick={runTest}>
                 {test === 'running' ? t('settings.providers.testing') : t('settings.providers.testConnection')}
               </button>
-              {!plan && KEY_LINKS[p.id] && (
-                <button className="link small" onClick={() => api.app.openExternal(KEY_LINKS[p.id])}>
-                  {t('settings.providers.getKey')}
-                </button>
-              )}
               {hasKey && !multi && !plan && (
                 <button className="link danger small" onClick={() => api.keys.set(p.id, null).then(onState, onError)}>
                   {t('settings.providers.removeKey')}

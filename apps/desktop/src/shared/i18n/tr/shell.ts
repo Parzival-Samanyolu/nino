@@ -117,6 +117,7 @@ export default {
   'shell.approval.use': '{name} şu aracı kullanmak istiyor: {tool}',
   'shell.approval.always': 'Her zaman izin ver',
   'shell.approval.alwaysCovers': '“Her zaman izin ver” yalnızca bu sohbette {rule} için geçerlidir.',
+  'shell.approval.alwaysBy': '“Her zaman izin ver” “{rule}” demektir. Bunu kendi kurallarıyla {name} saklar.',
   'shell.approval.instead': '{name} için başka bir yol yaz',
 
   'shell.reads.files': { one: '{count} dosya okundu', other: '{count} dosya okundu' },

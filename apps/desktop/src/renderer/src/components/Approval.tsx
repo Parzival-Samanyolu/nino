@@ -35,7 +35,9 @@ export function Approval({ request, who, onAnswer }: Props) {
   const oneTime = !request.suggestedRule
   const bash = request.tool === 'bash'
   // A helper's card already names him and his job.
-  const why = request.callId.includes('/') ? request.reason.replace(/^Subagent ".*?": /s, '') : request.reason
+  /** Another program asks, by its own rules (`request.by`); its maker keeps what you always allow. */
+  const by = request.by
+  const why = !by && request.callId.includes('/') ? request.reason.replace(/^Subagent ".*?": /s, '') : request.reason
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && e.shiftKey && !oneTime) {
@@ -68,8 +70,8 @@ export function Approval({ request, who, onAnswer }: Props) {
       {!PLAIN.has(why) && <p className="approval-why">{why}</p>}
       {!bash && <Preview tool={request.tool} input={input} subject={request.subject} />}
       <div className="approval-foot muted small">
-        {!oneTime && <span>{rich(t('shell.approval.alwaysCovers'), { rule: <code>{request.suggestedRule}</code> })}</span>}
-        {!noting && (
+        {!oneTime && <span>{by ? t('shell.approval.alwaysBy', { name: by, rule: request.suggestedRule }) : rich(t('shell.approval.alwaysCovers'), { rule: <code>{request.suggestedRule}</code> })}</span>}
+        {!noting && !by && (
           <button className="link small" onClick={() => setNoting(true)}>
             {t('shell.approval.instead', { name: who })}
           </button>

@@ -111,6 +111,8 @@ export default {
   'main.error.providerGone': 'The provider “{id}” no longer exists. Pick another model (⌘/Ctrl+K).',
   'main.error.providerOff': '{name} is turned off. Turn it on in Settings › Models › API keys, or pick another model.',
   'main.error.needsKey': '{name} needs an API key. Add one in Settings › Models › API keys.',
+  'main.error.signInFirst': 'Sign in to {name} first. The button is in the chat.',
+  'main.error.programNotReady': '{name} did not start, so nothing was sent. The chat says why.',
   'main.error.tooManyAttachments': { one: 'Attach up to {count} file at a time.', other: 'Attach up to {count} files at a time.' },
   'main.error.imageType': 'Choose a PNG, JPEG, GIF or WebP image.',
   'main.error.imageSize': 'Choose an image under 1 MB.',

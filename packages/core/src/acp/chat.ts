@@ -98,6 +98,8 @@ export class AcpChat {
   private replaying = false
 
   private turn: Promise<void> | null = null
+  /** True from the turn's first event until just before its last, so whoever hears them sees the right state. */
+  private busy = false
   private stopped = false
   private pendingText = ''
   private pendingThought = ''
@@ -110,7 +112,7 @@ export class AcpChat {
   }
 
   get running(): boolean {
-    return !!this.turn
+    return this.busy
   }
 
   view(): AcpView {
@@ -255,6 +257,7 @@ export class AcpChat {
       this.stop()
       await this.turn
     }
+    this.busy = true
     this.turn = this.run(message, attachments).finally(() => (this.turn = null))
     await this.turn
   }
@@ -292,6 +295,7 @@ export class AcpChat {
     this.flush()
     s.turn = { state: reason, at: Date.now() }
     this.o.onSave(s)
+    this.busy = false
     this.o.onEvent({ type: 'turn_end', reason })
   }
 

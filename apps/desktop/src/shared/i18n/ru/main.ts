@@ -109,6 +109,8 @@ export default {
   'main.error.providerGone': 'Провайдера «{id}» больше нет. Выберите другую модель (⌘/Ctrl+K).',
   'main.error.providerOff': 'Провайдер {name} выключен. Включите его в разделе Настройки › Модели › API-ключи или выберите другую модель.',
   'main.error.needsKey': 'Для {name} нужен API-ключ. Добавьте его в разделе Настройки › Модели › API-ключи.',
+  'main.error.signInFirst': 'Сначала войдите в {name}. Кнопка есть в чате.',
+  'main.error.programNotReady': '{name} не запустился, поэтому ничего не отправлено. Причина указана в чате.',
   'main.error.tooManyAttachments': {
     one: 'За раз можно прикрепить не больше {count} файла.',
     few: 'За раз можно прикрепить не больше {count} файлов.',

@@ -5,6 +5,7 @@ export type { Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState }
 export type AutomationRunView = AutomationRun
 export type MailDraftView = MailDraft
 import type {
+  AcpView,
   AgentEvent,
   ChatMessage,
   Checkpoint,
@@ -35,6 +36,7 @@ import type {
 } from '@harness/core'
 
 export type {
+  AcpView,
   ImportReport,
   UndoneTurn,
   IMessageStatus,
@@ -415,6 +417,18 @@ export interface ProjectView extends Project {
   memory: string[]
 }
 
+/** A maker's own program that Nino can be the window for. */
+export interface ProgramInfo {
+  id: string
+  name: string
+  maker: string
+  installUrl: string
+  /** What you type in a terminal to run it. */
+  command: string
+  /** It is on this computer. */
+  found: boolean
+}
+
 export interface AppState {
   version: string
   platform: NodeJS.Platform
@@ -468,6 +482,10 @@ export interface AppState {
   running: boolean
   /** Every chat with a turn in progress, in any folder. */
   runningSessions: string[]
+  /** When another program runs the chat on screen: its state, sign-ins and settings. */
+  external: AcpView | null
+  /** The programs Nino can be the window for, found on this computer or not. */
+  programs: ProgramInfo[]
   /** Chats waiting for you to approve a tool or answer a question. */
   awaitingSessions: string[]
   /** Open ask_user questions, in every chat. */
@@ -727,6 +745,18 @@ export interface HarnessApi {
     undo(at?: number): Promise<UndoResult>
     /** Replaces an earlier message of the chat on screen and runs from there. */
     editMessage(index: number, text: string, revert: boolean): Promise<void>
+  }
+  /** Chats that another program runs, such as Google's Antigravity. */
+  external: {
+    /** A new chat run by the program, in the project on screen. */
+    start(programId: string): Promise<AppState>
+    /** Runs one of the program's own sign-ins, which open its maker's page in the browser. */
+    signIn(methodId: string): Promise<AppState>
+    setOption(id: string, value: string): Promise<AppState>
+    /** Tries to start the program of the chat on screen again. */
+    retry(): Promise<AppState>
+    /** Looks for the programs on this computer again. */
+    find(): Promise<AppState>
   }
   fs: {
     /** One directory of an open folder (folders first; ignored and noisy entries skipped). Refuses paths outside open folders. */

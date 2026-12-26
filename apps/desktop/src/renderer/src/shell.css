@@ -1947,3 +1947,29 @@ input.editable {
   padding-left: 18px;
   text-align: left;
 }
+
+/* Chats another program runs: who runs it, and what it needs first. */
+.program-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 460px;
+  margin: 24px auto;
+  text-align: center;
+}
+.program-card :is(p, h2) {
+  margin: 0;
+}
+.program-card .inline {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.picker-row.plan .picker-plan-act {
+  grid-column: 4 / -1;
+  text-align: right;
+}
+.key-get {
+  flex: none;
+  white-space: nowrap;
+}

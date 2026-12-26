@@ -18,6 +18,7 @@ import { AppIcon } from './icons'
 import { HELPER, HelperFace } from './Helper'
 import { Nino } from './Nino'
 import { Notices } from './Notices'
+import { ProgramCard } from './Programs'
 import { EDITION } from '../../../shared/edition'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
@@ -97,6 +98,8 @@ export function Chat(props: Props) {
 }
 
 function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry, onContinue, onRevert, onUndo, onEdit, onUndoMemory, onState, onError, onEditBot }: Props) {
+  /** Another program runs this chat: it keeps the history, so nothing here is edited or run again. */
+  const program = app.external && app.programs.find((p) => p.id === app.external!.program)
   const session = app.session
   // Memoized: a new object every render would re-render every message.
   const chatVoice = useMemo(() => speakerFor(app), [app.session?.meta.botId, app.settings.bots])
@@ -190,7 +193,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
 
   // In a bot chat, the bot's face and name start each of its replies (the first message after yours).
   const talking = app.running && !!live.streamText
-  const who = botOn ? bot.name : EDITION.name
+  const who = program ? program.name : botOn ? bot.name : EDITION.name
   const faces: Faces = !appearance.nino.show ? 'off' : appearance.nino.move ? 'move' : 'still'
   const speaker = () =>
     botOn ? (
@@ -201,7 +204,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
     ) : (
       <div className="nino-speaker" aria-hidden>
         {appearance.nino.show && <Nino size={42} />}
-        <span>{EDITION.name}</span>
+        <span>{who}</span>
       </div>
     )
   const startsReply = (i: number) => {
@@ -231,7 +234,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
             </button>
           </div>
         )}
-        {empty && !botOn && <EmptyChat app={app} project={app.projects.find((p) => p.id === app.projectId)?.name} />}
+        {empty && !botOn && !program && <EmptyChat app={app} project={app.projects.find((p) => p.id === app.projectId)?.name} />}
         {empty && botOn && (
           <div className="bot-intro">
             <BotAvatar app={app} bot={bot} size={72} mood="idle" />
@@ -263,7 +266,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
                 fresh={i >= oldCount}
                 message={m}
                 laterChanges={!app.running && !m.synthetic ? turns.changedFrom(i) : 0}
-                onEdit={app.running || m.synthetic ? undefined : onEdit}
+                onEdit={app.running || m.synthetic || program ? undefined : onEdit}
               />,
               bar,
             ]
@@ -302,7 +305,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         {approval && !owned(lastCalls, (session.messages[lastCalls] as AssistantMessageT | undefined)?.toolCalls) && (
           // Fallback: the tool card isn't rendered yet, so show the approval on its own.
           <div className="tool tool-awaiting asking">
-            <Approval key={approval.request.callId} request={approval.request} who={approval.request.callId.includes('/') ? HELPER.name : who} onAnswer={approval.onAnswer} />
+            <Approval key={approval.request.callId} request={approval.request} who={!program && approval.request.callId.includes('/') ? HELPER.name : who} onAnswer={approval.onAnswer} />
           </div>
         )}
         {app.running && !approval && !question && (
@@ -312,7 +315,8 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
           </>
         )}
         {session.todos.length > 0 && <Todos todos={session.todos} />}
-        <Notices app={app} live={live} onDismiss={onDismiss} onSettings={onSettings} onRetry={onRetry} onContinue={onContinue} onUndoMemory={onUndoMemory} />
+        {program && <ProgramCard app={app} program={program} view={app.external!} empty={empty} told={live.notices.some((n) => n.text === app.external!.error)} onState={onState} onError={onError} />}
+        <Notices app={app} live={live} onDismiss={onDismiss} onSettings={onSettings} onRetry={program ? undefined : onRetry} onContinue={program ? undefined : onContinue} onUndoMemory={onUndoMemory} />
       </div>
       {away && (approval || question) && (
         <div className="tool-jump">

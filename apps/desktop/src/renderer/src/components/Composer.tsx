@@ -13,6 +13,7 @@ import { activeBot } from '@harness/core/bots'
 import { useFormat, useT } from '../lib/i18n'
 import { AppIcon, type AppIconName } from './icons'
 import { Menu } from './Menu'
+import { ProgramControls, programName } from './Programs'
 
 type T = ReturnType<typeof useT>['t']
 
@@ -114,7 +115,9 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
     el.style.height = Math.min(el.scrollHeight, 280) + 'px'
   }, [text])
 
-  const slash = lobby === undefined ? /^\/(\S*)$/.exec(text) : null
+  /** Another program runs this chat: it has its own commands and settings. */
+  const ext = app.external
+  const slash = lobby === undefined && !ext ? /^\/(\S*)$/.exec(text) : null
   const matches = useMemo(
     () => (slash ? app.extensions.commands.filter((c) => c.name.startsWith(slash[1])).slice(0, 8) : []),
     [slash?.[1], app.extensions.commands],
@@ -220,7 +223,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
       return
     }
     // /undo answers even while a turn runs (it says to wait).
-    if (msg === '/undo' && !attachments.length) {
+    if (msg === '/undo' && !attachments.length && !ext) {
       setHistory((h) => [msg, ...h.filter((x) => x !== msg)].slice(0, 50))
       setHIdx(-1)
       setText('')
@@ -244,6 +247,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
     setHIdx(-1)
     setText('')
     // Built-in commands handled by the UI.
+    if (ext) return void api.agent.send(msg).catch((e) => (setText((cur) => cur || msg), onError(e)))
     // In a bot chat, /clear starts a new conversation with the same bot.
     if (msg === '/clear') return (bot ? api.bots.newThread(bot.id) : api.sessions.create()).then(onState, onError)
     if (msg === '/model') return onOpenPicker()
@@ -274,7 +278,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
       setSel(0)
       return
     }
-    if (e.key === 'Tab' && e.shiftKey && lobby === undefined) {
+    if (e.key === 'Tab' && e.shiftKey && lobby === undefined && !ext) {
       e.preventDefault()
       cycleMode()
       return
@@ -350,7 +354,9 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
                   : t('chat.composer.lobbyIdleUnnamed')
               : app.running
                 ? t('chat.composer.working')
-                : bot
+                : ext
+                  ? t('chat.composer.messageBot', { name: programName(app) })
+                  : bot
                   ? t('chat.composer.messageBot', { name: bot.name })
                   : (placeholder ?? t('chat.composer.placeholder'))
           }
@@ -363,7 +369,15 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
         />
         <div className="composer-bar">
           <div className="composer-tools">
-          {lobby === undefined && (
+          {ext && (
+            <>
+              <button className="icon-btn composer-plus" aria-label={t('chat.composer.attach')} title={t('chat.composer.attach')} onClick={pick}>
+                <AppIcon name="plus" />
+              </button>
+              <ProgramControls app={app} view={ext} onOpenPicker={onOpenPicker} onState={onState} onError={onError} />
+            </>
+          )}
+          {lobby === undefined && !ext && (
             <>
               <Menu
                 side="up"

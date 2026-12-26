@@ -634,7 +634,7 @@ export function App() {
           const cp = app.session.checkpoints.find((c) => c.at === undoAsk.at && Object.keys(c.files).length)
           return cp ? <UndoDialog key={`${undoAsk.sessionId}:${undoAsk.at}`} checkpoint={cp} cwd={app.session.meta.cwd} onCancel={() => setUndoAsk(null)} onConfirm={() => confirmUndo(cp.at)} /> : null
         })()}
-        {pickerOpen && <ModelPicker app={app} onClose={() => setPickerOpen(false)} onState={setState} onError={fail} />}
+        {pickerOpen && <ModelPicker app={app} onClose={() => setPickerOpen(false)} onState={setState} onError={fail} onPlans={() => openSettings('providers.accounts')} />}
         <ChatGptWelcome app={app} onState={setState} />
         {newProject && <NewProjectDialog onClose={() => setNewProject(false)} onState={setState} onError={fail} onMade={openProject} />}
         {lobbyDialog && <LobbyDialog key={lobbyDialog.lobbyId ?? 'new'} app={app} lobbyId={lobbyDialog.lobbyId} onClose={() => setLobbyDialog(null)} onState={setState} onError={fail} />}

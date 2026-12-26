@@ -117,6 +117,7 @@ export default {
   'shell.approval.use': '{name} bu aləti istifadə etmək istəyir: {tool}',
   'shell.approval.always': 'Həmişə icazə ver',
   'shell.approval.alwaysCovers': '“Həmişə icazə ver” yalnız bu söhbətdə {rule} üçün keçərlidir.',
+  'shell.approval.alwaysBy': '“Həmişə icazə ver” “{rule}” deməkdir. Onu öz qaydaları ilə {name} saxlayır.',
   'shell.approval.instead': '{name} üçün başqa göstəriş yaz',
 
   'shell.reads.files': { one: '{count} fayl oxundu', other: '{count} fayl oxundu' },

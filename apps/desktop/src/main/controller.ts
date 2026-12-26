@@ -46,6 +46,10 @@ import {
   latestBotThread,
   shownBots,
   LobbyChat,
+  ACP_PROGRAMS,
+  AcpChat,
+  acpProgram,
+  findProgram,
   lobbyBots,
   lobbySpeakers,
   shownLobbies,
@@ -170,7 +174,7 @@ import {
   computeStats,
 } from '@harness/core'
 import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@harness/core/synapse'
-import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView } from '../shared/ipc'
+import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView } from '../shared/ipc'
 import { LocalModels } from './local-models'
 import { AppError, systemLanguages, tm } from './i18n'
 import { log } from './logger'
@@ -279,6 +283,8 @@ export class AppController {
   private unreadBots = new Set<string>()
   /** Open lobby transcripts by session id; they keep talking while another chat is on screen. */
   private lobbies = new Map<string, LobbyChat>()
+  /** Open chats that another program runs, by session id. */
+  private externals = new Map<string, AcpChat>()
   /** Lobbies whose bots said something while another chat was on screen. */
   private unreadLobbies = new Set<string>()
   /** For share info's `app.session`: when the app started and which chats got a message since. */
@@ -493,6 +499,16 @@ export class AppController {
     return (this.activeId && this.lobbies.get(this.activeId)) || null
   }
 
+  /** The chat another program runs (acp/chat.ts), if the one on screen is one. */
+  private get external(): AcpChat | null {
+    return (this.activeId && this.externals.get(this.activeId)) || null
+  }
+
+  /** The chat on screen, whoever runs it. */
+  private get shown(): Session | undefined {
+    return (this.agent ?? this.lobby ?? this.external)?.session
+  }
+
   // ---------- settings ----------
 
   private loadSettings(): Settings {
@@ -587,7 +603,7 @@ export class AppController {
   pruneSessions(now = Date.now()): number {
     const days = this.settings.sessions.retentionDays
     if (!days) return 0
-    const gone = this.store.prune(now - days * DAY_MS, (id) => this.agents.has(id) || this.lobbies.has(id) || this.awaiting(id))
+    const gone = this.store.prune(now - days * DAY_MS, (id) => this.agents.has(id) || this.lobbies.has(id) || this.externals.has(id) || this.awaiting(id))
     for (const id of gone) this.index?.delete(id)
     if (gone.length) this.pushState()
     return gone.length
@@ -1115,6 +1131,7 @@ export class AppController {
     this.terminals.dispose()
     for (const r of this.agents.values()) r.agent.stop()
     for (const l of this.lobbies.values()) l.stop()
+    for (const x of this.externals.values()) x.dispose()
     const deadline = Date.now() + 1500
     while ([...this.agents.values()].some((r) => r.agent.running) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50))
     for (const r of this.agents.values()) r.agent.dispose()
@@ -1722,7 +1739,7 @@ export class AppController {
     }
     // Chats found by their folder until now are tied to the project first.
     for (const m of this.sessionMetas()) if (!m.projectId && this.projectOf(m)?.id === id) this.fileChat(m.id, id)
-    for (const r of this.agents.values()) if (this.projectOf(r.agent.session.meta)?.id === id) r.agent.session.meta.projectId = id
+    for (const { session } of [...[...this.agents.values()].map((r) => r.agent), ...this.externals.values()]) if (this.projectOf(session.meta)?.id === id) session.meta.projectId = id
     const from = projectWorkDir(this.dataDir, p)
     const next = { ...p, folder }
     const to = projectWorkDir(this.dataDir, next)
@@ -1928,6 +1945,7 @@ export class AppController {
       r.agent.dispose()
       this.agents.delete(id)
     }
+    this.pruneExternals()
   }
 
   private awaiting(sessionId: string): boolean {
@@ -2053,10 +2071,12 @@ export class AppController {
 
   async openSession(id: string): Promise<AppState> {
     if (this.lobbies.has(id) || this.index?.get(id)?.lobbyId) return this.showLobby(id)
+    if (this.externals.has(id)) return this.showExternal(this.externals.get(id)!.session)
     if (!this.agents.has(id)) {
       const s = this.store.load(id)
       if (!s) throw new AppError('main.error.chatNotFound')
       if (s.meta.lobbyId) return this.showLobby(id, s)
+      if (acpProgram(s.meta.acp?.program)) return this.showExternal(s)
       this.activate(s)
     } else this.activate(this.agents.get(id)!.agent.session)
     // A chat in another folder switches folders (and that folder's extensions).
@@ -2148,7 +2168,7 @@ export class AppController {
 
   /** The project of the chat on screen. */
   private currentProject(): Project | undefined {
-    const meta = this.agent?.session.meta
+    const meta = this.shown?.meta
     return meta && !meta.lobbyId ? this.projectOf(meta) : undefined
   }
 
@@ -2164,6 +2184,8 @@ export class AppController {
     this.lobbies.delete(id)
     const r = this.agents.get(id)
     this.removed.add(id)
+    this.externals.get(id)?.dispose()
+    this.externals.delete(id)
     this.cancelPending(id)
     r?.agent.dispose()
     this.agents.delete(id)
@@ -2184,11 +2206,142 @@ export class AppController {
 
   removeAllSessions(): AppState {
     const model = this.plainModel()
-    for (const id of [...this.agents.keys(), ...this.lobbies.keys()]) this.discard(id)
+    for (const id of [...this.agents.keys(), ...this.lobbies.keys(), ...this.externals.keys()]) this.discard(id)
     this.store.deleteAll()
     this.index = null
     this.activeId = null
     if (this.workspace) this.activate(newSession(this.workspace, model))
+    return this.state()
+  }
+
+  // ---------- chats other programs run ----------
+
+  private programs: { at: number; list: ProgramInfo[] } | null = null
+
+  /** The programs Nino can be the window for, and whether each is on this computer (looked up every few seconds at most). */
+  private programList(): ProgramInfo[] {
+    if (!this.programs || Date.now() - this.programs.at > 3000)
+      this.programs = {
+        at: Date.now(),
+        list: ACP_PROGRAMS.map(({ id, name, maker, installUrl, command }) => ({ id, name, maker, installUrl, command, found: !!findProgram(command) })),
+      }
+    return this.programs.list
+  }
+
+  /** Looks for the programs again, after installing one. */
+  findPrograms(): AppState {
+    this.programs = null
+    return this.state()
+  }
+
+  /** A new chat run by one of `ACP_PROGRAMS`, in the project on screen. */
+  async startExternal(programId: string): Promise<AppState> {
+    if (!acpProgram(programId)) throw new AppError('main.error.chatNotFound')
+    const project = this.currentProject()
+    const dir = project ? this.workDir(project) : looseChatsDir(this.dataDir)
+    if (!project) fs.mkdirSync(dir, { recursive: true })
+    const session = newSession(await this.enterFolder(dir), { providerId: programId, modelId: '' }, { projectId: project?.id })
+    session.meta.acp = { program: programId }
+    return this.showExternal(session)
+  }
+
+  private async showExternal(session: Session): Promise<AppState> {
+    const id = session.meta.id
+    if (!this.externals.has(id)) this.externals.set(id, this.createExternal(session))
+    this.activeId = id
+    this.prune()
+    await this.enterFolder(session.meta.cwd)
+    // The program starts with the chat, so its models show before the first message.
+    void this.externals.get(id)?.start()
+    return this.state()
+  }
+
+  /** Programs of idle chats off screen end; their chats open again where they were. */
+  private pruneExternals() {
+    for (const [id, x] of this.externals)
+      if (id !== this.activeId && !x.running && !this.awaiting(id)) {
+        x.dispose()
+        this.externals.delete(id)
+      }
+  }
+
+  private createExternal(session: Session): AcpChat {
+    const id = session.meta.id
+    const program = acpProgram(session.meta.acp?.program)!
+    return new AcpChat({
+      session,
+      program,
+      find: () => findProgram(program.command),
+      version: this.version,
+      onSave: (s) => {
+        if (!s.messages.length || this.removed.has(id)) return
+        this.store.save(s)
+        this.index?.set(id, { ...s.meta })
+      },
+      onView: () => this.pushStateSoon(),
+      onEvent: (event) => this.onExternalEvent(id, program.name, event),
+      askPermission: (request) =>
+        new Promise<PermissionAnswer>((resolve) => {
+          this.pending.set(`${id}:${request.callId}`, { sessionId: id, resolve })
+          this.send({ type: 'permission', sessionId: id, request })
+          if (id !== this.activeId) this.notify({ sessionId: id, kind: 'approval', title: session.meta.title, body: tm('main.notify.approval', { tool: request.tool, subject: request.subject }).trim() })
+          this.pushState()
+        }),
+    })
+  }
+
+  private onExternalEvent(sessionId: string, name: string, event: AgentEvent) {
+    if (this.removed.has(sessionId)) return
+    this.send({ type: 'agent', sessionId, event })
+    if (event.type === 'error') log.error('agent', `${name}: ${event.message}`, { chat: sessionId.slice(0, 8) })
+    if (event.type === 'turn_end') {
+      this.cancelPending(sessionId)
+      this.lastTurnEnd.set(sessionId, event.reason)
+      if (sessionId !== this.activeId && event.reason !== 'aborted')
+        this.notify({ sessionId, kind: event.reason === 'done' ? 'finished' : 'failed', title: this.externals.get(sessionId)?.session.meta.title ?? name, body: tm(event.reason === 'done' ? 'main.notify.done' : 'main.notify.error') })
+    }
+    if (event.type === 'turn_start' || event.type === 'turn_end' || (event.type === 'message' && event.index === 0)) this.pushState()
+  }
+
+  /** Sends to the program. It opens attached files itself, so only their paths go along; pictures go as pictures. */
+  private async sendToExternal(chat: AcpChat, text: string, attachments: AttachmentInput[]): Promise<void> {
+    const files: { name: string; path: string }[] = []
+    const images: ImageAttachment[] = []
+    for (const a of attachments) {
+      if (a.data && a.mediaType) images.push(imageFromData(a.name, a.mediaType, a.data))
+      else if (a.path) {
+        const loaded = loadAttachment(a.path)
+        if (loaded.kind === 'image') images.push(loaded.image)
+        else files.push({ name: a.name, path: a.path })
+      }
+    }
+    await chat.start()
+    const { state, error } = chat.view()
+    if (state === 'signIn' || state === 'signingIn') throw new AppError('main.error.signInFirst', { name: acpProgram(chat.session.meta.acp?.program)!.name })
+    if (state !== 'ready') {
+      log.warn('agent', `${chat.view().program} did not start: ${error ?? ''}`)
+      throw new AppError('main.error.programNotReady', { name: acpProgram(chat.session.meta.acp?.program)!.name })
+    }
+    this.chatsSentIn.add(chat.session.meta.id)
+    await chat.send(text, { files, images })
+  }
+
+  /** The chat on screen's program: runs one of its own sign-ins. */
+  signInExternal(methodId: string): AppState {
+    void this.external?.signIn(methodId)
+    return this.state()
+  }
+
+  /** Changes one of the program's own settings (model, thinking, mode) for the chat on screen. */
+  async setExternalOption(id: string, value: string): Promise<AppState> {
+    await this.external?.setOption(id, value)
+    return this.state()
+  }
+
+  /** Tries to start the chat's program again. */
+  async retryExternal(): Promise<AppState> {
+    this.programs = null
+    await this.external?.start()
     return this.state()
   }
 
@@ -2403,8 +2556,9 @@ export class AppController {
 
   async sendMessage(text: string, attachments: AttachmentInput[] = []): Promise<void> {
     if (this.lobby) return this.sendToLobby(this.lobby, text)
-    this.readyAgent()
     if (attachments.length > MAX_ATTACHMENTS) throw new AppError('main.error.tooManyAttachments', { count: MAX_ATTACHMENTS })
+    if (this.external) return this.sendToExternal(this.external, text, attachments)
+    this.readyAgent()
     // Read everything first so one bad file fails the send without posting a half message.
     const files: FileAttachment[] = []
     const images: ImageAttachment[] = []
@@ -2428,6 +2582,7 @@ export class AppController {
     this.cancelPending(this.activeId)
     this.agent?.stop()
     this.lobby?.stop()
+    this.external?.stop()
   }
 
   respond(sessionId: string, callId: string, answer: PermissionAnswer) {
@@ -2439,7 +2594,9 @@ export class AppController {
     if (p) this.pushState()
   }
 
-  setModel(ref: ModelRef): AppState {
+  async setModel(ref: ModelRef): Promise<AppState> {
+    // A chat run by another program keeps it: one of Nino's own models starts a chat of her own.
+    if (this.external) await this.newProjectChat(this.currentProject()?.id ?? null)
     this.agent?.setModel(ref)
     this.registry.models(ref.providerId).catch(() => {})
     const recent = pushRecent(this.settings.models.recent, ref)
@@ -2477,7 +2634,7 @@ export class AppController {
     return this.local.status()
   }
 
-  useLocalModel(id: string): AppState {
+  async useLocalModel(id: string): Promise<AppState> {
     if (!this.local.hasModel(id)) throw new AppError('main.error.notDownloaded', { id })
     const ref = { providerId: LOCAL_PROVIDER_ID, modelId: id }
     if (!this.settings.providers.some((p) => p.id === LOCAL_PROVIDER_ID)) {
@@ -2692,7 +2849,7 @@ export class AppController {
   }
 
   sessionDiff(id: string): FileChange[] {
-    const session = this.agents.get(id)?.agent.session ?? this.store.load(id)
+    const session = (this.agents.get(id)?.agent ?? this.externals.get(id))?.session ?? this.store.load(id)
     if (!session) throw new AppError('main.error.chatNotFound')
     return checkpointChanges(session.checkpoints ?? [], session.meta.cwd)
   }
@@ -2736,7 +2893,7 @@ export class AppController {
   // ---------- state ----------
 
   private sessionView(): SessionView | null {
-    const s = this.agent?.session ?? this.lobby?.session
+    const s = this.shown
     if (!s) return null
     return { meta: s.meta, messages: s.messages, todos: s.todos, displays: s.displays ?? {}, denied: s.denied ?? [], checkpoints: s.checkpoints ?? [], undone: s.undone ?? [] }
   }
@@ -2844,15 +3001,17 @@ export class AppController {
       git: this.workspace ? gitBranch(this.workspace) : null,
       session: this.sessionView(),
       ...this.sessionLists(),
-      usage: this.usage.summary(this.agent?.session.meta.id ?? this.lobby?.session.meta.id),
+      usage: this.usage.summary(this.shown?.meta.id),
       // The chat on screen may run in its bot's mode.
       mode: (this.activeId && this.agents.get(this.activeId)?.permissions.mode) || this.mode,
       afk: (this.activeId && this.agents.get(this.activeId)?.permissions.afk) || false,
       afkBlocked: this.afkBlocked(),
       afkPhrase: AFK_PHRASE,
       sandbox: sandboxSupport(),
-      running: this.agent?.running ?? this.lobby?.running ?? false,
-      runningSessions: [...[...this.agents.entries()].filter(([, r]) => r.agent.running).map(([id]) => id), ...[...this.lobbies.entries()].filter(([, l]) => l.running).map(([id]) => id)],
+      running: (this.agent ?? this.lobby ?? this.external)?.running ?? false,
+      runningSessions: [...[...this.agents.entries()].filter(([, r]) => r.agent.running).map(([id]) => id), ...[...this.lobbies.entries(), ...this.externals.entries()].filter(([, l]) => l.running).map(([id]) => id)],
+      external: this.external?.view() ?? null,
+      programs: this.programList(),
       awaitingSessions: [...new Set([...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId))],
       questions: [...this.questions.values()].map(({ sessionId, request }) => ({ sessionId, request })),
       extensions: this.extensionsInfo(),

@@ -60,6 +60,13 @@ const api: HarnessApi = {
     undo: call('agent.undo') as any,
     editMessage: call('agent.editMessage') as any,
   },
+  external: {
+    start: call('external.start') as any,
+    signIn: call('external.signIn') as any,
+    setOption: call('external.setOption') as any,
+    retry: call('external.retry') as any,
+    find: call('external.find') as any,
+  },
   fs: { tree: call('fs.tree') as any, read: call('fs.read') as any },
   session: { diff: call('session.diff') as any },
   // Keystrokes and resizes are fire-and-forget; only open waits for an answer.
