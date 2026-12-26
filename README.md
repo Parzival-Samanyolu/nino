@@ -33,7 +33,7 @@ Nino is in **alpha**: an early version, where things may still break or change. 
 | Windows (x64) | `.exe` |
 | Linux (x64, any distro) | `.AppImage`: `chmod +x Nino-*.AppImage` and run it |
 
-Arch Linux users can build a package from the [`PKGBUILD`](packaging/arch). On Windows and Linux the app updates itself from GitHub Releases. On a Mac it tells you about a new version and opens the download.
+Arch Linux users can build a package from the [`PKGBUILD`](packaging/arch). The app updates itself from GitHub Releases. On a Mac that starts with 0.0.4-alpha: older ones open the download, and the app has to be in your Applications folder.
 
 The apps aren't signed by Apple or Microsoft yet, so each system asks the first time:
 
@@ -88,7 +88,7 @@ The CLI's Markdown, code and diff display uses components from [Gemini CLI](http
 
 These run the makers' own programs, unchanged, on your computer.
 
-- **Gemini plan:** install [Google Antigravity's command](https://antigravity.google/docs/getting-started?tab=cli), then press **Connect** in **Settings › Models › Plans and accounts** and sign in on Google's own page. Its models are then in the model list (⌘/Ctrl+K) like any other: pick one in any chat, and switch to another model and back mid-chat. Nino starts `agy acp` and speaks the open [Agent Client Protocol](https://agentclientprotocol.com) with it; your permission mode, approvals and undo work as usual. Antigravity does the work, so group chats, helpers and chat titles use another model of yours, and what a chat used and cost isn't shown.
+- **Gemini plan:** install [Google Antigravity's command](https://antigravity.google/docs/getting-started?tab=cli), then press **Connect** in **Settings › Models › Plans and accounts** and sign in on Google's own page. Its models are then in the model list (⌘/Ctrl+K) like any other: pick one in any chat, and switch to another model and back mid-chat. Nino starts `agy acp` and speaks the open [Agent Client Protocol](https://agentclientprotocol.com) with it; your permission mode, approvals and undo work as usual. Antigravity does the work, so group chats, helpers and chat titles use another model of yours. **Settings › Usage** shows the tokens it reports for each turn and what they would cost on the API.
 - **Runs Claude Code:** **Settings › Models › Plans and accounts** opens your own [Claude Code](https://code.claude.com/docs/en/setup) in Nino's terminal, in the project's folder. Its sign-in and its approvals apply there, not Nino's, and Nino doesn't read it. Nino isn't made or endorsed by Anthropic.
 - **API keys** for Gemini and Claude work as before, in every kind of chat.
 </details>
@@ -261,7 +261,7 @@ Pushing a tag that matches the version in `apps/desktop/package.json`, like `v0.
 
 On Arch Linux, the `PKGBUILD` in [`packaging/arch`](packaging/arch) repackages the AppImage.
 
-Builds are **unsigned** until you add signing secrets (see the comments in the workflow). Without signing, people see the first-time warnings described in [Get it](#get-it), and the Mac app can't install its own updates.
+Mac builds are signed with the certificate in the `MAC_CERT_P12` and `MAC_CERT_PASSWORD` secrets (a self-signed one with "Self-Signed" in its name). It lets the Mac app install its own updates, as long as every release uses the same one: keep a copy. Without the secrets the Mac app can only open the download. None of this is Apple's or Microsoft's signing, so people still see the first-time warnings described in [Get it](#get-it).
 
 ## Roadmap
 

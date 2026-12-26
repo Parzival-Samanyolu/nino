@@ -112,6 +112,8 @@ export function usageCost(source: string | undefined, model: string, u: Usage, o
 
 /** Providers whose keys may be on a free tier, which nothing here can see. */
 const FREE_TIERS = new Set(['google', 'groq', 'mistral'])
+/** Google's models that its free tier leaves out. */
+const PAID_ONLY = /^gemini-(4-(argon|carbon|neon)|[\d.]+-pro|pro)\b/
 
 /** Fills in the price of a model whose provider doesn't say it. */
 export function withListPrice(m: ModelInfo, baseUrl: string): ModelInfo {
@@ -120,7 +122,7 @@ export function withListPrice(m: ModelInfo, baseUrl: string): ModelInfo {
   const pricing = listPricing(source, m.id)
   if (!pricing) return m
   if (pricing.prompt === 0 && pricing.completion === 0) return { ...m, pricing, free: true }
-  return { ...m, pricing, ...(FREE_TIERS.has(source) && { freeTier: true }) }
+  return { ...m, pricing, ...(FREE_TIERS.has(source) && !PAID_ONLY.test(m.id) && { freeTier: true }) }
 }
 
 // ---------------------------------------------------------------- plans

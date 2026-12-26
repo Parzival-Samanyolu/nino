@@ -120,7 +120,10 @@ describe('prices in the model list', () => {
 
   it('fills in what the provider leaves out, and only that', () => {
     const google = 'https://generativelanguage.googleapis.com/v1beta/openai'
-    expect(withListPrice(model('gemini-4-neon'), google)).toMatchObject({ pricing: { prompt: 3 / M }, freeTier: true, free: false })
+    expect(withListPrice(model('gemini-4-neon'), google)).toMatchObject({ pricing: { prompt: 3 / M }, free: false })
+    expect(withListPrice(model('gemini-4-neon'), google).freeTier).toBeUndefined()
+    expect(withListPrice(model('gemini-helium'), google).freeTier).toBe(true)
+    expect(withListPrice(model('gemini-3.1-pro-preview'), google).freeTier).toBeUndefined()
     expect(withListPrice(model('gemma-4-31b-it'), google).free).toBe(true)
     expect(withListPrice(model('gemini-9'), google).pricing).toBeUndefined()
     const own = { prompt: 1, completion: 2 }
