@@ -169,6 +169,8 @@ export async function createHost(opts: HostOptions = {}): Promise<Host> {
   })
   const usage = new UsageTracker(path.join(dataDir, 'usage.jsonl'))
   const store = new SessionStore(path.join(dataDir, 'sessions'))
+  // Chats that another program runs (core's acp/) open in the desktop app only: that program has their history.
+  const chats = (dir: string) => store.list({ cwd: dir }).filter((m) => !m.acp)
   const memory = new MemoryStore(path.join(dataDir, 'memory'), settings.memory.maxChars)
   const plugins = readInstalled(dataDir)
 
@@ -230,14 +232,15 @@ export async function createHost(opts: HostOptions = {}): Promise<Host> {
     },
     async loadSession(id) {
       const s = store.load(id)
+      if (s?.meta.acp) return null
       if (s) await loadFor(s.meta.cwd)
       return s
     },
     async latestSession(dir = cwd) {
-      const meta = store.list({ cwd: dir })[0]
+      const meta = chats(dir)[0]
       return meta ? host.loadSession(meta.id) : null
     },
-    listSessions: (dir = cwd) => store.list({ cwd: dir }),
+    listSessions: (dir = cwd) => chats(dir),
 
     agentOptions(session, mode = defaultMode) {
       const dir = session.meta.cwd

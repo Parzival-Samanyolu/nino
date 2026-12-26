@@ -2924,7 +2924,7 @@ export class AppController {
     const program = programId === undefined ? undefined : TERMINAL_PROGRAMS.find((p) => p.id === programId)
     const file = program && findProgram(program.command)
     if (programId !== undefined && !file) throw new AppError('main.error.programMissing', { name: program?.name ?? programId })
-    return this.terminals.open(cwd.normalize('NFC'), cols, rows, program && file ? { file, args: program.args } : undefined)
+    return this.terminals.open(cwd.normalize('NFC'), cols, rows, program && file ? (/\.(cmd|bat)$/i.test(file) ? { file: process.env.ComSpec || 'cmd.exe', args: ['/c', file, ...program.args] } : { file, args: program.args }) : undefined)
   }
 
   termWrite(id: string, data: string) {

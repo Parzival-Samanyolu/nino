@@ -10,7 +10,7 @@ const chat = (id: string, ago: number, more: Partial<TaskSources['chats'][number
 const run = (id: string, more: Partial<AutomationRun> = {}): AutomationRun => ({ id, automationId: 'a', name: `run ${id}`, sessionId: `s-${id}`, trigger: 'schedule', startedAt: now - H, finishedAt: now - H / 2, status: 'done', summary: '', read: true, drafts: [], ...more }) as AutomationRun
 const draft = (status: string) => ({ id: status, status }) as AutomationRun['drafts'][number]
 const board = (s: Partial<TaskSources>) => taskBoard({ chats: [], running: [], awaiting: [], questions: [], runs: [], now, ...s })
-const ids = (b: ReturnType<typeof board>) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.map((x) => `${x.title}:${x.state}`)]))
+const ids = (b: ReturnType<typeof board>) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, (v as { title: string; state: string }[]).map((x) => `${x.title}:${x.state}`)]))
 
 describe('the Tasks page', () => {
   it('sorts chats of every project by who they wait on', () => {

@@ -43,7 +43,9 @@ export class AcpClient {
     // Electron's own variables would change how a Node program starts.
     delete clean.ELECTRON_RUN_AS_NODE
     delete clean.ELECTRON_RENDERER_URL
-    this.child = spawn(file, args, { cwd, env: clean, stdio: 'pipe', windowsHide: true, shell: /\.(cmd|bat)$/i.test(path.basename(file)) })
+    // A Windows command file needs its shell, which splits an unquoted path at its spaces.
+    const shell = /\.(cmd|bat)$/i.test(path.basename(file))
+    this.child = spawn(shell ? `"${file}"` : file, args, { cwd, env: clean, stdio: 'pipe', windowsHide: true, shell })
     this.child.stdout.setEncoding('utf8')
     this.child.stdout.on('data', (d: string) => this.read(d))
     this.child.stderr.setEncoding('utf8')
