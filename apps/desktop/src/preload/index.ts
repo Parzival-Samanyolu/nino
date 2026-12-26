@@ -83,7 +83,7 @@ const api: HarnessApi = {
   memory: { remove: call('memory.remove') as any, clear: call('memory.clear') as any, undo: call('memory.undo') as any },
   extensions: { reload: call('extensions.reload') as any, openDir: call('extensions.openDir') as any },
   skills: { remove: call('skills.remove') as any, install: call('skills.install') as any, search: call('skills.search') as any, browse: call('skills.browse') as any, installFound: call('skills.installFound') as any },
-  schedules: { runNow: call('schedules.runNow') as any, pickFolder: call('schedules.pickFolder') as any },
+  schedules: { runNow: call('schedules.runNow') as any, setBrief: call('schedules.setBrief') as any, pickFolder: call('schedules.pickFolder') as any },
   automations: { markRead: call('automations.markRead') as any, removeRun: call('automations.removeRun') as any, send: call('automations.send') as any, sendAll: call('automations.sendAll') as any, edit: call('automations.edit') as any, skip: call('automations.skip') as any },
   mail: { setPassword: call('mail.setPassword') as any, test: call('mail.test') as any },
   notes: { setToken: call('notes.setToken') as any, test: call('notes.test') as any, pickVault: call('notes.pickVault') as any },

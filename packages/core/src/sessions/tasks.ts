@@ -68,3 +68,14 @@ export function taskBoard({ chats, running, awaiting, questions, runs, now }: Ta
     done: all.filter((x) => x.state !== 'working' && !needs.includes(x.state) && x.at >= now - DONE_DAYS * 86_400_000).slice(0, DONE_MAX),
   }
 }
+
+const SAYS: Record<TaskState, string> = { approval: 'needs an OK', question: 'asked a question', review: 'emails to look over', working: 'under way', done: 'done', stopped: 'stopped by the user', failed: 'did not finish' }
+
+/** The board as the morning brief's prompt gets it: titles and states only. `skip` leaves out the brief's own runs. */
+export function briefContext(board: TaskBoard, now: number, skip: (x: TaskItem) => boolean = () => false): string {
+  const part = (name: string, items: TaskItem[]) => {
+    const shown = items.filter((x) => !skip(x)).slice(0, 15)
+    return shown.length ? `${name}:\n${shown.map((x) => `- ${x.title.replace(/\s+/g, ' ')} (${SAYS[x.state]})`).join('\n')}` : `${name}: nothing`
+  }
+  return ['Tasks in the app right now.', part('Waiting for the user', board.needsYou), part('Being worked on', board.working), part('Ended since yesterday', board.done.filter((x) => x.at >= now - 86_400_000))].join('\n\n')
+}

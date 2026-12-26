@@ -27,6 +27,7 @@ function fromTemplate(tpl: Template, t: T, cwd: string): Automation {
     id: newId('sch'),
     name: t(`settings.auto.tpl.${tpl}.name` as MessageKey),
     enabled: true,
+    brief: false,
     cwd,
     prompt: tpl === 'blank' ? '' : t(`settings.auto.tpl.${tpl}.prompt` as MessageKey),
     when: { kind: 'daily', time: '09:00', weekday: 1, hours: 24 },
@@ -95,9 +96,14 @@ export function AutomationsPage({ app, save, onState, onError, go }: PageProps) 
     ...(app.platform === 'darwin' ? [{ value: 'imessage', label: 'iMessage' }] : []),
     { value: 'none', label: t('settings.auto.notifyNone') },
   ] as { value: Automation['after']['notify']; label: string }[]
+  const brief = list.find((s) => s.brief)
+  const briefModel = brief?.model ?? app.settings.models.default
   return (
     <>
       <Section>
+        <Row label={t('settings.auto.brief')} hint={t('settings.auto.briefHint', { time: brief?.when.time ?? '08:00', model: modelLabel(briefModel.modelId) })}>
+          <Toggle label={t('settings.auto.brief')} value={!!brief?.enabled} onChange={(v) => void api.schedules.setBrief(v).then(onState, onError)} />
+        </Row>
         {(!accounts.length || !sources.length) && (
           <div className="notice small">
             {!accounts.length && (

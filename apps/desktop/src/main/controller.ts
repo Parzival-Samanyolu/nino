@@ -47,6 +47,9 @@ import {
   shownBots,
   LobbyChat,
   ACP_PROGRAMS,
+  briefContext,
+  ScheduleSchema,
+  taskBoard,
   TERMINAL_PROGRAMS,
   AcpChat,
   acpProgram,
@@ -1151,6 +1154,29 @@ export class AppController {
     }, 5000)
   }
 
+  /** Turns the morning brief on (it's made the first time) or off. It's an automation like any other, and uses the model you chose. */
+  async setBrief(on: boolean): Promise<AppState> {
+    const list = this.settings.schedules
+    const has = list.some((s) => s.brief)
+    if (!has && !on) return this.state()
+    const cwd = looseChatsDir(this.dataDir)
+    if (!has) fs.mkdirSync(cwd, { recursive: true })
+    const schedules = has
+      ? list.map((s) => (s.brief ? { ...s, enabled: on } : s))
+      : [...list, ScheduleSchema.parse({ id: `brief-${Date.now().toString(36)}`, brief: true, name: tm('main.brief.name'), prompt: tm('main.brief.prompt'), cwd, when: { time: '08:00' } })]
+    return this.setSettings({ ...this.settings, schedules })
+  }
+
+  /** What's on the Tasks page, for the morning brief's prompt. */
+  private briefTasks(s: Schedule): string {
+    const runs = this.automations.runs.list()
+    const own = new Set(runs.filter((r) => r.automationId === s.id).map((r) => r.id))
+    const running = [...this.agents.entries()].filter(([, r]) => r.agent.running).map(([id]) => id)
+    const now = Date.now()
+    const board = taskBoard({ chats: this.plainChats(), running, awaiting: [...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId), questions: [...this.questions.values()].map((x) => x.sessionId), runs, now })
+    return briefContext(board, now, (x) => !!x.runId && own.has(x.runId))
+  }
+
   runScheduleNow(id: string): AppState {
     this.scheduler.runNow(id)
     return this.state()
@@ -1175,6 +1201,7 @@ export class AppController {
     // The folder's project shows the new chat.
     this.ensureProject(cwd)
     this.prune()
+    if (s.brief) extra = [this.briefTasks(s), extra].filter(Boolean).join('\n\n')
     const run = this.automations.runs.start({ automationId: s.id, name, sessionId: session.meta.id, trigger: why })
     const running = this.createAgent(session, { tools, skills: ext.skills, schedule: s })
     this.agents.set(session.meta.id, running)

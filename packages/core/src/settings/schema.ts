@@ -267,6 +267,8 @@ export const ScheduleSchema = z.object({
   id: z.string().min(1),
   name: z.string().default('Automation'),
   enabled: z.boolean().default(true),
+  /** The morning brief: its prompt also gets what's on the Tasks page. */
+  brief: z.boolean().default(false),
   /** Folder the chat runs in. */
   cwd: z.string().default(''),
   prompt: z.string().default(''),
@@ -937,10 +939,10 @@ export const SettingsSchema = z.object({
           question: z.boolean().default(true),
         })
         .prefault({}),
-      /** Start the app when you log in (macOS and Windows). */
-      launchAtLogin: z.boolean().default(false),
       /** Nothing pops up between these times; it shows when they end (quiet.ts). */
       quietHours: z.object({ enabled: z.boolean().default(false), from: z.string().default('22:00'), to: z.string().default('08:00') }).prefault({}),
+      /** Start the app when you log in (macOS and Windows). */
+      launchAtLogin: z.boolean().default(false),
       /** On launch, show the last folder's most recent chat; off starts a new chat there. */
       resumeLastChat: z.boolean().default(true),
       /** Stop the computer from sleeping: never, while a chat is working, or while the app is open. */

@@ -828,6 +828,8 @@ export interface HarnessApi {
   schedules: {
     /** Starts the schedule in a new chat now, unless its last run is still going. */
     runNow(id: string): Promise<AppState>
+    /** Turns the morning brief on or off, making it the first time. */
+    setBrief(on: boolean): Promise<AppState>
     /** Folder picker that only returns the path (doesn't open the folder). */
     pickFolder(): Promise<string | null>
   }

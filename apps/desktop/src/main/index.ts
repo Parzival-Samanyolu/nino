@@ -451,6 +451,7 @@ function registerIpc() {
   handle('skills.search', (query: string) => c.searchSkills(query))
   handle('skills.browse', (repo: string) => c.browseSkills(repo))
   handle('skills.installFound', (key: string) => c.installFoundSkill(key))
+  handle('schedules.setBrief', (on: boolean) => c.setBrief(on === true))
   handle('schedules.runNow', (id: string) => c.runScheduleNow(id))
   handle('automations.markRead', (id: string) => c.automationsMarkRead(id))
   handle('automations.removeRun', (id: string) => c.automationsRemoveRun(id))

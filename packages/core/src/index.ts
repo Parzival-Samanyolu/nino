@@ -33,7 +33,7 @@ export { loadAttachment, imageFromData, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_TEXT_B
 export * from './providers/catalog.js'
 export { AcpChat, type AcpChatOptions, type AcpChoice, type AcpOption, type AcpSignIn, type AcpState, type AcpView } from './acp/chat.js'
 export { quietUntil, type QuietHours } from './quiet.js'
-export { DONE_DAYS, DONE_MAX, taskBoard, type TaskBoard, type TaskItem, type TaskSources, type TaskState } from './sessions/tasks.js'
+export { briefContext, DONE_DAYS, DONE_MAX, taskBoard, type TaskBoard, type TaskItem, type TaskSources, type TaskState } from './sessions/tasks.js'
 export { ACP_PROGRAMS, TERMINAL_PROGRAMS, acpProgram, findProgram, type AcpProgram } from './acp/programs.js'
 export * from './host/paths.js'
 export * from './host/keychain.js'

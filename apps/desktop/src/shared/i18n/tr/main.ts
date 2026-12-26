@@ -160,6 +160,8 @@ export default {
   'main.notify.question': 'Bir sorusu var: {question}',
   'main.notify.done': 'Tamamlandı.',
   'main.quiet.title': { one: 'Sessiz saatlerde {count} sohbet ilerledi', other: 'Sessiz saatlerde {count} sohbet ilerledi' },
+  'main.brief.name': 'Sabah özeti',
+  'main.brief.prompt': '150 kelimeden kısa sabah özetimi yaz. Bugün bana en çok ihtiyacı olan tek işle başla. Sonra kısa maddeler: yanıtımı bekleyenler, dünden beri bitenler ve postamı okuyabiliyorsan yanıt isteyen yeni e-postalar. Boş kalan bölümü atla. İlk ikisi için aşağıdaki görev listesini kullan. Yalnızca oku: dosya değiştirme, komut çalıştırma, e-posta yazma.',
   'main.notify.error': 'Bir hatayla durdu.',
   'main.notify.aborted': 'Durduruldu.',
   'main.notify.maxSteps': 'Adım sınırına ulaştı.',
