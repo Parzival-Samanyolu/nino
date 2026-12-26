@@ -45,7 +45,7 @@ async function open(name, port, data, fn, extra = {}) {
     const page = await until(`the ${name} window`, async () => {
       if (exited) return { gone: exited }
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
-      return list.find((t) => t.type === 'page' && !t.url.includes('quick'))
+      return list.find((t) => t.type === 'page' && !/quick|panel/.test(t.url))
     })
     if (page.gone) throw new Error(`The app did not stay open: ${page.gone}`)
     ws = new WebSocket(page.webSocketDebuggerUrl)
@@ -81,6 +81,23 @@ async function open(name, port, data, fn, extra = {}) {
     if (!exited) child.kill()
     await until('the app to close', async () => exited, 10_000).catch(() => child.kill('SIGKILL'))
   }
+}
+
+/** Presses Nino's icon in the Mac's menu bar with a real mouse click. Gives false where this computer doesn't let a script do that. */
+function pressMenuBarIcon() {
+  const script = `
+    ObjC.import('CoreGraphics')
+    const item = Application('System Events').processes.byName('Nino').menuBars[1].menuBarItems[0]
+    const [x, y] = item.position(), [w, h] = item.size()
+    const at = $.CGPointMake(x + w / 2, y + h / 2)
+    for (const kind of [$.kCGEventMouseMoved, $.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp]) {
+      $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, kind, at, $.kCGMouseButtonLeft))
+      delay(0.15)
+    }
+    JSON.stringify([x, y, w, h])`
+  const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', script], { timeout: 20_000, encoding: 'utf8' })
+  console.log(r.status === 0 ? `    menu bar icon at ${r.stdout.trim()}` : `    the menu bar icon can't be pressed here: ${r.stderr?.trim()}`)
+  return r.status === 0
 }
 
 async function main() {
@@ -151,6 +168,14 @@ async function main() {
       await sleep(800)
       await shot('chat')
       console.log('ok  chat')
+
+      if (process.platform === 'darwin' && pressMenuBarIcon()) {
+        const panel = await until('the menu bar panel', async () => (await (await fetch('http://127.0.0.1:9342/json')).json()).find((t) => t.url.includes('panel.html')), 10_000).catch(() => null)
+        await sleep(1200)
+        spawnSync('screencapture', ['-x', path.join(shots, 'darwin-menu-bar.png')], { timeout: 20_000 })
+        if (!panel) throw new Error('The menu bar panel did not open')
+        console.log('ok  menu bar panel')
+      }
 
       await run(`(async () => {
         const { settings } = await window.harness.getState()
