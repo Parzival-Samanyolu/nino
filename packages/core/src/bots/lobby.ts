@@ -7,6 +7,7 @@ import { modelKey, type Bot, type Lobby, type Settings } from '../settings/schem
 import type { ChatMessage, ModelRef, Usage } from '../types.js'
 import { computeCost, type UsageRecord, type UsageSummary } from '../usage/tracker.js'
 import { LOBBY_ALL_ANSWER, LOBBY_CAST, lobbySpeakers } from './bots.js'
+import { acpProgram } from '../acp/programs.js'
 
 // Lobbies: group chats where several bots talk with the user and with each other. Replies are
 // chat only (no tools), one bot at a time. The pure helpers below decide who speaks and what
@@ -348,7 +349,9 @@ export class LobbyChat {
   }
 
   private modelOf(bot: Bot): ModelRef {
-    return bot.model ?? this.settings.models.default
+    // A plan's models are run by its own program, one chat at a time, so a group chat takes another one.
+    const { default: main, fallbacks, favorites } = this.settings.models
+    return [bot.model, main, ...fallbacks, ...favorites].find((m) => m && !acpProgram(m.providerId)) ?? main
   }
 
   private emit(e: AgentEvent) {

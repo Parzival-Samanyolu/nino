@@ -20,6 +20,7 @@ import { Nino } from './Nino'
 import { quickReplies } from '@harness/core/replies'
 import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
+import type { MessageKey } from '../../../shared/i18n/catalog'
 import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello, WorkCard } from './Home'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
@@ -355,7 +356,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         {!app.running && !approval && !question && appearance.quickReplies && <QuickReplies message={session.messages.at(-1)} onError={onError} />}
         <ChatDrafts app={app} onState={onState} onError={onError} />
         {program && <ProgramCard app={app} program={program} view={app.external!} told={live.notices.some((n) => n.text === app.external!.error)} onPicker={onPicker} onState={onState} onError={onError} />}
-        {home && !app.running && <BriefOffer app={app} onState={onState} onError={onError} />}
+        {home && !app.running && !app.offlineSessions.length && live.notices.length === 0 && <BriefOffer app={app} onState={onState} onError={onError} />}
         <Notices app={app} live={live} onDismiss={onDismiss} onSettings={onSettings} onRetry={onRetry} onContinue={onContinue} onUndoMemory={onUndoMemory} onPicker={onPicker} onState={onState} onError={onError} />
       </div>
       {away && (approval || question) && (
@@ -790,6 +791,18 @@ function Thinking({ tools, status }: { tools: Record<string, ToolLive>; status?:
 /** Whether helpers' faces show on their cards (Settings, Appearance). */
 type Faces = 'off' | 'still' | 'move'
 
+/** Steps that aren't about code or files, named in words. */
+const PLAIN_TOOLS: Record<string, MessageKey> = {
+  overview: 'chat.tool.overview',
+  read_chat: 'chat.tool.readChat',
+  start_work: 'chat.tool.startWork',
+  message_work: 'chat.tool.messageWork',
+  stop_work: 'chat.tool.stopWork',
+  mail_search: 'chat.tool.mailSearch',
+  mail_read: 'chat.tool.mailRead',
+  mail_draft: 'chat.tool.mailDraft',
+}
+
 type ToolState = 'awaiting' | 'denied' | 'running' | 'error' | 'ok'
 
 /**
@@ -894,7 +907,7 @@ const ToolCard = memo(function ToolCard(props: {
                     {input.type !== 'general' && <span className="helper-note">{t('chat.tool.readOnly')}</span>}
                   </>
                 ) : (
-                  <span className="tool-name">{call.name}</span>
+                  PLAIN_TOOLS[call.name] ? <b className="tool-plain">{t(PLAIN_TOOLS[call.name]!)}</b> : <span className="tool-name">{call.name}</span>
                 )}
                 <span className="tool-subject">{subject}</span>
               </>

@@ -478,7 +478,7 @@ export const TABS: TabDef[] = [
         label: 'settings.section.advanced.desktop',
         description: 'settings.section.advanced.desktop.desc',
         page: DesktopPage,
-        rows: [['settings.advanced.launchAtLogin', 'settings.kw.login'], ['settings.advanced.reopenLastChat', 'settings.kw.reopen'], ['settings.advanced.keepAwake', 'settings.kw.awake'], ['settings.advanced.dataFolder']],
+        rows: [['settings.advanced.launchAtLogin', 'settings.kw.login'], ['settings.advanced.keepRunning'], ['settings.advanced.startHome'], ['settings.advanced.reopenLastChat', 'settings.kw.reopen'], ['settings.advanced.keepAwake', 'settings.kw.awake'], ['settings.advanced.dataFolder']],
       },
       {
         id: 'sessions',
@@ -561,6 +561,7 @@ const ALIASES: Record<string, string> = {
   skills: 'skills.installed',
   gateways: 'gateways.whatsapp',
   automations: 'schedules',
+  'automations.mail': 'tools.mail',
   data: 'sessions',
   'about.data': 'sessions',
   about: 'about.version',

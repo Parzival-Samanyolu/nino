@@ -86,10 +86,12 @@ export function BriefOffer({ app, onState, onError }: Acts) {
 export function HomeStrip({ app, onState, onError }: Acts) {
   const { t } = useT()
   const board = useMemo(() => boardOf(app), [app])
-  const needs = board.needsYou.slice(0, 3)
-  const busy = board.working.slice(0, 3)
+  const waits = board.needsYou.filter((x) => x.sessionId !== app.main.id)
+  const works = board.working.filter((x) => x.sessionId !== app.main.id)
+  const needs = waits.slice(0, 3)
+  const busy = works.slice(0, 3)
   if (!needs.length && !busy.length) return null
-  const more = board.needsYou.length + board.working.length - needs.length - busy.length
+  const more = waits.length + works.length - needs.length - busy.length
   const open = (id: string) => void api.sessions.open(id).then(onState, onError)
   return (
     <div className="home-strip" role="group" aria-label={t('home.strip')}>

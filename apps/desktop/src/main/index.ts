@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
-import { applyImport, LocalApi, LocalApiError, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl, quietUntil } from '@harness/core'
+import { applyImport, LocalApi, LocalApiError, network, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl, quietUntil } from '@harness/core'
 import { characterIcon, showCharacter } from './character-icon'
 import { QuickEntry } from './quick-entry'
 import { IPC_EVENT, type RendererError, type TrackEvent, type UiEvent } from '../shared/ipc'
@@ -689,6 +689,7 @@ app.whenReady().then(async () => {
     scrub: defaultScrubContext(app.getAppPath()),
   })
   if (applyImport(app.getPath('userData'))) log.info('app', 'Settings brought in from Xarı are in place')
+  network.online = () => net.isOnline()
   controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings(), online: () => net.isOnline(), watching })
   languageChanged()
   telemetry.event('app.start', { packaged: app.isPackaged })

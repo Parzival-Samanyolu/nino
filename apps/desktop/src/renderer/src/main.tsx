@@ -8,7 +8,7 @@ import './shell.css'
 import './motion.css'
 
 // index.html is shared by both apps; the window title follows this build's app.
-document.title = EDITION.name
+document.title = new URLSearchParams(location.search).get('face') === 'ali' ? 'Ali' : EDITION.name
 
 // Uncaught errors go to main for share info, which scrubs them and sends nothing while it's off.
 const report = (kind: 'error' | 'rejection' | 'crash', e: unknown) => {

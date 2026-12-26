@@ -31,7 +31,8 @@ export function ProgramCard({ app, program, view, told, onPicker, onState, onErr
       {t('chat.notice.otherModel')}
     </button>
   )
-  if (view.state === 'ready' || view.state === 'off') return null
+  // The notice under it says why and offers the same ways on.
+  if (view.state === 'ready' || view.state === 'off' || (told && program.found && view.state !== 'signIn' && view.state !== 'signingIn' && view.state !== 'starting')) return null
   if (view.state === 'starting')
     return (
       <div className="program-card" role="status">
@@ -70,7 +71,7 @@ export function ProgramCard({ app, program, view, told, onPicker, onState, onErr
     <div className="program-card" role="alert">
       <ProviderLogo id={program.id} name={name} size={26} />
       <b>{t(program.found ? (app.session?.messages.length ? 'chat.program.stopped' : 'chat.program.failed') : 'chat.program.missing', { name })}</b>
-      {!(program.found && told) && <p className="muted small">{program.found ? view.error : t('chat.program.missingHint', { name, maker })}</p>}
+      <p className="muted small">{program.found ? view.error : t('chat.program.missingHint', { name, maker })}</p>
       <div className="inline">
         {!program.found && (
           <button className="btn primary" onClick={() => api.app.openExternal(program.installUrl)}>

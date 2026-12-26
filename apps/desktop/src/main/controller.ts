@@ -1286,7 +1286,7 @@ export class AppController {
     this.prune()
     if (s.brief) extra = [this.briefTasks(s), extra].filter(Boolean).join('\n\n')
     const run = this.automations.runs.start({ automationId: s.id, name, sessionId: session.meta.id, trigger: why })
-    const talk = this.open(session, { tools, skills: ext.skills, schedule: s })
+    const talk = this.open(session, { tools: s.brief ? tools.filter((x) => x.readOnly) : tools, skills: ext.skills, schedule: s })
     this.count('feature.schedule_run')
     this.pushState()
     const prompt = expandSlashCommand(s.prompt, this.commandsOf(ext)) ?? s.prompt
@@ -1369,7 +1369,9 @@ export class AppController {
   }
 
   async draftSendAll(runId: string): Promise<AppState> {
+    const waiting = (this.automations.runs.get(runId)?.drafts ?? []).filter((d) => d.status !== 'sent').map((d) => d.id)
     const failed = await this.automations.sendAll(runId)
+    for (const d of this.automations.runs.get(runId)?.drafts ?? []) if (d.status === 'sent' && waiting.includes(d.id)) this.tellMail(runId, d.id, 'sent')
     if (failed) throw new AppError('main.automation.someFailed', { count: failed })
     return this.state()
   }
@@ -2094,6 +2096,8 @@ export class AppController {
 
   private askPermission(session: Session, request: PermissionRequest): Promise<PermissionAnswer> {
     const { id } = session.meta
+    // The morning brief only reads, and nobody is there to answer.
+    if (session.meta.brief) return Promise.resolve({ type: 'deny', feedback: 'The morning brief only reads. Write it with what you have.' })
     return new Promise((resolve) => {
       // Call ids are only unique within a chat (providers reuse ids like "call_0").
       this.pending.set(`${id}:${request.callId}`, { sessionId: id, resolve })

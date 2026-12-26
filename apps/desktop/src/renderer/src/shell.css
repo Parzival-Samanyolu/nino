@@ -2250,3 +2250,11 @@ input[type='time'] {
   align-items: center;
   gap: 10px;
 }
+.empty + .home-offer {
+  width: 100%;
+  margin: 24px auto 0;
+}
+.tool-plain {
+  flex: none;
+  font-size: 13px;
+}

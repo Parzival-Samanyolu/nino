@@ -1,6 +1,6 @@
 import type { ChatMessage, ImageAttachment, ModelInfo, ToolCall, Usage } from '../types.js'
 import type { ProviderConfig } from '../settings/schema.js'
-import { backoff, inputProgress, sleep, withStallGuard } from './http.js'
+import { backoff, inputProgress, network, sleep, withStallGuard } from './http.js'
 import { readSseData } from './sse.js'
 import { userText } from './openai-compat.js'
 import { ProviderError, type ChatRequest, type Provider, type StreamEvent } from './types.js'
@@ -176,7 +176,7 @@ export class OpenAIResponsesProvider implements Provider {
         res = await this.fetchImpl(url, { ...init, headers })
       } catch (err) {
         if (init.signal?.aborted) throw err
-        if (attempt++ >= this.retries) throw new ProviderError(`Network error: ${(err as Error).message}`)
+        if (attempt++ >= this.retries || !network.online()) throw new ProviderError(`Network error: ${(err as Error).message}`)
         await sleep(backoff(attempt), init.signal)
         continue
       }

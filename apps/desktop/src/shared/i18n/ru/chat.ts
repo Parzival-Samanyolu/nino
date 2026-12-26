@@ -366,4 +366,12 @@ export default {
   'chat.notice.offline': 'Нет подключения. Сообщение сохранено и отправится само, когда связь вернётся.',
   'chat.picker.connectPlan': 'Используйте здесь свою подписку Google AI',
   'chat.picker.onPlan': 'ваша подписка',
+  'chat.tool.overview': 'Посмотреть, что происходит',
+  'chat.tool.readChat': 'Прочитать чат',
+  'chat.tool.startWork': 'Работа в фоне',
+  'chat.tool.messageWork': 'Написать в чат',
+  'chat.tool.stopWork': 'Остановить работу',
+  'chat.tool.mailSearch': 'Поиск в почте',
+  'chat.tool.mailRead': 'Чтение письма',
+  'chat.tool.mailDraft': 'Новое письмо',
 } satisfies Record<keyof typeof en, Message>

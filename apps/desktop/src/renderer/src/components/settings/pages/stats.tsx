@@ -6,6 +6,8 @@ import { tokens } from '../../../lib/format'
 import { useT } from '../../../lib/i18n'
 import { Section } from '../../fields'
 import type { PageProps } from '../common'
+import { useCast } from '../../../lib/cast'
+import { forAli } from '../../../../../shared/i18n/named'
 
 // ---------------------------------------------------------------- Stats
 // The fun page next to Usage: streaks, a calendar of the year, habits, badges, models and fun facts.
@@ -129,7 +131,9 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 
 export function StatsPage({ onError }: PageProps) {
   const { lang } = useT()
-  const st = statsT(lang)
+  const cast = useCast()
+  const read = statsT(lang)
+  const st = ((...a) => (cast.main.id === 'ali' ? forAli(lang, read(...a)) : read(...a))) as typeof read
   const [view, setView] = useState<UsageStatsView | null>(null)
   const [factIdx, setFactIdx] = useState(0)
   useEffect(() => {

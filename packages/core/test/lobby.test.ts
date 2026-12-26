@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ACP_PROGRAMS } from '../src/acp/programs.js'
 import { newBot, newLobby } from '../src/bots/bots.js'
 import { addressedBots, cleanReply, lastSpeaker, lobbySystemPrompt, lobbyTranscript, LobbyChat, pickCast, windDownNote } from '../src/bots/lobby.js'
 import type { AgentEvent } from '../src/loop/agent.js'
@@ -283,3 +284,17 @@ describe('knowing when to stop', () => {
   })
 })
 
+
+describe('a group chat while a plan is the default model', () => {
+  it('takes a model it can ask itself', async () => {
+    const own = new MockProvider([say('Hello from my own model.')])
+    const t = setup([], { bots: [ali] })
+    t.settings.models.default = { providerId: ACP_PROGRAMS[0]!.id, modelId: 'gemini-3-pro' }
+    t.settings.models.fallbacks = [{ providerId: 'mock', modelId: 'm' }]
+    const registry = new ProviderRegistry([], () => undefined)
+    registry.register(own)
+    const chat = new LobbyChat({ session: t.session, settings: t.settings, registry, usage: t.usage, onEvent: () => {}, onSave: () => {} })
+    await chat.send('Hi')
+    expect(t.lines().at(-1)).toBe('Ali: Hello from my own model.')
+  })
+})

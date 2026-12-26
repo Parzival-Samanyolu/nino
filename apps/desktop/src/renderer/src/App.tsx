@@ -309,6 +309,12 @@ export function App() {
 
   const setState = useCallback((state: AppState | null | undefined) => state && dispatch({ type: 'state', state }), [])
 
+  // The window goes by the character's name, like the rest of the app.
+  const face = app?.settings.appearance.character ?? new URLSearchParams(location.search).get('face')
+  useEffect(() => {
+    document.title = castOf(face).main.name
+  }, [face])
+
   // Opening or starting a chat shows it, with the list it belongs to (a notification click, ⌘1–9, a new chat).
   const sessionId = app?.session?.meta.id
   const keepArea = useRef(false)

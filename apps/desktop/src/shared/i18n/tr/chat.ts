@@ -330,4 +330,12 @@ export default {
   'chat.notice.offline': 'Çevrimdışısınız. Mesajınız saklandı; bağlantı gelince kendiliğinden gönderilecek.',
   'chat.picker.connectPlan': 'Google AI planınızı burada kullanın',
   'chat.picker.onPlan': 'planınız',
+  'chat.tool.overview': 'Olup bitenlere baktı',
+  'chat.tool.readChat': 'Bir sohbeti okudu',
+  'chat.tool.startWork': 'Arka planda iş',
+  'chat.tool.messageWork': 'Bir sohbete yazdı',
+  'chat.tool.stopWork': 'İşi durdurdu',
+  'chat.tool.mailSearch': 'Postanızda aradı',
+  'chat.tool.mailRead': 'Bir e-postayı okudu',
+  'chat.tool.mailDraft': 'Bir e-posta yazdı',
 } satisfies Record<keyof typeof en, Message>

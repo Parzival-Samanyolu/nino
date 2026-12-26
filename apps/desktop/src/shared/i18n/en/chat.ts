@@ -327,4 +327,12 @@ export default {
   'chat.notice.offline': 'You’re offline. Your message is kept, and it goes out by itself once you’re back.',
   'chat.picker.connectPlan': 'Use your Google AI plan here',
   'chat.picker.onPlan': 'your plan',
+  'chat.tool.overview': 'Looked at what’s going on',
+  'chat.tool.readChat': 'Read a chat',
+  'chat.tool.startWork': 'Background work',
+  'chat.tool.messageWork': 'Wrote to a chat',
+  'chat.tool.stopWork': 'Stopped the work',
+  'chat.tool.mailSearch': 'Searched your mail',
+  'chat.tool.mailRead': 'Read an email',
+  'chat.tool.mailDraft': 'Wrote an email',
 } as const satisfies Record<string, Message>

@@ -1,5 +1,8 @@
 import { ProviderError } from './types.js'
 
+/** The app says here when the computer has no network, so a request fails at once instead of trying again. */
+export const network = { online: (): boolean => true }
+
 /** fetch with retry on network errors, 408/409/429/5xx (only before the stream starts). */
 export async function requestWithRetry(
   fetchImpl: typeof fetch,
@@ -17,7 +20,7 @@ export async function requestWithRetry(
       res = await fetchImpl(url, init)
     } catch (err) {
       if (init.signal?.aborted) throw err
-      if (attempt++ >= retries) throw new ProviderError(`Network error: ${(err as Error).message}`)
+      if (attempt++ >= retries || !network.online()) throw new ProviderError(`Network error: ${(err as Error).message}`)
       await sleep(backoff(attempt), init.signal)
       continue
     }
