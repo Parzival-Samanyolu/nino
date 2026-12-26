@@ -1,0 +1,63 @@
+name: Update test
+# Throwaway: does a signed Mac build update itself to the next one? Uses a certificate made here, no secrets, publishes nothing.
+on:
+  push:
+    branches: [next/update-test]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: A certificate of our own, as the release's is made
+        run: |
+          cd "$RUNNER_TEMP"
+          printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=Nino Self-Signed\n[ext]\nbasicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n' > c.cnf
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config c.cnf -keyout k.pem -out c.pem
+          /usr/bin/openssl pkcs12 -export -inkey k.pem -in c.pem -name 'Nino Self-Signed' -passout pass:test -out c.p12
+          echo "MAC_CERT_P12=$(base64 -i c.p12 | tr -d '\n')" >> "$GITHUB_ENV"
+          echo "MAC_CERT_PASSWORD=test" >> "$GITHUB_ENV"
+      - name: Signing certificate (macOS), word for word from release.yml
+        run: |
+          if [ -z "$MAC_CERT_P12" ]; then echo "No MAC_CERT_P12 secret; building ad-hoc."; exit 0; fi
+          kc="$RUNNER_TEMP/sign.keychain-db"
+          security create-keychain -p ci "$kc"
+          security set-keychain-settings "$kc"
+          security unlock-keychain -p ci "$kc"
+          echo "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$kc" > /dev/null
+          # codesign only finds identities in keychains on the search list.
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -p codesigning "$kc" | awk '/Self-Signed/ { print $2; exit }')
+          [ -n "$id" ] || { echo "Certificate not found in keychain"; exit 1; }
+          echo "XB_SIGN_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+          echo "XB_SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
+      - name: Two versions
+        working-directory: apps/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          pnpm exec electron-vite build
+          for v in 0.0.4-alpha 0.0.5-alpha; do
+            node -e "const f='package.json',p=require('./'+f);p.version='$v';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+            pnpm exec electron-builder --mac zip --arm64 --publish never -c.publish.provider=generic -c.publish.url=http://127.0.0.1:8099
+          done
+          find release -maxdepth 2
+          for v in 0.0.4-alpha 0.0.5-alpha; do codesign -d -r- release/$v/mac-arm64/Nino.app; done
+      - name: Update the first to the second
+        working-directory: apps/desktop
+        run: node ../../.github/update-test.cjs
+      - if: always()
+        run: |
+          cat ~/Library/Caches/io.github.parzival-samanyolu.nino.ShipIt/ShipIt_stderr.log || true
+          ls ~/Library/Caches | grep -i nino || true
