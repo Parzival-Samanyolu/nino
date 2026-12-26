@@ -5,6 +5,7 @@ import { chatPreview } from '../bots/preview.js'
 import type { ChatMessage, ModelRef, TodoItem } from '../types.js'
 import type { ToolDisplay } from '../tools/types.js'
 import type { TurnEndReason } from '../loop/agent.js'
+import type { Aside } from '../loop/aside.js'
 
 export interface SessionMeta {
   id: string
@@ -25,8 +26,17 @@ export interface SessionMeta {
   lobbyId?: string
   /** Set on chats a gateway runs, e.g. "imessage:+15551234567" (one chat per sender) or "whatsapp:self". */
   gateway?: string
-  /** Another program's agent runs this chat (acp/programs.ts), and its own id for it. */
-  acp?: { program: string; session?: string }
+  /**
+   * Another program's agent has run this chat (acp/programs.ts): its own id for it, how many of the
+   * chat's messages it has, a mark of the last of those, and of the background it was last given.
+   */
+  acp?: { program: string; session?: string; seen?: number; mark?: string; context?: string }
+  /** The one main chat: tied to no project, never deleted or pruned, and always there. */
+  main?: boolean
+  /** Work the main chat handed to this one; its result is reported there. */
+  fromMain?: boolean
+  /** A morning brief's own run. The brief itself is told in the main chat, so this isn't listed. */
+  brief?: boolean
   /** What you chose of that program's settings for this chat. */
   acpOptions?: Record<string, string>
   /** When you started a new gateway chat (/new): this one stays in history and gets no more messages. */
@@ -48,6 +58,8 @@ export interface Session {
   checkpoints?: Checkpoint[]
   /** Turns whose changes were reverted, so the chat can say so instead of offering it again. */
   undone?: UndoneTurn[]
+  /** What you wrote while a turn was running, until it joins `messages`. */
+  asides?: Aside[]
   /** A note for the model, sent with the next user message (e.g. files the user reverted). */
   pendingNote?: string
   /** How the latest turn is going or ended; anything but 'done' means it didn't finish. */

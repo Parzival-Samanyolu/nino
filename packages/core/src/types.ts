@@ -18,7 +18,11 @@ export type ChatMessage =
       files?: FileAttachment[]
       images?: ImageAttachment[]
       /** Written by the engine, not the user (e.g. the end-of-turn review). Shown as a note. */
-      synthetic?: 'review' | 'reminder'
+      synthetic?: 'review' | 'reminder' | 'work'
+      /** `synthetic: 'work'`: the background chat this reports on (the main chat's cards). */
+      work?: { sessionId: string; title: string; ok: boolean; report: string }
+      /** Written while a turn ran, and taken up by it: it starts no turn of its own. */
+      aside?: true
       /** Sent to the model after the text but not shown (e.g. "the user reverted these files"). */
       note?: string
     }
@@ -31,6 +35,8 @@ export type ChatMessage =
       extra?: Record<string, unknown>
       /** Set when Mixture of Agents wrote this reply: what was combined. Display only, never sent to a model. */
       moa?: MixtureInfo
+      /** The morning brief, told in the main chat. */
+      brief?: boolean
       /** Lobbies: the bot that said this (its name when it spoke, in case it's deleted later). */
       speaker?: { id: string; name: string }
     }

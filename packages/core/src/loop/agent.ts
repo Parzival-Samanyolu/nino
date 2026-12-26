@@ -1,8 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { compactionSplit, estimateTokens, summarize } from '../context/compact.js'
 import { buildSystemPrompt, gatherEnvironment, type PromptEnvironment } from '../context/system-prompt.js'
 import { Reminders } from './reminders.js'
+import { answerAside, ASIDE_LATER, ASIDE_NOTE, ASIDE_TAIL, asideRequest, nothingLeft, type Aside } from './aside.js'
 import { asksToContinue, isCodePath } from './askback.js'
 import { RepeatGuard, repeatNudge } from './repetition.js'
 import { runHooks, type HookOutcome } from './hooks.js'
@@ -27,7 +29,7 @@ import { SESSION_SEARCH_TOOL } from '../tools/session-search.js'
 import { USER_EXT_DIR, projectExtDir, type Skill } from '../extensions/loader.js'
 import { JobRegistry } from '../tools/jobs.js'
 import { BROWSER_READ_TOOL, BROWSER_TOOL, BrowserHost, findBrowser, type BrowserAccess } from '../tools/browser.js'
-import { resolvePath } from '../tools/types.js'
+import { resolvePath, truncate } from '../tools/types.js'
 import { sandboxSupport } from '../tools/sandbox.js'
 import { SEARCH_KEY_ID, type WebSearchConfig } from '../tools/web-search.js'
 import { TASK_TOOL } from '../tools/task.js'
@@ -60,6 +62,8 @@ export type AgentEvent =
   | { type: 'tool_end'; callId: string; name: string; result: ToolResult; durationMs: number; denied?: boolean }
   | { type: 'usage'; record: UsageRecord; summary: UsageSummary; contextTokens: number; contextLength: number }
   | { type: 'todos'; todos: TodoItem[] }
+  /** What you wrote while the turn runs, with the replies so far; empty once it joined the history. */
+  | { type: 'asides'; asides: Aside[] }
   | { type: 'compacted'; removedMessages: number }
   /** The title model renamed the chat. */
   | { type: 'title'; title: string }
@@ -114,6 +118,10 @@ function fileMtime(abs: string): number | null {
   }
 }
 
+/** How long a turn's next step waits for a reply that is still being written. */
+const ASIDE_WAIT = 20_000
+export const CHARACTER_NAME = { nino: 'Nino', ali: 'Ali' } as const
+
 /** Files larger than this aren't kept for undo. */
 const MAX_CHECKPOINT_BYTES = 2_000_000
 
@@ -165,6 +173,12 @@ export interface AgentOptions {
   mail?: MailAccess
   /** Notes this chat may read; the notes tools are hidden without it. */
   notes?: NotesAccess
+  /** Ends the approvals and questions that wait in this chat, when what they were for is stopped. */
+  cancelAsks?: () => void
+  /** Messages that left the history (summarized or dropped to make room), oldest first. */
+  onArchive?: (messages: ChatMessage[]) => void
+  /** More for the system prompt, read for each request (the main chat's). */
+  extraPrompt?: () => string | undefined
   /** For tests: the fetch the media tools use. Their keys come from `secret`. */
   mediaFetch?: typeof fetch
   /** For tests: how often a video job is checked. */
@@ -244,6 +258,15 @@ export class Agent {
   private browser: BrowserHost | null = null
   /** Models that failed this turn in a way retrying won't fix (not found, no key); left out until the next turn. */
   private skipped = new Set<string>()
+  /** Ends the step running now but not the turn (see `interrupt`). */
+  private stepAbort: AbortController | null = null
+  /** Replies to what was written during the turn, one after another. */
+  private answering: Promise<void> = Promise.resolve()
+  private answerAbort: AbortController | null = null
+  /** For those replies: what the turn is doing. */
+  private readonly busyWith = new Map<string, string>()
+  private asking: string | null = null
+  private writing = ''
   /** Models that rejected image input in this chat; images are left out of what they're sent. */
   private noImages = new Set<string>()
 
@@ -313,7 +336,109 @@ export class Agent {
 
   stop(): void {
     this.abort?.abort(new Error('Interrupted by user'))
+    this.stepAbort?.abort(new Error('Interrupted by user'))
     this.closeBrowser()
+  }
+
+  /** Ends the running step (a command, a request) and lets the turn go on. */
+  interrupt(): void {
+    if (!this.stepAbort || this.stepAbort.signal.aborted) return
+    this.stepAbort.abort(new Error('Interrupted by user'))
+    this.o.cancelAsks?.()
+  }
+
+  // ---------------------------------------------------------------- talking while it works
+
+  /**
+   * Something the user writes while a turn runs. It's answered right away beside the turn, and the
+   * turn takes it up before its next step.
+   */
+  interject(text: string, attach: { files?: FileAttachment[]; images?: ImageAttachment[] } = {}): void {
+    if (!this.abort) throw new Error('Nothing is running; use send.')
+    const aside: Aside = { id: randomUUID(), text, ...(attach.files?.length && { files: attach.files }), ...(attach.images?.length && { images: attach.images }), state: 'answering', reply: '' }
+    ;(this.session.asides ??= []).push(aside)
+    this.showAsides()
+    this.answering = this.answering.then(() => this.answer(aside))
+  }
+
+  private showAsides() {
+    this.save()
+    this.emit({ type: 'asides', asides: structuredClone(this.session.asides ?? []) })
+  }
+
+  private async answer(aside: Aside): Promise<void> {
+    // It joined the history before its turn to be answered came.
+    if (!this.session.asides?.includes(aside)) return
+    const budget = checkBudget(this.o.usage.summary(this.usageId), this.settings.usage)
+    const abort = (this.answerAbort = new AbortController())
+    let stop: 'step' | 'all' | undefined
+    try {
+      if (!budget.ok && this.settings.usage.budgetAction === 'stop') throw new Error('Budget reached.')
+      const file = (f: FileAttachment) => `[Attached file ${f.name}]\n${truncate(f.text, 8000)}`
+      const text = [aside.text, ...(aside.files ?? []).map(file)].join('\n\n')
+      const others = this.session.asides.filter((x) => x !== aside && x.state !== 'later')
+      const scene = { name: this.name, language: this.settings.profile.language, messages: this.session.messages, writing: this.writing, working: [...this.busyWith.values()], approval: this.asking, todos: this.session.todos ?? [] }
+      const out = await this.withFallback(this.model, async (provider, ref) => {
+        const blind = this.registry.cachedModel(ref.providerId, ref.modelId)?.supportsImages === false || this.noImages.has(modelKey(ref))
+        aside.reply = ''
+        const r = await answerAside(provider, ref.modelId, asideRequest(scene, text, blind ? undefined : aside.images, others), abort.signal, this.settings.agent.stallTimeoutSec * 1000, (delta) => {
+          aside.reply += delta
+          this.emit({ type: 'asides', asides: structuredClone(this.session.asides ?? []) })
+        })
+        if (r.usage) this.reportUsage(ref, r.usage)
+        return r
+      })
+      stop = out.stop
+    } catch {
+      // The turn's next step answers it (or says what's wrong).
+    }
+    aside.reply = aside.reply.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
+    aside.state = aside.reply ? 'answered' : 'later'
+    this.answerAbort = null
+    this.showAsides()
+    if (stop === 'all') (this.o.cancelAsks?.(), this.stop())
+    else if (stop) this.interrupt()
+  }
+
+  /**
+   * Moves what was written during the turn, with its replies, into the history. `wait` first lets a
+   * reply being written finish. Only between steps: a tool call and its result stay together.
+   */
+  private async takeAsides(wait: AbortSignal | null, tail = false): Promise<boolean> {
+    if (!this.session.asides?.length) return false
+    if (wait) await Promise.race([this.answering, sleep(ASIDE_WAIT, wait)])
+    this.answerAbort?.abort()
+    const asides = this.session.asides
+    if (!asides?.length) return false
+    this.session.asides = []
+    let answered = false
+    for (const a of asides) {
+      const reply = a.reply.trim()
+      this.push({ role: 'user', content: a.text, aside: true, ...(a.files && { files: a.files }), ...(a.images && { images: a.images }), ...(!reply && { note: ASIDE_LATER }) })
+      if (reply) this.push({ role: 'assistant', content: reply })
+      answered = !!reply
+    }
+    // With the turn over, there is no step to tell.
+    if (answered && wait && !wait.aborted) this.push({ role: 'user', synthetic: 'reminder', content: `<system-reminder>\n${tail ? ASIDE_TAIL : ASIDE_NOTE}\n</system-reminder>` })
+    this.showAsides()
+    return true
+  }
+
+  /** Adds a message nobody wrote here (a report from background work, the morning brief), now or before the next step. */
+  add(message: ChatMessage): void {
+    if (this.abort) this.waiting.push(message)
+    else this.push(message)
+  }
+  private waiting: ChatMessage[] = []
+  private takeWaiting(): boolean {
+    const all = this.waiting.splice(0)
+    for (const m of all) this.push(m)
+    return all.length > 0
+  }
+
+  /** Who the user talks to: the chat's bot, or the character they chose. */
+  private get name(): string {
+    return this.bot?.name ?? CHARACTER_NAME[this.settings.appearance.character]
   }
 
   private closeBrowser() {
@@ -487,7 +612,7 @@ export class Agent {
   }
 
   private systemPrompt(tools: Tool[], ref: ModelRef = this.model): string {
-    return buildSystemPrompt({
+    const prompt = buildSystemPrompt({
       cwd: this.session.meta.cwd,
       project: this.o.project?.(),
       mode: this.o.permissions.mode,
@@ -508,6 +633,8 @@ export class Agent {
       profile: this.settings.profile,
       skills: this.allowedSkills?.map((s) => ({ name: s.name, description: s.description })),
     })
+    const extra = this.o.subagent ? undefined : this.o.extraPrompt?.()
+    return extra ? `${prompt}\n\n${extra}` : prompt
   }
 
   private promptMemory(): { global: string[]; project: string[]; bot?: string[] } {
@@ -614,6 +741,8 @@ export class Agent {
       this.emit({ type: 'notice', level: 'warn', text: `${this.model.modelId} can't see images, so they are left out of what it's sent. Pick a vision model with ⌘/Ctrl+K.` })
     }
     this.repairInterrupted()
+    // Left over from a turn the app's end cut off.
+    if (this.session.asides?.length) void this.takeAsides(null)
     const note = [this.session.pendingNote, this.started || this.o.subagent ? undefined : this.resumeNote()].filter(Boolean).join('\n\n')
     this.started = true
     this.session.pendingNote = undefined
@@ -743,6 +872,8 @@ export class Agent {
     await this.loadModelInfo()
     let nudges = 0
     let lastReview = ''
+    /** This step only looks at what was said after the job was done. */
+    let tail = false
     try {
       for (let step = 0; step < this.settings.agent.maxStepsPerTurn; step++) {
         // Stop may come between steps (during a review nudge, model info, or compaction).
@@ -761,10 +892,34 @@ export class Agent {
           if (step === 0) this.emit({ type: 'notice', level: 'warn', text: msg })
         }
 
+        // What was written meanwhile joins here, where no tool call waits for its result.
+        this.takeWaiting()
+        if (await this.takeAsides(abort.signal, tail)) this.repeats.startTurn()
+        if (abort.signal.aborted) {
+          reason = 'aborted'
+          break
+        }
         await this.maybeCompact(abort.signal)
         this.injectReminders()
-        // With Mixture of Agents on, a final answer is held back and becomes the mixture's draft.
-        const { calls: toolCalls, draft } = await this.step(abort.signal, this.mixing)
+        const current = (this.stepAbort = new AbortController())
+        const signal = AbortSignal.any([abort.signal, current.signal])
+        const interrupted = () => current.signal.aborted && !abort.signal.aborted
+        let out: Awaited<ReturnType<Agent['step']>>
+        try {
+          // With Mixture of Agents on, a final answer is held back and becomes the mixture's draft.
+          out = await this.step(signal, this.mixing || tail)
+        } catch (err) {
+          if (!interrupted()) throw err
+          continue
+        }
+        const { calls: toolCalls, draft } = out
+        const last = tail
+        tail = false
+        if (interrupted()) {
+          if (draft) this.pushDraft(draft)
+          for (const c of toolCalls) this.interrupted(c)
+          continue
+        }
         // A provider may end its stream quietly on abort instead of throwing.
         if (abort.signal.aborted) {
           if (draft) this.pushDraft(draft)
@@ -782,12 +937,19 @@ export class Agent {
             this.push({ role: 'user', content: review.text, synthetic: 'review' })
             continue
           }
-          if (draft) await this.finishMixed(draft, abort.signal)
+          // After what was said meanwhile, "OK" means there was nothing left to add.
+          if (draft && last && nothingLeft(draft.content)) this.emit({ type: 'stream_reset' })
+          else if (draft && !this.mixing) this.pushDraft(draft)
+          else if (draft) await this.finishMixed(draft, abort.signal)
+          if (this.session.asides?.length) {
+            tail = true
+            continue
+          }
           reason = 'done'
           break
         }
         for (let i = 0; i < toolCalls.length; ) {
-          if (abort.signal.aborted) {
+          if (signal.aborted) {
             // Every tool call must get a result or the next request is invalid.
             for (const c of toolCalls.slice(i)) this.interrupted(c)
             break
@@ -796,14 +958,15 @@ export class Agent {
           let j = i
           while (j < toolCalls.length && this.parallelSafe(toolCalls[j])) j++
           if (j - i > 1) {
-            await this.runParallel(toolCalls.slice(i, j), abort.signal)
+            await this.runParallel(toolCalls.slice(i, j), signal)
             i = j
-          } else await this.runTool(toolCalls[i++], abort.signal)
+          } else await this.runTool(toolCalls[i++], signal)
         }
         if (abort.signal.aborted) {
           reason = 'aborted'
           break
         }
+        if (interrupted()) continue
         const verdict = this.repeats.observe(this.stepRecord(toolCalls))
         if (verdict.action === 'nudge') this.repeatNote = repeatNudge(verdict.what, verdict.count)
         else if (verdict.action === 'stop') {
@@ -831,6 +994,10 @@ export class Agent {
         this.emit({ type: 'error', message: (err as Error).message })
       }
     } finally {
+      await this.takeAsides(null)
+      this.takeWaiting()
+      this.busyWith.clear()
+      this.stepAbort = null
       this.abort = null
       this.session.turn = { state: reason, at: Date.now() }
       this.save()
@@ -1046,7 +1213,8 @@ export class Agent {
     let usage: Usage | undefined
     let extra: Record<string, unknown> | undefined
     const retries = this.settings.agent.requestRetries
-    let compactedForOverflow = false
+    /** What was tried to make the chat fit: nothing, a summary, then leaving the oldest part out. */
+    let made = 0
     const key = modelKey(ref)
     for (let attempt = 0; ; attempt++) {
       // A model that can't see images gets a text note in their place, so one image doesn't break the chat.
@@ -1057,7 +1225,7 @@ export class Agent {
       calls = []
       usage = undefined
       extra = undefined
-      partial.content = ''
+      partial.content = this.writing = ''
       try {
         for await (const ev of provider.chat({
           model: ref.modelId,
@@ -1069,7 +1237,7 @@ export class Agent {
         })) {
           if (ev.type === 'text') {
             content += ev.delta
-            partial.content = content
+            partial.content = this.writing = content
             // A held answer may be replaced by the mixture, so it isn't shown while it streams.
             if (!hold) this.emit(ev)
           } else if (ev.type === 'reasoning') {
@@ -1098,12 +1266,15 @@ export class Agent {
           if (signal.aborted) throw signal.reason ?? new Error('Interrupted by user')
           continue
         }
-        // Too long for the model: summarize older history once and try again.
-        if (isContextOverflow(err) && !compactedForOverflow && !signal.aborted) {
-          compactedForOverflow = true
+        // Too long for the model: summarize older history and try again, then leave the oldest part out.
+        if (isContextOverflow(err) && made < 2 && !signal.aborted) {
           this.emit({ type: 'stream_reset' })
-          this.emit({ type: 'notice', level: 'info', text: 'The conversation no longer fits the model. Summarizing older messages and retrying…' })
-          if (await this.compact(signal)) continue
+          if (made++ === 0) {
+            this.emit({ type: 'notice', level: 'info', text: 'The conversation no longer fits the model. Summarizing older messages and retrying…' })
+            if (await this.makeRoom(signal)) continue
+          }
+          made = 2
+          if (this.dropOldest()) continue
         }
         throw err
       }
@@ -1361,12 +1532,14 @@ export class Agent {
     let input: unknown
     const tool = this.activeTools().find((t) => t.name === call.name)
     const finish = async (result: ToolResult, denied = false) => {
+      this.busyWith.delete(call.id)
       const durationMs = Date.now() - started
       await before
       // Only failures of real work count (not malformed calls), and a later success of the same call clears them.
       if (label) {
         const key = `${call.name} ${label.slice(0, 120)}`
-        if (result.isError && !denied) this.failedCalls.push(key)
+        // One the user stopped did not fail.
+        if (result.isError && !denied && !signal.aborted) this.failedCalls.push(key)
         else if (!result.isError) this.failedCalls = this.failedCalls.filter((f) => f !== key)
       }
       if (!result.isError) this.reminders.afterTool(call.name, tool?.kind, input, this.session.meta.cwd)
@@ -1403,6 +1576,7 @@ export class Agent {
     const subject = tool.subject(input)
     label = subject
     this.emit({ type: 'tool_start', callId: call.id, name: call.name, subject, input })
+    this.busyWith.set(call.id, `${call.name} ${subject}`.slice(0, 200))
 
     const pre = await this.hooks('pre', tool, subject, input, signal)
     if (pre?.block) return finish({ content: `Blocked by a hook: ${pre.block}`, isError: true }, true)
@@ -1410,6 +1584,7 @@ export class Agent {
     const verdict = this.o.permissions.check(tool, subject)
     if (verdict.decision === 'deny') return finish({ content: `Permission denied: ${verdict.reason}`, isError: true }, true)
     if (verdict.decision === 'ask') {
+      this.asking = `${tool.name} ${subject}`.slice(0, 300)
       const answer = await this.o.askPermission({
         callId: call.id,
         tool: tool.name,
@@ -1418,7 +1593,7 @@ export class Agent {
         input,
         reason: verdict.reason,
         suggestedRule: this.o.permissions.suggestRule(tool, subject),
-      })
+      }).finally(() => (this.asking = null))
       if (signal.aborted) return finish({ content: 'Interrupted by user.', isError: true }, true)
       if (answer.type === 'deny') {
         const fb = answer.feedback?.trim()
@@ -1484,7 +1659,39 @@ export class Agent {
     const used = this.session.lastPromptTokens ?? estimateTokens(this.session.messages)
     if (used < this.contextLength() * this.settings.agent.compactionThreshold) return
     this.emit({ type: 'notice', level: 'info', text: 'Context is getting full. Summarizing older messages…' })
-    await this.compact(signal)
+    await this.makeRoom(signal)
+  }
+
+  /** Summarizes the older part, or leaves it out when no summary can be made, so a full chat always goes on. */
+  private async makeRoom(signal: AbortSignal): Promise<boolean> {
+    try {
+      if (await this.compact(signal)) return true
+    } catch (err) {
+      if (signal.aborted) throw err
+    }
+    return this.dropOldest()
+  }
+
+  /** Leaves the oldest part of the chat, or else its longest tool results, out of what the model gets. */
+  private dropOldest(): boolean {
+    const split = compactionSplit(this.session.messages)
+    if (split > 2) {
+      this.replaceStart(split, '[The earlier part of this conversation was left out: it no longer fits and could not be summarized. Ask the user if you need something from it.]')
+      this.emit({ type: 'notice', level: 'warn', text: 'This chat got too long and could not be summarized, so its oldest part is left out of what the model sees. You can go on as usual.' })
+      return true
+    }
+    let cut = false
+    this.session.messages = this.session.messages.map((m) => {
+      if (m.role !== 'tool' || m.content.length <= 8000) return m
+      cut = true
+      return { ...m, content: truncate(m.content, 4000) }
+    })
+    if (cut) {
+      this.session.lastPromptTokens = undefined
+      this.save()
+      this.emit({ type: 'compacted', removedMessages: 0 })
+    }
+    return cut
   }
 
   /** Names the chat with the title model, unless it's unset or the chat was renamed meanwhile. */
@@ -1547,8 +1754,15 @@ export class Agent {
       return out
     })
     if (!summary) return false
+    this.replaceStart(split, `[Summary of the earlier conversation]\n\n${summary}`)
+    return true
+  }
+
+  /** Puts one note in place of the first `split` messages. */
+  private replaceStart(split: number, note: string) {
+    this.o.onArchive?.(this.session.messages.slice(0, split))
     this.session.messages = [
-      { role: 'user', content: `[Summary of the earlier conversation]\n\n${summary}` },
+      { role: 'user', content: note },
       { role: 'assistant', content: 'Understood. I have the context from the summary and will continue from there.' },
       ...this.session.messages.slice(split),
     ]
@@ -1560,6 +1774,5 @@ export class Agent {
     if (this.turnAt >= 0) this.turnAt = Math.max(0, shift(this.turnAt))
     this.emit({ type: 'compacted', removedMessages: split })
     this.save()
-    return true
   }
 }
