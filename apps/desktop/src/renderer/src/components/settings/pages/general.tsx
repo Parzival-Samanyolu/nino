@@ -23,6 +23,9 @@ export function ChatPage({ app, save }: PageProps) {
       <Row label={t('settings.chat.showReasoning')} hint={t('settings.chat.showReasoningHint')}>
         <Toggle label={t('settings.chat.showReasoning')} value={a.showReasoning} onChange={(v) => save((s) => ((s.appearance.showReasoning = v), s))} />
       </Row>
+      <Row label={t('settings.chat.quickReplies')} hint={t('settings.chat.quickRepliesHint')}>
+        <Toggle label={t('settings.chat.quickReplies')} value={a.quickReplies} onChange={(v) => save((s) => ((s.appearance.quickReplies = v), s))} />
+      </Row>
       <Row label={t('settings.chat.expandTools')} hint={t('settings.chat.expandToolsHint')}>
         <Toggle label={t('settings.chat.expandTools')} value={a.expandToolCalls} onChange={(v) => save((s) => ((s.appearance.expandToolCalls = v), s))} />
       </Row>

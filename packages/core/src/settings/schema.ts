@@ -900,6 +900,8 @@ export const SettingsSchema = z.object({
       density: z.enum(['comfortable', 'compact']).default('comfortable'),
       expandToolCalls: z.boolean().default(false),
       showReasoning: z.boolean().default(true),
+      /** Buttons for the answers when a reply ends in a question a word can answer (replies.ts). */
+      quickReplies: z.boolean().default(true),
       sendWithEnter: z.boolean().default(true),
       /** Red and green behind changed lines; off = only the + and − signs. */
       diffColors: z.boolean().default(true),

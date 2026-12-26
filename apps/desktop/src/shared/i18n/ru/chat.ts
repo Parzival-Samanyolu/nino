@@ -168,6 +168,7 @@ export default {
   'chat.question.writeOwn': 'Или напишите свой ответ',
   'chat.question.answer': 'Ответить',
   'chat.question.skip': 'Пропустить',
+  'chat.quick.label': 'Быстрые ответы',
 
   // MicButton.tsx, HandsFree.tsx
   'chat.voice.notAllowed': 'Доступ к микрофону не разрешён.',

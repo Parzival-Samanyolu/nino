@@ -137,6 +137,7 @@ export default {
   'chat.question.writeOwn': 'Və ya öz cavabınızı yazın',
   'chat.question.answer': 'Cavab ver',
   'chat.question.skip': 'Keç',
+  'chat.quick.label': 'Qısa cavablar',
 
   // MicButton.tsx, HandsFree.tsx
   'chat.voice.notAllowed': 'Mikrofona giriş icazəsi verilmədi.',

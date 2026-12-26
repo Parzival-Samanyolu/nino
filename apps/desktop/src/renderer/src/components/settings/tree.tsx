@@ -446,7 +446,7 @@ export const TABS: TabDef[] = [
         label: 'settings.section.chat',
         description: 'settings.section.chat.desc',
         page: ChatPage,
-        rows: [['settings.chat.enterSends', 'settings.kw.enterSends'], ['settings.chat.showReasoning', 'settings.kw.showReasoning'], ['settings.chat.expandTools']],
+        rows: [['settings.chat.enterSends', 'settings.kw.enterSends'], ['settings.chat.showReasoning', 'settings.kw.showReasoning'], ['settings.chat.quickReplies'], ['settings.chat.expandTools']],
       },
     ],
   },

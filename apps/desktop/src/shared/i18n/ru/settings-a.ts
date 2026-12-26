@@ -275,6 +275,8 @@ export default {
   'settings.chat.enterSendsHint': 'Если выключено, Enter добавляет новую строку, а отправляет {keys}.',
   'settings.chat.showReasoning': 'Показывать рассуждения модели',
   'settings.chat.showReasoningHint': 'Рассуждения, которые модели с рассуждением передают перед ответом.',
+  'settings.chat.quickReplies': 'Быстрые ответы',
+  'settings.chat.quickRepliesHint': 'Кнопки под ответом, который заканчивается коротким вопросом. Нажатие отправляет слова и никогда не разрешает инструмент.',
   'settings.chat.expandTools': 'Раскрывать вызовы инструментов',
   'settings.chat.expandToolsHint': 'Подробности каждого вызова инструмента открыты по умолчанию. Диффы открыты всегда.',
   'settings.instructions.custom': 'Свои инструкции',

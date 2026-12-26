@@ -275,6 +275,8 @@ export default {
   'settings.chat.enterSendsHint': 'Kapalıyken Enter yeni satır ekler, {keys} gönderir.',
   'settings.chat.showReasoning': 'Modelin düşünmesini göster',
   'settings.chat.showReasoningHint': 'Düşünen modellerin yanıt vermeden önce akış hâlinde gönderdiği düşünme metni.',
+  'settings.chat.quickReplies': 'Hızlı yanıtlar',
+  'settings.chat.quickRepliesHint': 'Kısa bir soruyla biten yanıtın altında düğmeler. Dokunuş sözü gönderir, hiçbir zaman bir araca izin vermez.',
   'settings.chat.expandTools': 'Araç çağrılarını açık göster',
   'settings.chat.expandToolsHint': 'Her araç çağrısının ayrıntıları varsayılan olarak açık olsun. Farklar her zaman açıktır.',
   'settings.instructions.custom': 'Özel talimatlar',

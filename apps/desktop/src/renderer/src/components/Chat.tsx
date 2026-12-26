@@ -17,6 +17,7 @@ import { Fold } from './Fold'
 import { AppIcon } from './icons'
 import { HELPER, HelperFace } from './Helper'
 import { Nino } from './Nino'
+import { quickReplies } from '@harness/core/replies'
 import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
 import { EDITION } from '../../../shared/edition'
@@ -315,6 +316,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
           </>
         )}
         {session.todos.length > 0 && <Todos todos={session.todos} />}
+        {!app.running && !approval && !question && appearance.quickReplies && <QuickReplies message={session.messages.at(-1)} onError={onError} />}
         {program && <ProgramCard app={app} program={program} view={app.external!} empty={empty} told={live.notices.some((n) => n.text === app.external!.error)} onState={onState} onError={onError} />}
         <Notices app={app} live={live} onDismiss={onDismiss} onSettings={onSettings} onRetry={program ? undefined : onRetry} onContinue={program ? undefined : onContinue} onUndoMemory={onUndoMemory} />
       </div>
@@ -679,6 +681,29 @@ function MixedFrom({ info }: { info: MixtureInfo }) {
 }
 
 /** The reply being written. In a bot's chat it also says what the bot is doing; in others Nino does, above the message box. */
+/** The answers to a question the last reply ended with. A tap sends the words, as if you had typed them. */
+function QuickReplies({ message, onError }: { message?: ChatMessage; onError: (e: unknown) => void }) {
+  const { t } = useT()
+  const [sent, setSent] = useState(false)
+  const text = message?.role === 'assistant' && !message.toolCalls?.length ? message.content : ''
+  const answers = useMemo(() => quickReplies(text ?? ''), [text])
+  useEffect(() => setSent(false), [text])
+  if (!answers.length || sent) return null
+  const send = (a: string) => {
+    setSent(true)
+    api.agent.send(a).catch((e) => (setSent(false), onError(e)))
+  }
+  return (
+    <div className="quick-replies" role="group" aria-label={t('chat.quick.label')}>
+      {answers.map((a) => (
+        <button key={a} className="chip" onClick={() => send(a)}>
+          {a}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function LiveReply({ live, showReasoning, botName }: { live: LiveState; showReasoning: boolean; botName?: string }) {
   const { t } = useT()
   if (!botName && !live.streamText && !(live.streamReasoning && showReasoning)) return null

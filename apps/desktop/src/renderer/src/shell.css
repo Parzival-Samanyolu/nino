@@ -2026,3 +2026,14 @@ input.editable {
     clip-path: inset(50%);
   }
 }
+
+.quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -4px;
+}
+.quick-replies .chip {
+  height: 34px;
+  padding: 0 14px;
+}

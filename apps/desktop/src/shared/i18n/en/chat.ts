@@ -134,6 +134,7 @@ export default {
   'chat.question.writeOwn': 'Or write your own answer',
   'chat.question.answer': 'Answer',
   'chat.question.skip': 'Skip',
+  'chat.quick.label': 'Quick answers',
 
   // MicButton.tsx, HandsFree.tsx
   'chat.voice.notAllowed': 'Microphone access was not allowed.',

@@ -274,6 +274,8 @@ export default {
   'settings.chat.enterSendsHint': 'Off: Enter adds a new line and {keys} sends.',
   'settings.chat.showReasoning': 'Show model reasoning',
   'settings.chat.showReasoningHint': 'The thinking that reasoning models stream before they answer.',
+  'settings.chat.quickReplies': 'Quick replies',
+  'settings.chat.quickRepliesHint': 'Buttons under a reply that ends in a short question. A tap sends the words; it never approves a tool.',
   'settings.chat.expandTools': 'Expand tool calls',
   'settings.chat.expandToolsHint': 'Open each tool call’s details by default. Diffs are always open.',
   'settings.instructions.custom': 'Custom instructions',
