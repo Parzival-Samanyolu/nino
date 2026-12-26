@@ -471,7 +471,7 @@ export const TABS: TabDef[] = [
           ['settings.notify.hasQuestion', 'settings.kw.notify'],
         ],
       },
-      { id: 'shortcuts', label: 'settings.section.shortcuts', description: 'settings.section.shortcuts.desc', page: ShortcutsPage, rows: SHORTCUTS.map((s): RowDef => [shortcutLabel(s.id), 'settings.kw.shortcuts']) },
+      { id: 'shortcuts', label: 'settings.section.shortcuts', description: 'settings.section.shortcuts.desc', page: ShortcutsPage, rows: [['settings.quick.entry', 'settings.kw.shortcuts'] as RowDef].concat(SHORTCUTS.map((s): RowDef => [shortcutLabel(s.id), 'settings.kw.shortcuts'])) },
       {
         id: 'advanced.desktop',
         label: 'settings.section.advanced.desktop',

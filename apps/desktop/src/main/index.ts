@@ -3,7 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
-import { quietUntil, applyImport, LocalApi, LocalApiError, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl } from '@harness/core'
+import { applyImport, LocalApi, LocalApiError, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl, quietUntil } from '@harness/core'
+import { QuickEntry } from './quick-entry'
 import { IPC_EVENT, type RendererError, type TrackEvent, type UiEvent } from '../shared/ipc'
 import { encodeAppError } from '../shared/app-error'
 import { EDITION } from '../shared/edition'
@@ -116,6 +117,17 @@ function applyDesktopSettings() {
   const s = controller.getSettings().app
   if (loginItems && app.isPackaged && app.getLoginItemSettings().openAtLogin !== s.launchAtLogin) app.setLoginItemSettings({ openAtLogin: s.launchAtLogin })
   keepAwake(controller.state().runningSessions.length > 0)
+  if (s.onboarded) quick?.apply()
+}
+
+/** The box that starts a chat from anywhere (quick-entry.ts). */
+let quick: QuickEntry | null = null
+
+function showWindow() {
+  if (!win || win.isDestroyed()) createWindow()
+  if (win!.isMinimized()) win!.restore()
+  win!.show()
+  win!.focus()
 }
 
 /** Settings handlers return a new state; the desktop-level ones are applied after each. */
@@ -279,6 +291,7 @@ function createWindow() {
     },
   })
   win.once('ready-to-show', () => win?.show())
+  win.once('closed', () => quick?.close())
 
   // Links open in the real browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -629,6 +642,20 @@ app.whenReady().then(async () => {
   telemetry.event('app.start', { packaged: app.isPackaged })
   telemetry.start()
   registerIpc()
+  quick = new QuickEntry({
+    settings: () => controller.getSettings().app.quickEntry,
+    state: () => controller.quickState(windowTheme()),
+    background: windowBackground,
+    send: async (text, projectId) => {
+      const why = await controller.quickStart(text, projectId)
+      if (!why) showWindow()
+      return why
+    },
+    onRegistered: () => {
+      controller.quickEntryTaken = !!quick?.taken
+      controller.pushState()
+    },
+  })
   serveMedia()
   setPermissionHandlers()
   await controller.restoreWorkspace()
@@ -646,7 +673,7 @@ app.whenReady().then(async () => {
   setInterval(() => controller.pruneSessions(), 6 * 60 * 60 * 1000).unref()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (!win || win.isDestroyed()) createWindow()
   })
 })
 
@@ -662,6 +689,7 @@ app.on('before-quit', (e) => {
   } catch {
     /* quitting goes on */
   }
+  quick?.dispose()
   const done = () => app.quit()
   Promise.race([Promise.all([controller.dispose(), telemetry?.flush(), localApi?.stop()]), new Promise((r) => setTimeout(r, 2000))]).then(done, done)
 })

@@ -75,7 +75,7 @@ export function formatCombo(combo: string, mac: boolean): string {
 /** Why a combo can't be used for `id`, or null when it can. `taken` names the shortcut that already has it. */
 export type ComboProblem = { kind: 'noModifier' } | { kind: 'reserved' } | { kind: 'taken'; by: ShortcutId }
 
-export function comboProblem(combo: string, id: ShortcutId, settings: Settings): ComboProblem | null {
+export function comboProblem(combo: string, id: ShortcutId | 'quick', settings: Settings): ComboProblem | null {
   const parts = combo.split('+')
   const key = parts.at(-1) ?? ''
   if (!parts.some((p) => p === 'Mod' || p === 'Ctrl' || p === 'Alt') && !/^F\d{1,2}$/.test(key)) return { kind: 'noModifier' }

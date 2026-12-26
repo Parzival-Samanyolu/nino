@@ -1,0 +1,46 @@
+.quick {
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px 14px;
+  background: var(--bg);
+  border: 1px solid var(--control-border);
+  -webkit-app-region: drag;
+}
+.quick :is(textarea, select, button) {
+  -webkit-app-region: no-drag;
+}
+.quick-top {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+}
+.quick textarea {
+  flex: 1;
+  height: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.45;
+  padding: 6px 0;
+}
+.quick-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.quick-foot select {
+  max-width: 220px;
+  height: 32px;
+}
+.quick-foot .send {
+  width: 38px;
+  height: 36px;
+}

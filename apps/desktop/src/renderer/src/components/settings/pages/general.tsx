@@ -220,9 +220,10 @@ const shortcutHelp = (id: ShortcutId): MessageKey => `settings.shortcuts.${id}He
 export function ShortcutsPage({ app, save }: PageProps) {
   const { t } = useT()
   const mac = isMac(app.platform)
-  const [recording, setRecording] = useState<ShortcutId | null>(null)
-  const [problem, setProblem] = useState<{ id: ShortcutId; text: string } | null>(null)
-  const record = (id: ShortcutId) => (e: React.KeyboardEvent) => {
+  const quick = app.settings.app.quickEntry
+  const [recording, setRecording] = useState<ShortcutId | 'quick' | null>(null)
+  const [problem, setProblem] = useState<{ id: ShortcutId | 'quick'; text: string } | null>(null)
+  const record = (id: ShortcutId | 'quick') => (e: React.KeyboardEvent) => {
     if (e.key === 'Tab') return
     e.preventDefault()
     e.stopPropagation()
@@ -240,6 +241,7 @@ export function ShortcutsPage({ app, save }: PageProps) {
     }
     setProblem(null)
     setRecording(null)
+    if (id === 'quick') return save((s) => ((s.app.quickEntry.shortcut = combo), s))
     const def = SHORTCUTS.find((s) => s.id === id)!.combo
     save((s) => {
       if (combo === def) delete s.shortcuts[id]
@@ -247,8 +249,27 @@ export function ShortcutsPage({ app, save }: PageProps) {
       return s
     })
   }
+  const taken = quick.enabled && app.quickEntryTaken
   return (
     <>
+      <Section title={t('settings.quick.title')}>
+        <Row label={t('settings.quick.entry')} hint={problem?.id === 'quick' ? <span className="warn">{problem.text}</span> : taken ? <span className="warn">{t('settings.quick.taken', { keys: formatCombo(quick.shortcut, mac) })}</span> : t('settings.quick.hint')}>
+          <div className="inline">
+            {quick.enabled && (
+              <button
+                className={`btn kbd-btn ${recording === 'quick' ? 'recording' : ''}`}
+                aria-label={recording === 'quick' ? t('settings.shortcuts.pressFor', { name: t('settings.quick.entry') }) : t('settings.shortcuts.change', { name: t('settings.quick.entry'), keys: formatCombo(quick.shortcut, mac) })}
+                onClick={() => (setRecording(recording === 'quick' ? null : 'quick'), setProblem(null))}
+                onKeyDown={recording === 'quick' ? record('quick') : undefined}
+                onBlur={() => recording === 'quick' && setRecording(null)}
+              >
+                {recording === 'quick' ? t('settings.shortcuts.pressKeys') : <kbd>{formatCombo(quick.shortcut, mac)}</kbd>}
+              </button>
+            )}
+            <Toggle label={t('settings.quick.entry')} value={quick.enabled} onChange={(v) => save((s) => ((s.app.quickEntry.enabled = v), s))} />
+          </div>
+        </Row>
+      </Section>
       <Section title={t('settings.shortcuts.changeable')} description={t('settings.shortcuts.changeableDesc')}>
         {SHORTCUTS.map((sc) => {
           const combo = shortcutFor(app.settings, sc.id)

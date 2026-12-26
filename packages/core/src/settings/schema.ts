@@ -941,6 +941,8 @@ export const SettingsSchema = z.object({
         .prefault({}),
       /** Nothing pops up between these times; it shows when they end (quiet.ts). */
       quietHours: z.object({ enabled: z.boolean().default(false), from: z.string().default('22:00'), to: z.string().default('08:00') }).prefault({}),
+      /** A small box over any app that starts a chat, and the shortcut that opens it from anywhere. */
+      quickEntry: z.object({ enabled: z.boolean().default(true), shortcut: z.string().default('Alt+Shift+Space') }).prefault({}),
       /** Start the app when you log in (macOS and Windows). */
       launchAtLogin: z.boolean().default(false),
       /** On launch, show the last folder's most recent chat; off starts a new chat there. */

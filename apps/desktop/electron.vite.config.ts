@@ -20,11 +20,12 @@ export default defineConfig({
     build: { externalizeDeps: true },
   },
   preload: {
-    build: { externalizeDeps: true },
+    // One file each: a sandboxed preload can't load a second one.
+    build: { externalizeDeps: true, rollupOptions: { input: { index: resolve(__dirname, 'src/preload/index.ts'), quick: resolve(__dirname, 'src/preload/quick.ts') } } },
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
-    build: { rollupOptions: { input: resolve(__dirname, 'src/renderer/index.html') } },
+    build: { rollupOptions: { input: { index: resolve(__dirname, 'src/renderer/index.html'), quick: resolve(__dirname, 'src/renderer/quick.html') } } },
     plugins: [react(), csp()],
   },
 })

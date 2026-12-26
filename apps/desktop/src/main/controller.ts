@@ -180,6 +180,7 @@ import {
 import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@harness/core/synapse'
 import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView } from '../shared/ipc'
 import { LocalModels } from './local-models'
+import type { QuickState } from '../shared/quick'
 import { AppError, systemLanguages, tm } from './i18n'
 import { log } from './logger'
 import type { KnownChild } from './resources'
@@ -2605,6 +2606,39 @@ export class AppController {
     await this.agent!.send(expanded, { files, images })
   }
 
+  quickEntryTaken = false
+
+  /** What the quick entry box shows. */
+  quickState(theme: QuickState['theme']): QuickState {
+    const { appearance, projects } = this.settings
+    return {
+      theme,
+      language: appearance.language,
+      systemLanguages: systemLanguages(),
+      platform: process.platform,
+      nino: { show: appearance.nino.show, move: appearance.nino.move && appearance.motion },
+      fontFamily: appearance.fontFamily,
+      projects: projects.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
+      projectId: this.currentProject()?.id ?? null,
+      model: this.plainModel().modelId.split('/').at(-1) ?? '',
+    }
+  }
+
+  /** Starts a chat from the quick entry box and shows it. Resolves to why it couldn't, or null once it runs. */
+  async quickStart(text: string, projectId: string | null): Promise<string | null> {
+    try {
+      const state = await this.newProjectChat(projectId)
+      this.send({ type: 'state', state })
+      const turn = this.sendMessage(text)
+      // The turn goes on by itself; only what stops it from starting (no key, no folder) is told in the box.
+      turn.catch(() => {})
+      await Promise.race([turn, new Promise((r) => setTimeout(r, 200))])
+      return null
+    } catch (e) {
+      return (e as Error).message
+    }
+  }
+
   /** Stops the chat shown in the window; other chats keep going. */
   stop() {
     if (!this.activeId) return
@@ -3044,6 +3078,7 @@ export class AppController {
       running: (this.agent ?? this.lobby ?? this.external)?.running ?? false,
       runningSessions: [...[...this.agents.entries()].filter(([, r]) => r.agent.running).map(([id]) => id), ...[...this.lobbies.entries(), ...this.externals.entries()].filter(([, l]) => l.running).map(([id]) => id)],
       external: this.external?.view() ?? null,
+      quickEntryTaken: this.quickEntryTaken,
       programs: this.programList(),
       awaitingSessions: [...new Set([...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId))],
       questions: [...this.questions.values()].map(({ sessionId, request }) => ({ sessionId, request })),

@@ -486,6 +486,8 @@ export interface AppState {
   runningSessions: string[]
   /** When another program runs the chat on screen: its state, sign-ins and settings. */
   external: AcpView | null
+  /** The quick entry shortcut is on, but another app has it or this system allows none. */
+  quickEntryTaken: boolean
   /** The programs Nino can be the window for, found on this computer or not. */
   programs: ProgramInfo[]
   /** Chats waiting for you to approve a tool or answer a question. */
