@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { MemoryStore, applyImport, findXariProfile, importXariProfile, loadSettingsFile, type SecretBackend } from '../src/index.js'
+import { MemoryStore, applyImport, findXariProfile, importXariProfile, hasOwnChats, loadSettingsFile, type SecretBackend } from '../src/index.js'
 
 let root: string, from: string, to: string
 const store = (kind: SecretBackend['kind'], data: Record<string, string> = {}): SecretBackend & { data: Record<string, string> } => ({ kind, data, get: (id) => data[id], set: (id, v) => void (data[id] = v), delete: (id) => void delete data[id] })
@@ -94,5 +94,16 @@ describe('bringing in a Xarı profile', () => {
   it('never mixes into a profile that has chats', () => {
     importXariProfile(from, to)
     expect(() => importXariProfile(from, to)).toThrow('already has chats')
+  })
+
+  it('still counts as new while only the empty main chat is there', () => {
+    const main = path.join(to, 'sessions', 'main.json')
+    const write = (messages: unknown[]) => (fs.mkdirSync(path.dirname(main), { recursive: true }), fs.writeFileSync(main, JSON.stringify({ meta: { id: 'main', main: true }, messages })))
+    write([{ role: 'user', content: 'hi' }])
+    expect(hasOwnChats(to)).toBe(true)
+    write([])
+    expect(hasOwnChats(to)).toBe(false)
+    importXariProfile(from, to)
+    expect(fs.existsSync(main)).toBe(true)
   })
 })

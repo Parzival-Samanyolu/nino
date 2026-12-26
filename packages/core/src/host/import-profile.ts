@@ -52,6 +52,18 @@ const chatFiles = (dir: string): string[] => {
   }
 }
 
+/** Every profile has a main chat from its first start. Until something is said there, the profile counts as new. */
+export function hasOwnChats(dir: string): boolean {
+  return chatFiles(dir).some((f) => {
+    try {
+      const s = JSON.parse(fs.readFileSync(path.join(dir, 'sessions', f), 'utf8')) as { meta?: { main?: boolean }; messages?: unknown[] }
+      return !s.meta?.main || !!s.messages?.length
+    } catch {
+      return true
+    }
+  })
+}
+
 /** Same key as MemoryStore's file for a folder. */
 const memoryFile = (folder: string) => `${createHash('sha256').update(folder.normalize('NFC')).digest('hex').slice(0, 16)}.md`
 
@@ -90,8 +102,9 @@ function copyTree(from: string, to: string) {
 
 /** Copies a Xarı profile into an empty Nino one. Settings take effect at the next start (`applyImport`). */
 export function importXariProfile(from: string, to: string, secrets?: { from: SecretBackend; to: SecretBackend }): ImportReport {
-  if (chatFiles(to).length) throw new Error('This profile already has chats.')
+  if (hasOwnChats(to)) throw new Error('This profile already has chats.')
   const raw = JSON.parse(fs.readFileSync(settingsPath(from), 'utf8')) as unknown
+  const chats = chatFiles(from).length
   fs.mkdirSync(to, { recursive: true })
   for (const part of PARTS) {
     const src = path.join(from, part)
@@ -139,7 +152,7 @@ export function importXariProfile(from: string, to: string, secrets?: { from: Se
   settings.app.onboarded = true
   const keys = copyKeys(settings, secrets)
   fs.writeFileSync(path.join(to, PENDING), JSON.stringify(settings, null, 2))
-  return { chats: chatFiles(to).length, ...keys, turnedOff: on }
+  return { chats, ...keys, turnedOff: on }
 }
 
 /** Provider, tool, mail and notes keys. ChatGPT's sign-in stays behind: two apps sharing one would sign each other out. */

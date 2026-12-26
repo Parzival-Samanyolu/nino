@@ -1,7 +1,7 @@
 // Opens the app that `pnpm dist` packaged, the way a person would, and checks what they'd meet:
 // the first-run window, chats brought in from Xarı, then the main window, a chat answered by a stand-in model on this
 // computer, and a terminal. Uses a throwaway profile. Pictures go to release/check/.
-const { spawn } = require('node:child_process')
+const { spawn, spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const http = require('node:http')
 const os = require('node:os')
@@ -132,7 +132,14 @@ async function main() {
     )
     await open('main', 9342, data, async ({ run, shot }) => {
       await until('the main window', () => run(`!!document.querySelector('.rail') && !!document.querySelector('.composer textarea')`))
+      if (!(await run(`!!document.querySelector('.home-hello')`))) throw new Error('The main chat is not what opens first')
       console.log('ok  main window')
+      // The system draws the window buttons, so only a picture of the screen shows them.
+      if (process.platform === 'darwin') {
+        await sleep(1500)
+        const r = spawnSync('screencapture', ['-x', path.join(shots, 'darwin-screen.png')], { timeout: 20_000 })
+        if (r.status !== 0) console.log(`no picture of the screen: ${r.stderr}`)
+      }
 
       await run(`(() => {
         const box = document.querySelector('.composer textarea')
@@ -152,6 +159,10 @@ async function main() {
       })()`)
       await sleep(500)
       const logs = fs.readdirSync(path.join(data, 'logs')).map((f) => fs.readFileSync(path.join(data, 'logs', f), 'utf8')).join('')
+      await run('location.reload()')
+      await until('the window to go by the name Ali', () => run(`document.title === 'Ali' && !!document.querySelector('.composer textarea')`))
+      await shot('ali')
+      if (process.platform !== 'linux' && logs.includes('No tray icon')) throw new Error('The tray icon could not be made')
       if (logs.includes('icon could not be read')) throw new Error('The character icon is missing from the app')
       if (process.platform === 'darwin' && !logs.includes('The Dock shows ali')) throw new Error('The Dock icon did not change')
       console.log('ok  character icon')

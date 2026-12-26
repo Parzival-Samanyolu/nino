@@ -138,6 +138,7 @@ import {
   detectPlugins,
   detectSecretBackend,
   findXariProfile,
+  hasOwnChats,
   importXariProfile,
   XARI_KEYCHAIN_SERVICE,
   type ImportReport,
@@ -510,7 +511,7 @@ export class AppController {
    */
   /** Xarı's profile, while this one is new and has no chats to mix it with. */
   private xariProfile() {
-    if (this.settings.app.onboarded || this.store.list().length) return null
+    if (this.settings.app.onboarded || hasOwnChats(this.dataDir)) return null
     return findXariProfile()
   }
 
