@@ -1,3 +1,4 @@
+import { formatDate, formatDay, type Lang } from '@harness/core/i18n'
 import { useMemo } from 'react'
 import { weekdaysOf } from '@harness/core/schedule'
 import type { AppState, Settings } from '../../../shared/ipc'
@@ -8,10 +9,9 @@ import { useFormat, useT } from './i18n'
 export type Automation = Settings['schedules'][number]
 
 /** Weekday names in the UI language, Sunday first. */
-export function weekdayNames(lang: string, weekday: 'long' | 'short'): string[] {
-  const name = new Intl.DateTimeFormat(lang, { weekday })
+export function weekdayNames(lang: Lang, weekday: 'long' | 'short'): string[] {
   // 1 January 2023 was a Sunday.
-  return Array.from({ length: 7 }, (_, i) => name.format(new Date(2023, 0, 1 + i)))
+  return Array.from({ length: 7 }, (_, i) => formatDate(lang, new Date(2023, 0, 1 + i).getTime(), { weekday }))
 }
 
 /** What starts an automation and when, in words. */
@@ -31,7 +31,7 @@ export function useAutomationText() {
       const days = Math.round((midnight(d) - midnight(new Date())) / 86_400_000)
       const day =
         Math.abs(days) <= 1
-          ? new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(days, 'day')
+          ? formatDay(lang, days as -1 | 0 | 1)
           : days > 0 && days < 7
             ? fmt.date(ms, { weekday: 'long' })
             : fmt.date(ms, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })

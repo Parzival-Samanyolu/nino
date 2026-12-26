@@ -208,4 +208,10 @@ export default {
   'work.steps': 'Шаги',
   'work.files': { one: 'Изменён {count} файл', few: 'Изменено {count} файла', many: 'Изменено {count} файлов', other: 'Изменено {count} файла' },
   'work.undone': 'Изменения отменены',
+  'shell.approval.make.image': '{name} хочет создать картинку',
+  'shell.approval.make.edit': '{name} хочет изменить картинку',
+  'shell.approval.make.speech': '{name} хочет озвучить текст',
+  'shell.approval.make.video': '{name} хочет создать видео',
+  'shell.approval.make.music': '{name} хочет создать музыку',
+  'shell.approval.make.sound': '{name} хочет создать звук',
 } satisfies Record<keyof typeof en, Message>

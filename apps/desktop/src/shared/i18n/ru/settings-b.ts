@@ -667,4 +667,5 @@ export default {
   'settings.data.checkPrices': 'Проверить сейчас',
   'settings.data.pricesDone': 'Это самый новый список.',
   'settings.data.pricesFailed': 'Не удалось скачать список. Цены остаются прежними.',
+  'settings.tools.mcpSignIn': 'нужен вход',
 } satisfies Record<keyof typeof en, Message>

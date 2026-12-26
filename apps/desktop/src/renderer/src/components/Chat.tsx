@@ -17,6 +17,7 @@ import { Fold } from './Fold'
 import { AppIcon } from './icons'
 import { HelperFace } from './Helper'
 import { Nino } from './Nino'
+import { MEDIA_TOOL_KIND } from '@harness/core/media'
 import { quickReplies } from '@harness/core/replies'
 import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
@@ -30,7 +31,7 @@ import { speakerFor, type SpeakAs } from '../lib/speech'
 import { useFormat, useT } from '../lib/i18n'
 import { rich } from '../lib/rich'
 import { AutomationActs, AutomationCard, AutomationDrafts, AutomationMark } from './AutomationCard'
-import { MediaPreview } from './MediaPreview'
+import { MAKING, MakingInline, MediaPreview } from './MediaPreview'
 import './tool-motion.css'
 import { useCast } from '../lib/cast'
 
@@ -791,7 +792,7 @@ function Thinking({ tools, status }: { tools: Record<string, ToolLive>; status?:
         <i />
         <i />
       </span>
-      {running ? (running.name === 'task' ? t('chat.live.helper', { name: cast.helper.name, count: Object.values(tools).filter((x) => !x.done && x.name === 'task').length }) : t('chat.live.running', { tool: running.name })) : (status ?? t('chat.live.working'))}
+      {running ? (running.name === 'task' ? t('chat.live.helper', { name: cast.helper.name, count: Object.values(tools).filter((x) => !x.done && x.name === 'task').length }) : running.name in MEDIA_TOOL_KIND ? t(MAKING[MEDIA_TOOL_KIND[running.name]]) : t('chat.live.running', { tool: running.name })) : (status ?? t('chat.live.working'))}
     </div>
   )
 }
@@ -868,6 +869,8 @@ const ToolCard = memo(function ToolCard(props: {
   const open = toggled ?? (props.expandDefault || !!diff)
 
   if (call.name === 'todo_write') return null
+  if (media) return <MediaPreview view={media} />
+  if (call.name in MEDIA_TOOL_KIND && pending && !approval) return <MakingInline kind={MEDIA_TOOL_KIND[call.name]} text={subject} note={live?.progress} />
   if (display?.kind === 'automation' && result) return <AutomationCard id={display.id} name={display.name} change={display.change} />
   if (display?.kind === 'work' && result) return <WorkTile id={display.id} title={display.title} />
   if (call.name === 'ask_user') return <AskUserCard input={input} result={result} question={question} />
@@ -944,7 +947,6 @@ const ToolCard = memo(function ToolCard(props: {
         </div>
       </Fold>
       {!open && !approval && pending && live?.progress && <pre className="tool-output tail">{live.progress.split('\n').slice(-4).join('\n')}</pre>}
-      {media && <MediaPreview view={media} />}
     </div>
   )
 })

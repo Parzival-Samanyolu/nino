@@ -66,7 +66,7 @@ export interface MediaAccess {
   folder: string
   /** The chat's model can see images, so a made picture is shown to it. */
   vision: boolean
-  defaults: { voice: string; quality: MediaQuality; videoSeconds: number }
+  defaults: { voice: (t: MediaTarget) => string | undefined; quality: MediaQuality; videoSeconds: number }
   /** Counts a finished job's cost in usage and budgets. */
   record(target: MediaTarget, out: MediaOutput): void
   /** Runs a job on a signed-in account (Google's plan, ElevenLabs). */
@@ -74,7 +74,7 @@ export interface MediaAccess {
   /** Keeps a file a tool server sent, outside the project; returns where. */
   keep?(bytes: Uint8Array, mediaType: string, name: string): string
   /** A file was made: the Media page lists it. */
-  made?(item: { kind: MediaKind; prompt: string; file: string; out: MediaOutput; provider: string }): void
+  made?(item: { kind: MediaKind; prompt: string; file: string; out: MediaOutput; provider: string; modelName?: string }): void
   fetch?: typeof fetch
   /** How often a video job is checked (tests). */
   pollMs?: number

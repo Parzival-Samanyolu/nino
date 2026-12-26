@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AppState, ProjectView, SessionMeta, UpdateStatus } from '../../../shared/ipc'
-import { MEDIA_KINDS, type MediaKind } from '@harness/core/media'
 import { EDITION } from '../../../shared/edition'
 import { api } from '../lib/api'
 import { useFormat, useT } from '../lib/i18n'
@@ -8,7 +7,9 @@ import { fold } from '../lib/text'
 import { BotsPanel } from './BotsPanel'
 import { Fold } from './Fold'
 import { useChanged } from '../lib/motion'
-import { AppIcon, type AppIconName } from './icons'
+import { AREA_KINDS, MEDIA_AREAS, useMedia, versionsOf, type MediaArea } from '../lib/media'
+import { AREA_ICON } from './media/Connect'
+import { AppIcon } from './icons'
 import { Menu } from './Menu'
 import { ProjectTile } from './ProjectTile'
 import type { Area } from './Rail'
@@ -31,12 +32,10 @@ interface Props {
   onEditBot: (id?: string) => void
   /** Opens the lobby dialog: a lobby's id to edit it, nothing for a new one. */
   onEditLobby: (id?: string) => void
-  media: MediaKind | null
-  onMedia: (kind: MediaKind) => void
+  media: { area: MediaArea; project: string | null } | null
+  onMedia: (area: MediaArea, project: string | null) => void
   update: UpdateStatus
 }
-
-const MEDIA_ICON: Record<MediaKind, AppIconName> = { image: 'media', edit: 'pencil', speech: 'speech', video: 'video' }
 
 /** The list beside the rail: projects and chats, or what the open area has. */
 export function Sidebar(props: Props) {
@@ -45,22 +44,7 @@ export function Sidebar(props: Props) {
   return (
     <aside className="sidebar" aria-label={t(area === 'bots' ? 'shell.rail.bots' : area === 'media' ? 'shell.rail.media' : 'shell.side.label')}>
       {area === 'media' ? (
-        <>
-          <h1 className="side-title">{t('shell.rail.media')}</h1>
-          <div className="side-panel media-panel">
-            <p className="muted small pad">{t('media.panel.hint')}</p>
-            <ul className="media-panel-kinds">
-              {MEDIA_KINDS.map((k) => (
-                <li key={k}>
-                  <button className={`media-panel-item ${media === k ? 'on' : ''}`} aria-current={media === k ? 'page' : undefined} onClick={() => onMedia(k)}>
-                    <AppIcon name={MEDIA_ICON[k]} size={18} />
-                    {t(`media.kind.${k}`)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </>
+        <MediaSide app={app} media={media} onMedia={onMedia} />
       ) : area === 'bots' || !EDITION.features.coding ? (
         <div className="side-panel side-bots">
           <BotsPanel app={app} onState={onState} onError={onError} onEditBot={props.onEditBot} onEditLobby={props.onEditLobby} onChat={onChat} settingsOpen={false} />
@@ -70,6 +54,52 @@ export function Sidebar(props: Props) {
       )}
       <UpdateButton update={update} />
     </aside>
+  )
+}
+
+/** What there is to make, and the projects that have something made. */
+function MediaSide({ app, media, onMedia }: Pick<Props, 'app' | 'media' | 'onMedia'>) {
+  const { t } = useT()
+  const { items } = useMedia()
+  const project = media?.project ?? null
+  const mine = project ? items.filter((i) => i.project === project) : items
+  const count = (a: MediaArea) => versionsOf(mine.filter((i) => AREA_KINDS[a].includes(i.kind))).length
+  const projects = app.projects.map((p) => ({ p, n: versionsOf(items.filter((i) => i.project === p.id)).length })).filter((x) => x.n || x.p.id === project)
+  return (
+    <>
+      <h1 className="side-title">{t('shell.rail.media')}</h1>
+      <div className="side-panel media-panel">
+        <ul className="media-panel-kinds">
+          {MEDIA_AREAS.map((a) => (
+            <li key={a}>
+              <button className={`media-panel-item ${media?.area === a ? 'on' : ''}`} aria-current={media?.area === a ? 'page' : undefined} onClick={() => onMedia(a, project)}>
+                <AppIcon name={AREA_ICON[a]} size={18} />
+                <span className="ellipsis">{t(`media.area.${a}`)}</span>
+                {!!count(a) && <span className="md-count">{count(a)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!!projects.length && (
+          <>
+            <div className="side-group">
+              <h2>{t('shell.rail.projects')}</h2>
+            </div>
+            <ul className="project-list">
+              {projects.map(({ p, n }) => (
+                <li key={p.id}>
+                  <button className={`media-panel-item ${project === p.id ? 'on' : ''}`} aria-pressed={project === p.id} onClick={() => onMedia(media?.area ?? 'pictures', project === p.id ? null : p.id)}>
+                    <ProjectTile name={p.name} />
+                    <span className="ellipsis">{p.name}</span>
+                    <span className="md-count">{n}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </>
   )
 }
 

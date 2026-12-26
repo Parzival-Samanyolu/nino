@@ -137,10 +137,11 @@ function unpairs(list: string[], sep: string): Record<string, string> {
 }
 
 const stateText = (t: T, state: McpServerStatus['state']): string =>
-  ({ connecting: t('settings.tools.mcpConnecting'), ready: t('settings.tools.mcpConnected'), error: t('settings.tools.mcpFailed'), off: t('settings.tools.mcpOff') })[state]
+  ({ connecting: t('settings.tools.mcpConnecting'), ready: t('settings.tools.mcpConnected'), error: t('settings.tools.mcpFailed'), signIn: t('settings.tools.mcpSignIn'), off: t('settings.tools.mcpOff') })[state]
 
 export function McpPage({ app, save, onState, onError }: PageProps) {
   const { t } = useT()
+  const [signing, setSigning] = useState<string | null>(null)
   const servers = app.settings.mcp.servers
   const status = new Map(app.mcp.servers.map((s) => [s.id, s]))
   const [draft, setDraft] = useState({ name: '', transport: 'stdio' as 'stdio' | 'http', target: '' })
@@ -175,6 +176,8 @@ export function McpPage({ app, save, onState, onError }: PageProps) {
           </div>
         )}
         {servers.map((srv, i) => {
+          // The ElevenLabs account for media is under Media.
+          if (srv.transport === 'http' && srv.media) return null
           const st = status.get(srv.id)
           const state = st?.state ?? (srv.enabled ? 'connecting' : 'off')
           return (
@@ -195,6 +198,23 @@ export function McpPage({ app, save, onState, onError }: PageProps) {
                   {srv.transport === 'stdio' ? [srv.command, ...srv.args].map(quote).join(' ') : srv.url}
                 </span>
                 <div className="spacer" />
+                {state === 'signIn' && (
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      if (signing === srv.id) return void api.mcp.cancelSignIn(srv.id)
+                      setSigning(srv.id)
+                      api.mcp.signIn(srv.id).then(onState, onError).finally(() => setSigning(null))
+                    }}
+                  >
+                    {signing === srv.id ? t('common.cancel') : t('media.signIn')}
+                  </button>
+                )}
+                {app.mcp.accounts[srv.id] && state !== 'signIn' && (
+                  <button className="btn ghost" onClick={() => api.mcp.signOut(srv.id).then(onState, onError)}>
+                    {t('settings.media.signOut')}
+                  </button>
+                )}
                 <button className="btn ghost" disabled={!srv.enabled} onClick={() => api.mcp.restart(srv.id).then(onState, onError)}>
                   {t('settings.tools.restart')}
                 </button>

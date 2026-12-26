@@ -208,4 +208,10 @@ export default {
   'work.steps': 'Addımlar',
   'work.files': { one: '{count} fayl dəyişdi', other: '{count} fayl dəyişdi' },
   'work.undone': 'Dəyişikliklər geri qaytarıldı',
+  'shell.approval.make.image': '{name} şəkil yaratmaq istəyir',
+  'shell.approval.make.edit': '{name} şəkli dəyişmək istəyir',
+  'shell.approval.make.speech': '{name} səs yazısı yaratmaq istəyir',
+  'shell.approval.make.video': '{name} video yaratmaq istəyir',
+  'shell.approval.make.music': '{name} musiqi yaratmaq istəyir',
+  'shell.approval.make.sound': '{name} səs effekti yaratmaq istəyir',
 } satisfies Record<keyof typeof en, Message>

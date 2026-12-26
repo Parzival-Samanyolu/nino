@@ -127,7 +127,6 @@ export default {
   'main.error.mediaInput': '“{name}” can’t be used: pick a PNG, JPEG or WebP picture up to 20 MB.',
   'main.error.mediaKind': 'Unknown kind of media.',
   'main.error.mediaPrompt': 'Write what to make first.',
-  'main.error.mediaNoProvider': 'No provider with an API key makes this. Add an OpenAI, Google AI Studio or OpenRouter key in Settings › Models.',
   'main.error.mediaNeedsImage': 'Add a picture to edit.',
   'main.error.mediaCancelled': 'Cancelled.',
   'main.error.mediaGone': 'That file was moved or deleted.',
@@ -212,4 +211,6 @@ export default {
   'main.automation.sourceGone': 'That notes source no longer exists.',
   'main.automation.sourceOff': 'Turn the notes source on first.',
   'main.dialog.vaultFolder': 'Choose your Obsidian vault folder',
+  'main.error.signInFailed': 'The sign-in didn’t finish. Try again.',
+  'main.error.mediaNoProvider': 'Nothing connected makes this. Connect an account or add a key on the Media page.',
 } as const satisfies Record<string, Message>

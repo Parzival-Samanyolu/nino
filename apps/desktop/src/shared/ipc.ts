@@ -557,7 +557,7 @@ export interface AppState {
   plugins: PluginInfo[]
   /** Connection state of each configured MCP server, and which have a stored token. */
   /** `tokens`: which servers have a stored bearer token. `toolTokens`: rough size of each ready server's tool definitions, sent with every request. */
-  mcp: { servers: McpServerStatus[]; tokens: Record<string, boolean>; toolTokens: Record<string, number> }
+  mcp: { servers: McpServerStatus[]; tokens: Record<string, boolean>; /** Servers you are signed in to. */ accounts: Record<string, boolean>; toolTokens: Record<string, number> }
   /** Saved memories for the open folder and for every folder. */
   memory: MemoryInfo
   /** Run times of each schedule in settings. */
@@ -612,8 +612,10 @@ export type UiEvent =
   | { type: 'term_data'; id: string; data: string }
   /** The terminal's shell ended (null: it was killed). */
   | { type: 'term_exit'; id: string; code: number | null }
-  /** A Media tab job's progress (videos). */
-  | { type: 'media_progress'; runId: string; text: string }
+  /** Something was made, started, stopped or put away; without `items` only the jobs changed. */
+  | { type: 'media'; jobs: MediaJobView[]; items?: MediaItem[] }
+  /** Accounts, keys or models for media changed: ask `media.options` again. */
+  | { type: 'media_options' }
 
 /** A file on disk (`path`) or a pasted image (`data`, base64). Main reads and validates it. */
 export interface AttachmentInput {
@@ -652,10 +654,10 @@ export interface ProviderTestResult {
 
 export type { SynapseAccount } from '@harness/core/synapse'
 
-import type { MediaKind, MediaProviderKind, MediaQuality, MediaShape } from '@harness/core/media'
-export type { MediaKind, MediaProviderKind, MediaQuality, MediaShape }
+import type { MediaKind, MediaModel, MediaProviderKind, MediaQuality, MediaShape } from '@harness/core/media'
+export type { MediaModel, MediaKind, MediaProviderKind, MediaQuality, MediaShape }
 
-/** A picture, sound or video made in the Media tab, kept in the data folder. */
+/** A picture, sound or video: made on the Media page or in a chat. */
 export interface MediaItem {
   id: string
   kind: MediaKind
@@ -666,46 +668,100 @@ export interface MediaItem {
   bytes: number
   provider: string
   model: string
+  /** The model's name, when it's known. */
+  modelName?: string
   /** USD, estimated when the provider reports none; null = unknown. */
   cost: number | null
+  /** Paid by a plan's allowance or an account's credits. */
+  paid?: 'plan' | 'credits'
   seconds?: number
+  width?: number
+  height?: number
   /** Text the model sent with a picture. */
   note?: string
+  /** The voice that speaks. */
+  voice?: string
+  /** The first picture of the ones this was changed from, and the one just before it. */
+  root?: string
+  from?: string
+  /** When it was picked again over a later version. */
+  front?: number
+  /** Made in this chat. */
+  chat?: string
+  project?: string
   createdAt: number
 }
 
-/** A provider with a key that makes a kind of media (no key leaves main). */
-export interface MediaTargetView {
-  providerId: string
-  providerName: string
+/** One being made, or one that failed and wasn't put away yet. */
+export interface MediaJobView {
+  id: string
+  kind: MediaKind
+  prompt: string
+  state: 'running' | 'failed'
   provider: MediaProviderKind
-  /** The model used when none is picked. */
-  model: string
-  models: string[]
-  voices: string[]
+  providerName: string
+  modelName: string
+  shape?: MediaShape
+  root?: string
+  project?: string
+  startedAt: number
+  /** What it is doing, for slow ones. */
+  text?: string
+  error?: string
+  /** `limit`: the plan or the credits are used up, for about `reset`. */
+  code?: 'limit' | 'signIn'
+  reset?: string
+}
+
+/** Something that makes media and is connected here (no key leaves main). */
+export interface MediaSourceView {
+  id: string
+  name: string
+  provider: MediaProviderKind
+  pays: 'plan' | 'credits' | 'each'
+  signedOut?: boolean
+  models: MediaModel[]
+}
+
+export interface MediaElevenLabs {
+  state: 'off' | 'signingIn' | 'connecting' | 'ready' | 'error'
+  error?: string
 }
 
 export interface MediaOptions {
-  kinds: Record<MediaKind, MediaTargetView[]>
-  defaults: { voice: string; quality: MediaQuality; videoSeconds: number }
+  sources: MediaSourceView[]
+  /** What each kind goes to now; a kind nothing here makes is left out. */
+  use: Partial<Record<MediaKind, { providerId: string; model: string }>>
+  /** The voice for speech there; null = its own first one. */
+  voice: { id: string; name: string } | null
+  elevenLabs: MediaElevenLabs
+  defaults: { quality: MediaQuality; videoSeconds: number }
+}
+
+export interface MediaVoice {
+  id: string
+  name: string
+  about?: string
+  /** It has a sample to listen to. */
+  sample?: boolean
 }
 
 export interface MediaCreateRequest {
   kind: MediaKind
-  /** Sent with progress events and used to cancel. */
-  runId?: string
-  providerId?: string
-  model?: string
   /** The description, or the words to say for speech. */
   prompt: string
+  /** How many, for pictures. */
+  count?: number
   shape?: MediaShape
   quality?: MediaQuality
   transparent?: boolean
-  voice?: string
   style?: string
   seconds?: number
-  /** Pictures to edit, or the first frame of a video: paths of gallery items or picked files. */
+  /** The item to change: the result becomes its next version. */
+  from?: string
+  /** Pictures that go along, or the first frame of a video: paths of items or picked files. */
   images?: string[]
+  project?: string
 }
 
 
@@ -876,6 +932,10 @@ export interface HarnessApi {
   mcp: {
     restart(id: string): Promise<AppState>
     setToken(id: string, token: string | null): Promise<AppState>
+    /** Opens the server's own sign-in in the browser, for one that wants your account there. */
+    signIn(id: string): Promise<AppState>
+    cancelSignIn(id: string): Promise<void>
+    signOut(id: string): Promise<AppState>
   }
   plugins: {
     list(): Promise<PluginInfo[]>
@@ -1050,18 +1110,33 @@ export interface HarnessApi {
     export(): Promise<boolean>
   }
   media: {
-    /** Providers with a key for each kind, their models and voices, and the defaults from Settings › Tools › Media. */
+    /** What is connected, its models with their prices, and what each kind goes to. */
     options(): Promise<MediaOptions>
-    /** Everything made in the Media tab, newest first. */
-    list(): Promise<MediaItem[]>
-    /** Makes one picture, edit, sound or video; resolves when it's saved. Progress comes as `media_progress`. */
-    create(req: MediaCreateRequest): Promise<MediaItem>
-    cancel(runId: string): Promise<void>
-    remove(id: string): Promise<MediaItem[]>
-    /** Picks pictures to edit or start a video from; empty when cancelled. */
+    /** Everything made, newest first, and what is being made. Changes come as `media` events. */
+    list(): Promise<{ items: MediaItem[]; jobs: MediaJobView[] }>
+    /** Starts one or more. They go on when the page is left. */
+    create(req: MediaCreateRequest): Promise<void>
+    /** Stops one that runs, or puts a failed one away. */
+    cancel(jobId: string): Promise<void>
+    /** Makes this version the one that shows and that changes start from. */
+    front(id: string): Promise<void>
+    remove(id: string): Promise<void>
+    /** Picks pictures to change or start a video from; empty when cancelled. */
     pickImages(): Promise<{ path: string; name: string }[]>
     /** Copies an item into the open folder's media folder; returns the new path. */
     saveToProject(id: string): Promise<string>
+    /** Asks where to save a copy; false when cancelled. */
+    download(id: string): Promise<boolean>
+    /** A made sound's bytes, to draw its shape; null when it's gone, too long, or not one the app shows. */
+    read(file: string): Promise<Uint8Array | null>
+    /** A source's voices. */
+    voices(sourceId: string): Promise<MediaVoice[]>
+    /** The path of a voice's own sample; null when it has none. */
+    sample(voiceId: string): Promise<string | null>
+    /** Opens ElevenLabs' sign-in in the browser; ends when it's done or was left. */
+    connectElevenLabs(): Promise<void>
+    cancelElevenLabs(): Promise<void>
+    disconnectElevenLabs(): Promise<void>
   }
   monitor: {
     /** Memory and CPU now. Call it only while a readout is on screen. */

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
-import { formatAgo, formatBytes, formatNumber, makeT, resolveLang, type Lang, type Vars } from '@harness/core/i18n'
+import { formatAgo, formatBytes, formatDate, formatNumber, makeT, resolveLang, type Lang, type Vars } from '@harness/core/i18n'
 import { CATALOGS, type MessageKey } from '../../../shared/i18n/catalog'
 import { catalogsFor } from '../../../shared/i18n/named'
 
@@ -56,7 +56,7 @@ export function useFormat(): {
       bytes: (n: number) => formatBytes(lang, n),
       ago: (ts: number) => formatAgo(lang, ts),
       num: (n: number, o?: Intl.NumberFormatOptions) => formatNumber(lang, n, o),
-      date: (ts: number, o?: Intl.DateTimeFormatOptions) => new Date(ts).toLocaleString(lang, o),
+      date: (ts: number, o?: Intl.DateTimeFormatOptions) => formatDate(lang, ts, o),
     }),
     [lang],
   )

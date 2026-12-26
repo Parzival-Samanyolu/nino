@@ -1,3 +1,5 @@
+import { MEDIA_TOOL_KIND } from '@harness/core/media'
+import { MAKING } from './MediaPreview'
 import { useEffect, useRef, useState } from 'react'
 import type { AppState } from '../../../shared/ipc'
 import type { LiveState } from '../App'
@@ -70,7 +72,9 @@ export function StatusLine({ app, live, waiting }: Props) {
           ? tool
             ? tool.name === 'task'
               ? t('chat.live.helper', { name: cast.helper.name, count: helping })
-              : t('chat.live.running', { tool: tool.name })
+              : tool.name in MEDIA_TOOL_KIND
+                ? t(MAKING[MEDIA_TOOL_KIND[tool.name]])
+                : t('chat.live.running', { tool: tool.name })
             : live.status
               ? t(live.status.key, live.status.vars)
               : t(live.streamText ? 'shell.status.writing' : 'shell.status.thinking')

@@ -1,3 +1,4 @@
+import { languageName, type Lang } from '@harness/core/i18n'
 import { useEffect, useState } from 'react'
 import { TRANSCRIPTION_SUGGESTIONS } from '@harness/core/voice'
 import type { VoiceDownload } from '../../../../../shared/ipc'
@@ -248,10 +249,9 @@ const engineOptions = (t: T) => [
 const SPOKEN = ['en', 'tr', 'az', 'ru', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'uk', 'ar', 'fa', 'hi', 'zh', 'ja', 'ko']
 
 /** The spoken-language choices, each named in the UI language. */
-function spokenLanguages(t: T, lang: string) {
-  const names = new Intl.DisplayNames(lang, { type: 'language' })
+function spokenLanguages(t: T, lang: Lang) {
   const name = (code: string) => {
-    const n = names.of(code) ?? code
+    const n = languageName(lang, code)
     return n.charAt(0).toLocaleUpperCase(lang) + n.slice(1)
   }
   return [{ value: '', label: t('settings.system.detectLanguage') }, ...SPOKEN.map((code) => ({ value: code, label: name(code) }))]

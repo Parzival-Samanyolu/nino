@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppState, PluginInfo } from '../../../shared/ipc'
-import { makeT } from '@harness/core/i18n'
+import { makeT, formatList, type Lang } from '@harness/core/i18n'
 import { CATALOGS, type MessageKey } from '../../../shared/i18n/catalog'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
@@ -14,7 +14,7 @@ const short = (sha: string) => sha.slice(0, 7)
 const english = makeT<MessageKey>('en', CATALOGS)
 
 /** "2 tools and 1 skill", in the language of `t` (English when it isn't given). */
-export function includesText(inc: PluginInfo['includes'], t: (key: MessageKey, vars?: Record<string, string | number>) => string = english, lang = 'en'): string {
+export function includesText(inc: PluginInfo['includes'], t: (key: MessageKey, vars?: Record<string, string | number>) => string = english, lang: Lang = 'en'): string {
   const parts = (
     [
       [inc.tools.length, 'bots.plugin.countTools'],
@@ -25,7 +25,7 @@ export function includesText(inc: PluginInfo['includes'], t: (key: MessageKey, v
   )
     .filter(([n]) => n)
     .map(([n, key]) => t(key, { count: n }))
-  return parts.length ? new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(parts) : t('bots.plugin.nothing')
+  return parts.length ? formatList(lang, parts) : t('bots.plugin.nothing')
 }
 
 interface Props {

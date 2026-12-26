@@ -876,6 +876,8 @@ export const SettingsSchema = z.object({
       sound: ModelRefSchema.nullable().default(null),
       /** The speech voice; empty = the provider's default. */
       voice: z.string().max(100).default(''),
+      /** The voice picked for each source, by its id there. */
+      voices: z.record(z.string(), z.object({ id: z.string().min(1).max(200), name: z.string().max(200) })).default({}),
       /** Picture quality where the model takes one (OpenAI): low is cheapest. */
       quality: z.enum(['low', 'medium', 'high']).default('medium'),
       /** Default length of a video in seconds (rounded to what the model takes). */

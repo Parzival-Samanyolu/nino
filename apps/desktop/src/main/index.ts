@@ -506,6 +506,9 @@ function registerIpc() {
   handle('usage.stats', () => c.usageStats())
   handle('mcp.restart', (id) => c.restartMcp(id))
   handle('mcp.setToken', (id, token) => c.setMcpToken(id, token))
+  handle('mcp.signIn', (id: string) => c.signInMcp(String(id), (url) => shell.openExternal(url)))
+  handle('mcp.cancelSignIn', (id: string) => c.cancelMcpSignIn(String(id)))
+  handle('mcp.signOut', (id: string) => c.signOutMcp(String(id)))
   handle('plugins.list', () => c.listPlugins())
   handle('plugins.install', (id: string, scope: 'user' | 'project') => c.installPlugin(id, scope))
   handle('plugins.remove', (id: string) => c.removePlugin(id))
@@ -614,9 +617,29 @@ function registerIpc() {
     if (typeof p === 'string' && path.isAbsolute(p)) shell.showItemInFolder(p)
   })
   handle('media.options', () => c.media.options())
-  handle('media.list', () => c.media.list())
+  handle('media.list', () => ({ items: c.media.list(), jobs: c.media.jobs() }))
   handle('media.create', (req) => c.media.create(req))
-  handle('media.cancel', (runId: string) => c.media.cancel(String(runId)))
+  handle('media.cancel', (id: string) => c.media.cancel(String(id)))
+  handle('media.front', (id: string) => c.media.front(String(id)))
+  handle('media.voices', (id: string) => c.media.voices(String(id)))
+  handle('media.sample', (id: string) => c.mediaAccounts.voicePreview(String(id)))
+  handle('media.connectElevenLabs', () => c.mediaAccounts.connect((url) => shell.openExternal(url)))
+  handle('media.cancelElevenLabs', () => c.mediaAccounts.cancel())
+  handle('media.disconnectElevenLabs', () => c.mediaAccounts.disconnect())
+  handle('media.download', async (id: string) => {
+    const item = c.media.get(String(id))
+    if (!item) return false
+    const r = await dialog.showSaveDialog(win!, { defaultPath: path.join(app.getPath('downloads'), path.basename(item.file)) })
+    if (r.canceled || !r.filePath) return false
+    c.media.copyFile(item.id, r.filePath)
+    return true
+  })
+  handle('media.read', async (file: string) => {
+    const p = path.normalize(String(file))
+    if (!c.mediaFileAllowed(p)) return null
+    const size = (await fs.promises.stat(p).catch(() => null))?.size ?? 0
+    return size > 0 && size < 40_000_000 ? new Uint8Array(await fs.promises.readFile(p)) : null
+  })
   handle('media.remove', (id: string) => c.media.remove(String(id)))
   handle('media.pickImages', async () => {
     const r = await dialog.showOpenDialog(win!, { properties: ['openFile', 'multiSelections'], title: tm('main.dialog.mediaImages'), defaultPath: c.state().workspace ?? undefined, filters: [{ name: tm('main.filter.images'), extensions: ['png', 'jpg', 'jpeg', 'webp'] }] })

@@ -1,3 +1,4 @@
+import { formatDate, type Lang } from '@harness/core/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import type { LogEntry, LogLevel, ProcessUsage } from '../../../../../shared/ipc'
 import { api } from '../../../lib/api'
@@ -140,11 +141,11 @@ const SHOWN = 400
 const dataText = (d: LogEntry['data']) => (d ? Object.entries(d).map(([k, v]) => `${k}=${typeof v === 'string' && /\s/.test(v) ? JSON.stringify(v) : v}`).join(' ') : '')
 const lineText = (e: LogEntry) => `${new Date(e.t).toISOString()} ${e.level.toUpperCase().padEnd(5)} [${e.src}] ${e.msg}${e.data ? ` ${dataText(e.data)}` : ''}`
 
-function timeText(lang: string, t: number): string {
+function timeText(lang: Lang, t: number): string {
   const d = new Date(t)
   const today = new Date().toDateString() === d.toDateString()
-  const time = d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  return today ? time : `${d.toLocaleDateString(lang, { month: 'short', day: 'numeric' })} ${time}`
+  const time = formatDate(lang, d.getTime(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return today ? time : `${formatDate(lang, d.getTime(), { month: 'short', day: 'numeric' })} ${time}`
 }
 
 export function AppLogPage({ onError }: PageProps) {

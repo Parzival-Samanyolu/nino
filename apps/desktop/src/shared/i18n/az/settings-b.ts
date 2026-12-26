@@ -646,4 +646,5 @@ export default {
   'settings.data.checkPrices': 'İndi yoxla',
   'settings.data.pricesDone': 'Ən yeni siyahı budur.',
   'settings.data.pricesFailed': 'Siyahı endirilmədi. Qiymətlər olduğu kimi qalır.',
+  'settings.tools.mcpSignIn': 'giriş lazımdır',
 } satisfies Record<keyof typeof en, Message>

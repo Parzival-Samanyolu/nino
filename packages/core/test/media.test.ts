@@ -282,7 +282,7 @@ function media(f: typeof fetch, over: Partial<MediaAccess> = {}) {
     target: () => target('openai', 'gpt-image-2.6-flare'),
     folder: 'media',
     vision: true,
-    defaults: { voice: '', quality: 'medium', videoSeconds: 8 },
+    defaults: { voice: () => undefined, quality: 'medium', videoSeconds: 8 },
     record: (t, out) => recorded.push({ model: t.model, cost: out.cost }),
     fetch: f,
     pollMs: 1,
@@ -306,7 +306,10 @@ describe('media tools', () => {
     expect(res.display).toMatchObject({ kind: 'media', media: 'image', mediaType: 'image/png', model: 'gpt-image-2.6-flare' })
     expect(res.images?.[0]).toMatchObject({ mediaType: 'image/png', data: PNG.toString('base64') })
     expect(recorded).toEqual([{ model: 'gpt-image-2.6-flare', cost: expect.closeTo(0.044) }])
-    expect(checkpoints).toEqual([[path.join(dir, 'media', files[0]), null]])
+    // Undoing the turn leaves a made picture alone, unless it was asked for at a path.
+    expect(checkpoints).toEqual([])
+    await generateImageTool.execute(generateImageTool.parse({ prompt: 'Red fox logo', path: 'site/logo.png' }), ctx(dir, { media: access, checkpoint: (a, b) => checkpoints.push([a, b]) }))
+    expect(checkpoints).toEqual([[path.join(dir, 'site', 'logo.png'), null]])
   })
 
   it('keeps the asked path, fixes its extension and never overwrites', async () => {
@@ -340,7 +343,7 @@ describe('media tools', () => {
   it('generate_speech uses the default voice and saves MP3', async () => {
     const dir = tmpDir()
     const { f, seen } = fakeFetch(() => new Response(new Uint8Array([9, 9])))
-    const { access } = media(f, { target: () => target('openai', 'gpt-4o-mini-tts'), defaults: { voice: 'coral', quality: 'medium', videoSeconds: 8 } })
+    const { access } = media(f, { target: () => target('openai', 'gpt-4o-mini-tts'), defaults: { voice: () => 'coral', quality: 'medium', videoSeconds: 8 } })
     const res = await generateSpeechTool.execute(generateSpeechTool.parse({ text: 'Welcome aboard', path: 'audio/welcome' }), ctx(dir, { media: access }))
     expect(res.content).toContain('Saved audio to audio/welcome.mp3')
     expect(seen[0].body).toMatchObject({ voice: 'coral' })
@@ -429,7 +432,7 @@ describe('media in the agent', () => {
     const settings = defaultSettings()
     settings.permissions.mode = 'auto'
     const asked: string[] = []
-    const reasons: string[] = []
+    const costs: unknown[] = []
     const events: AgentEvent[] = []
     const usage = new UsageTracker(null)
     const agent = new Agent({
@@ -441,7 +444,7 @@ describe('media in the agent', () => {
       permissions: new Permissions(settings.permissions, dir),
       askPermission: async (req) => {
         asked.push(req.tool)
-        reasons.push(req.reason)
+        costs.push(req.media)
         return { type: 'allow' }
       },
       onEvent: (e) => events.push(e),
@@ -449,7 +452,7 @@ describe('media in the agent', () => {
       mediaFetch: f,
       mediaPollMs: 1,
     })
-    return { dir, agent, provider, asked, reasons, usage, settings, events }
+    return { dir, agent, provider, asked, costs, usage, settings, events }
   }
 
   const names = (p: MockProvider, i = 0) => (p.requests[i].tools ?? []).map((t) => t.name)
@@ -475,7 +478,7 @@ describe('media in the agent', () => {
       if (url.includes('/content')) return new Response(MP4)
       return json(n === 1 ? { id: 'v', status: 'pending' } : { id: 'v', status: 'completed' })
     })
-    const { agent, provider, asked, reasons, usage, dir, events } = await setup(
+    const { agent, provider, asked, costs, usage, dir, events } = await setup(
       [[call('1', 'generate_image', { prompt: 'logo', quality: 'low' })], [call('2', 'generate_video', { prompt: 'intro' })], [{ type: 'text', delta: 'Done.' }]],
       { openrouter: 'k' },
       f,
@@ -487,7 +490,7 @@ describe('media in the agent', () => {
     expect(records.map((r) => r.modelId)).toEqual(['google/gemini-nano-banana-2.1', 'google/gemini-omni-1.2-flash'])
     expect(records[0].cost).toBeCloseTo(0.03)
     // What it goes to and costs is said before it runs.
-    expect(reasons[0]).toBe('OpenRouter, Gemini Omni 1.2 Flash: price unknown. Video asks every time.')
+    expect(costs[0]).toEqual({ source: 'OpenRouter', model: 'Gemini Omni 1.2 Flash', pays: 'each', usd: null })
     // The picture went back to the model.
     const toolMsg = provider.requests[1].messages.find((m) => m.role === 'tool')
     expect(toolMsg).toMatchObject({ images: [{ mediaType: 'image/png' }] })

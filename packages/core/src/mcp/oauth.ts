@@ -42,7 +42,7 @@ export class McpOAuth {
 
   constructor(
     private readonly store: McpAuthStore,
-    private readonly f: FetchLike = fetch,
+    private readonly f: FetchLike = (url, init) => fetch(url, init),
   ) {}
 
   private read(id: string, url: string): Saved {

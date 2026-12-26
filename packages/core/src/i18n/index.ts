@@ -1,3 +1,4 @@
+import { azNumber } from './locale.js'
 /**
  * The app's translation engine: language resolution, message formatting with
  * `{name}` placeholders and plural forms, and locale-aware numbers, sizes and
@@ -82,6 +83,7 @@ export function placeholders(msg: Message): string[] {
 }
 
 export function formatNumber(lang: Lang, n: number, opts?: Intl.NumberFormatOptions): string {
+  if (lang === 'az') return azNumber(n, opts)
   return new Intl.NumberFormat(lang, opts).format(n)
 }
 
@@ -119,5 +121,7 @@ export function formatAgo(lang: Lang, ts: number, now: number = Date.now()): str
   let unit = steps[0]
   for (const st of steps) if (s >= st[1]) unit = st
   const n = Math.floor(s / unit[1])
-  return new Intl.NumberFormat(lang, { style: 'unit', unit: unit[0], unitDisplay: 'narrow' }).format(n)
+  return formatNumber(lang, n, { style: 'unit', unit: unit[0], unitDisplay: 'narrow' })
 }
+
+export { formatDate, formatDay, formatList, languageName } from './locale.js'

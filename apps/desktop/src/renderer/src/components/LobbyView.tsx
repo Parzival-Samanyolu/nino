@@ -1,3 +1,4 @@
+import { formatList, type Lang } from '@harness/core/i18n'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { lobbyBots } from '@harness/core/bots'
 import type { AppState, ChatMessage } from '../../../shared/ipc'
@@ -20,8 +21,8 @@ interface Props {
 }
 
 /** "Ali", "Ali and Bea", "Ali, Bea and Cem", in the language's own list style. */
-function names(bots: Bot[], lang: string, fallback: string): string {
-  return new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(bots.map((b) => b.name || fallback))
+function names(bots: Bot[], lang: Lang, fallback: string): string {
+  return formatList(lang, bots.map((b) => b.name || fallback))
 }
 
 /** A lobby's group chat: the members up top, then everyone's lines, each with its speaker. */

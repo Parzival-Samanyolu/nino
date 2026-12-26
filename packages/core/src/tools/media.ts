@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '../attachments/load.js'
 import { freePath, mediaFileName } from '../media/index.js'
 import { MediaError, runMedia } from '../media/clients.js'
-import { extFor, mediaClass, type MediaInput, type MediaJob, type MediaKind, type MediaOutput, type MediaTarget } from '../media/types.js'
+import { extFor, MEDIA_TOOL_KIND, mediaClass, type MediaInput, type MediaJob, type MediaKind, type MediaOutput, type MediaTarget } from '../media/types.js'
 import { defineTool, isInside, resolvePath, toPosix, type ToolContext, type ToolResult } from './types.js'
 
 export const GENERATE_IMAGE_TOOL = 'generate_image'
@@ -14,15 +14,7 @@ export const GENERATE_VIDEO_TOOL = 'generate_video'
 export const GENERATE_MUSIC_TOOL = 'generate_music'
 export const GENERATE_SOUND_TOOL = 'generate_sound'
 export const MEDIA_TOOLS = [GENERATE_IMAGE_TOOL, EDIT_IMAGE_TOOL, GENERATE_SPEECH_TOOL, GENERATE_VIDEO_TOOL, GENERATE_MUSIC_TOOL, GENERATE_SOUND_TOOL]
-/** The tool for each kind, to hide the ones no provider makes. */
-export const MEDIA_TOOL_KIND: Record<string, MediaKind> = {
-  [GENERATE_IMAGE_TOOL]: 'image',
-  [EDIT_IMAGE_TOOL]: 'edit',
-  [GENERATE_SPEECH_TOOL]: 'speech',
-  [GENERATE_VIDEO_TOOL]: 'video',
-  [GENERATE_MUSIC_TOOL]: 'music',
-  [GENERATE_SOUND_TOOL]: 'sound',
-}
+export { MEDIA_TOOL_KIND }
 
 /** Input pictures for edits and videos may be larger than chat attachments. */
 const MAX_INPUT_BYTES = 20 * 1024 * 1024
@@ -78,6 +70,7 @@ async function make(ctx: ToolContext, kind: MediaKind, job: MediaJob, text: stri
   ctx.progress(`${target.providerName} · ${target.info?.name ?? target.model}`)
   let out: MediaOutput
   try {
+    if (job.kind === 'speech' && !job.voice) job = { ...job, voice: media.defaults.voice(target) }
     out = await runMedia(target, job, { signal: ctx.signal, fetch: media.fetch, progress: ctx.progress, pollMs: media.pollMs, accounts: media.accounts })
   } catch (e) {
     if (ctx.signal.aborted) return { content: 'Interrupted by user.', isError: true }
@@ -96,8 +89,9 @@ async function make(ctx: ToolContext, kind: MediaKind, job: MediaJob, text: stri
   } catch (e) {
     return { content: `Made the file but couldn't save it: ${(e as Error).message}`, isError: true }
   }
-  ctx.checkpoint?.(abs, null)
-  media.made?.({ kind, prompt: text, file: abs, out, provider: target.providerName })
+  // Part of the work only when it was asked for at a path: undoing a turn must not take a made picture away.
+  if (asked) ctx.checkpoint?.(abs, null)
+  media.made?.({ kind, prompt: text, file: abs, out, provider: target.providerName, ...(out.model === target.model && target.info?.name && { modelName: target.info.name }) })
   const rel = toPosix(path.relative(ctx.cwd, abs))
   const cls = mediaClass(out.mediaType) ?? 'image'
   const lines = [`Saved ${cls === 'audio' ? 'audio' : cls} to ${rel} (${size(out.bytes.length)}${out.seconds ? `, ${out.seconds} s` : ''}; ${out.model} via ${target.providerName}${money(out)}).`]
@@ -180,7 +174,7 @@ export const generateSpeechTool = defineTool({
   readOnly: false,
   askReason: 'Creates audio with a paid AI voice.',
   subject: (i) => short(i.text),
-  execute: (i, ctx) => make(ctx, 'speech', { kind: 'speech', text: i.text, voice: i.voice?.trim() || ctx.media?.defaults.voice || undefined, style: i.style }, i.text, i.path),
+  execute: (i, ctx) => make(ctx, 'speech', { kind: 'speech', text: i.text, voice: i.voice?.trim() || undefined, style: i.style }, i.text, i.path),
 })
 
 export const generateVideoTool = defineTool({

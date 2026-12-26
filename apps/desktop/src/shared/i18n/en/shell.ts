@@ -208,4 +208,10 @@ export default {
   'work.steps': 'Steps',
   'work.files': { one: '{count} file changed', other: '{count} files changed' },
   'work.undone': 'Changes undone',
+  'shell.approval.make.image': '{name} wants to make a picture',
+  'shell.approval.make.edit': '{name} wants to change a picture',
+  'shell.approval.make.speech': '{name} wants to make a voice clip',
+  'shell.approval.make.video': '{name} wants to make a video',
+  'shell.approval.make.music': '{name} wants to make music',
+  'shell.approval.make.sound': '{name} wants to make a sound',
 } as const satisfies Record<string, Message>

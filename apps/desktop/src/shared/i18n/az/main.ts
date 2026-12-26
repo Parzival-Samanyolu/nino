@@ -125,7 +125,6 @@ export default {
   'main.error.mediaInput': '“{name}” istifadə edilə bilməz: 20 MB-a qədər PNG, JPEG və ya WebP şəkli seçin.',
   'main.error.mediaKind': 'Naməlum media növü.',
   'main.error.mediaPrompt': 'Əvvəlcə nə yaradılacağını yazın.',
-  'main.error.mediaNoProvider': 'API açarı olan heç bir provayder bunu yarada bilmir. Ayarlar › Modellər bölməsində OpenAI, Google AI Studio və ya OpenRouter açarı əlavə edin.',
   'main.error.mediaNeedsImage': 'Redaktə üçün şəkil əlavə edin.',
   'main.error.mediaCancelled': 'Ləğv edildi.',
   'main.error.mediaGone': 'Bu fayl köçürülüb və ya silinib.',
@@ -206,4 +205,6 @@ export default {
   'main.automation.sourceGone': 'Bu qeyd mənbəyi artıq yoxdur.',
   'main.automation.sourceOff': 'Əvvəlcə qeyd mənbəyini aktiv edin.',
   'main.dialog.vaultFolder': 'Obsidian vault qovluğunu seçin',
+  'main.error.signInFailed': 'Giriş tamamlanmadı. Yenidən cəhd edin.',
+  'main.error.mediaNoProvider': 'Qoşulanlardan heç biri bunu yaratmır. Media səhifəsində hesab qoşun və ya açar əlavə edin.',
 } satisfies Record<keyof typeof en, Message>

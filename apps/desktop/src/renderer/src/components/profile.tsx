@@ -1,3 +1,4 @@
+import { languageName as nameOf, type Lang } from '@harness/core/i18n'
 import { PROFILE_EXPERIENCE, PROFILE_ROLES, PROFILE_USES } from '@harness/core/profile'
 import { useT } from '../lib/i18n'
 
@@ -36,10 +37,10 @@ const LANGUAGE_CODES: [name: string, code: string][] = [
 export const LANGUAGES = LANGUAGE_CODES.map(([name]) => name)
 
 /** A reply language's name in the UI language ("Turkish" → "Türkçe" in Turkish), capitalised for a list. */
-function languageName(name: string, code: string, lang: string): string {
+function languageName(name: string, code: string, lang: Lang): string {
   if (lang === 'en') return name
   try {
-    const shown = new Intl.DisplayNames([lang], { type: 'language' }).of(code)
+    const shown = nameOf(lang, code)
     return shown && shown !== code ? shown.charAt(0).toLocaleUpperCase(lang) + shown.slice(1) : name
   } catch {
     return name
@@ -47,7 +48,7 @@ function languageName(name: string, code: string, lang: string): string {
 }
 
 /** Options for the reply-language select, labelled in the UI language; values stay English, since the prompt uses them. */
-export const languageOptions = (current: string, t: T, lang: string) => [
+export const languageOptions = (current: string, t: T, lang: Lang) => [
   { value: '', label: t('bots.profile.sameLanguage') },
   ...LANGUAGE_CODES.map(([name, code]) => ({ value: name, label: languageName(name, code, lang) })),
   ...(current && !LANGUAGES.includes(current) ? [{ value: current, label: current }] : []),

@@ -10,6 +10,9 @@ export * from './models.js'
 export const MEDIA_KINDS = ['image', 'edit', 'speech', 'video', 'music', 'sound'] as const
 export type MediaKind = (typeof MEDIA_KINDS)[number]
 
+/** The agent's tool for each kind. */
+export const MEDIA_TOOL_KIND: Record<string, MediaKind> = { generate_image: 'image', edit_image: 'edit', generate_speech: 'speech', generate_video: 'video', generate_music: 'music', generate_sound: 'sound' }
+
 /** Where media comes from: providers with an API key, and two accounts (Google's plan through Antigravity, ElevenLabs). */
 export type MediaProviderKind = 'openai' | 'google' | 'openrouter' | 'antigravity' | 'elevenlabs'
 export type MediaAccount = 'antigravity' | 'elevenlabs'

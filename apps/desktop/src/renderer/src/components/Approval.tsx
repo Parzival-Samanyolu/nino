@@ -5,6 +5,9 @@ import { useT } from '../lib/i18n'
 import { AutomationPreview } from './AutomationCard'
 import { focusQuietly } from '../lib/focus'
 import { rich } from '../lib/rich'
+import { MEDIA_TOOL_KIND } from '@harness/core/media'
+import type { MessageKey } from '../../../shared/i18n/catalog'
+import { areaOf, useMediaWords } from '../lib/media'
 
 /** Reasons that only repeat what the title says; the others (outside the folder, can't be undone) show. */
 const PLAIN: ReadonlySet<string> = new Set(Object.values(ASK_REASON))
@@ -24,6 +27,7 @@ interface Props {
  */
 export function Approval({ request, who, onAnswer, keepFocus }: Props) {
   const { t } = useT()
+  const words = useMediaWords()
   const [note, setNote] = useState('')
   const [noting, setNoting] = useState(false)
   const allowRef = useRef<HTMLButtonElement>(null)
@@ -73,10 +77,10 @@ export function Approval({ request, who, onAnswer, keepFocus }: Props) {
           </button>
         </div>
       </div>
-      {!PLAIN.has(why) && <p className="approval-why">{request.tool === 'set_automation' || request.tool === 'remove_automation' ? t('auto.ask.why') : why}</p>}
+      {request.media ? <p className="approval-why">{[request.media.model === request.media.source ? request.media.model : `${request.media.source} · ${request.media.model}`, words.ask(request.media)].join(' · ')}</p> : !PLAIN.has(why) && <p className="approval-why">{request.tool === 'set_automation' || request.tool === 'remove_automation' ? t('auto.ask.why') : why}</p>}
       {!bash && <Preview tool={request.tool} input={input} subject={request.subject} />}
       <div className="approval-foot muted small">
-        {!oneTime && <span>{by ? t('shell.approval.alwaysBy', { name: by, rule: request.suggestedRule }) : rich(t('shell.approval.alwaysCovers'), { rule: <code>{request.suggestedRule}</code> })}</span>}
+        {!oneTime && <span>{by ? t('shell.approval.alwaysBy', { name: by, rule: request.suggestedRule }) : rich(t('shell.approval.alwaysCovers'), { rule: request.tool in MEDIA_TOOL_KIND ? <b>{t(`media.area.${areaOf(MEDIA_TOOL_KIND[request.tool])}` as MessageKey)}</b> : <code>{request.suggestedRule}</code> })}</span>}
         {!noting && !by && (
           <button className="link small" onClick={() => setNoting(true)}>
             {t('shell.approval.instead', { name: who })}
@@ -110,7 +114,26 @@ function wants(t: ReturnType<typeof useT>['t'], who: string, { tool, subject }: 
   if (tool === 'read_file') return t('shell.approval.read', { name: who, file })
   if (tool === 'set_automation') return t('auto.ask.set', { name: who })
   if (tool === 'remove_automation') return t('auto.ask.remove', { name: who })
+  if (tool in MEDIA_TOOL_KIND) return t(`shell.approval.make.${MEDIA_TOOL_KIND[tool]}` as MessageKey, { name: who })
   return t('shell.approval.use', { name: who, tool })
+}
+
+/** The words a picture, voice, video or sound is made from, and what else was asked for. */
+function MediaAsk({ input }: { input: Record<string, unknown> }) {
+  const { t } = useT()
+  const about = [
+    typeof input.shape === 'string' && t(`media.shape.${input.shape}` as MessageKey),
+    typeof input.seconds === 'number' && t('media.secondsN', { count: input.seconds }),
+    typeof input.voice === 'string' && input.voice,
+    typeof input.style === 'string' && input.style,
+    ...(Array.isArray(input.images) ? input.images : [input.image]).map((f) => typeof f === 'string' && f.split(/[\\/]/).pop()),
+  ].filter(Boolean)
+  return (
+    <div className="approval-preview approval-media">
+      <p>{String(input.text ?? input.prompt ?? '')}</p>
+      {about.length > 0 && <small className="muted">{about.join(' · ')}</small>}
+    </div>
+  )
 }
 
 /** Lines to show; the newline that ends the last one isn't a line. */
@@ -137,6 +160,7 @@ function Preview({ tool, input, subject }: { tool: string; input: Record<string,
       </pre>
     )
   if (tool === 'set_automation' || tool === 'remove_automation') return <AutomationPreview input={input} name={subject} />
+  if (tool in MEDIA_TOOL_KIND) return <MediaAsk input={input} />
   if (tool === 'write_file') return <pre className="approval-preview">{String(input.content).slice(0, 4000)}</pre>
   return <pre className="approval-preview">{JSON.stringify(input, null, 2)}</pre>
 }

@@ -1,4 +1,4 @@
-import { formatNumber, makeT, type Lang, type Message, type Vars } from '../i18n/index.js'
+import { formatDate, formatNumber, makeT, type Lang, type Message, type Vars } from '../i18n/index.js'
 import type { Badge, FunFact, UsageStats } from './stats.js'
 
 /**
@@ -274,16 +274,16 @@ export function statsT(lang: Lang): StatsT {
 
 /** A day key (YYYY-MM-DD) as a local date: "15 Dec 2026" / "15 дек. 2026 г.". */
 export function statsDate(lang: Lang, day: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
-  return new Date(day + 'T12:00').toLocaleDateString(lang, opts)
+  return formatDate(lang, new Date(day + 'T12:00').getTime(), opts)
 }
 
 export function hourName(lang: Lang, h: number): string {
-  return new Date(2000, 0, 1, h).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' })
+  return formatDate(lang, new Date(2000, 0, 1, h).getTime(), { hour: 'numeric', minute: '2-digit' })
 }
 
 /** Monday = 0. Plural ("Tuesdays") isn't something Intl gives, so this is the plain day name. */
 export function weekdayName(lang: Lang, i: number, width: 'long' | 'short' = 'long'): string {
-  return new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: width }) // 2024-01-01 was a Monday
+  return formatDate(lang, new Date(2024, 0, 1 + i).getTime(), { weekday: width }) // 2024-01-01 was a Monday
 }
 
 export function factText(lang: Lang, f: FunFact, t: StatsT = statsT(lang)): string {

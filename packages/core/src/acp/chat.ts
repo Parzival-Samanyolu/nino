@@ -78,6 +78,8 @@ export interface AcpChatOptions {
   tools?: { names: () => string[]; server: (can: { http: boolean }) => Promise<AcpToolServer | null> }
   /** Who answers here, for replies beside the work. */
   name?: () => string
+  /** A picture the program made by itself in a conversation since a time, once each. */
+  picture?: (conversation: string, since: number) => ToolDisplay | undefined
 }
 
 const START_MS = 30_000
@@ -418,7 +420,7 @@ export class AcpChat {
     const s = this.session
     this.stopped = false
     if (!s.messages.length && s.meta.title === 'New chat') this.firstTitle = s.meta.title = titleFrom(message || [...(attach.files ?? []), ...(attach.images ?? [])].map((f) => f.name).join(', '))
-    s.turn = { state: 'running', at: Date.now() }
+    s.turn = { state: 'running', at: (this.turnStart = Date.now()) }
     this.o.onEvent({ type: 'turn_start' })
     this.joinAsides(true)
     this.turnAt = this.push({ role: 'user', content: message, ...(attach.files?.length && { files: attach.files }), ...(attach.images?.length && { images: attach.images }) })
@@ -465,6 +467,7 @@ export class AcpChat {
     for (const u of used) if (u || reason !== 'aborted') this.o.onUsage?.(this.session.meta.model.modelId, u)
     for (const c of [...this.calls.values()]) this.finish(c, reason === 'done' ? 'completed' : 'failed')
     this.flush()
+    this.latePicture()
     this.joinAsides(true)
     this.steers = []
     this.shown = []
@@ -771,15 +774,33 @@ export class AcpChat {
     const content = c.denied ? 'Error: The user said no.' : `${isError ? 'Error: ' : ''}${said || (isError ? 'It did not finish.' : 'Done.')}`
     const name = this.asCall(c).name
     if (display) (this.session.displays ??= {})[c.id] = display
+    else this.bare.push(c.id)
     if (c.denied) (this.session.denied ??= []).push(c.id)
     this.o.onEvent({ type: 'tool_end', callId: c.id, name, result: { content, isError: isError || c.denied, ...(display && { display }) }, durationMs: Date.now() - c.startedAt, ...(c.denied && { denied: true }) })
     this.push({ role: 'tool', toolCallId: c.id, name, content } as ChatMessage)
     this.joinAsides()
   }
 
+  /** Finished calls of this turn that have nothing to show yet, for a picture that turns up late. */
+  private bare: string[] = []
+  private turnStart = 0
+
+  /** A picture the program made by itself, shown at the call that made it, or at the turn's last one. */
+  private latePicture() {
+    const display = this.remote ? this.o.picture?.(this.remote, this.turnStart) : undefined
+    const id = this.bare.pop()
+    this.bare = []
+    if (!display || !id) return
+    ;(this.session.displays ??= {})[id] = display
+    const m = this.session.messages.findLast((x) => x.role === 'tool' && x.toolCallId === id)
+    this.o.onEvent({ type: 'tool_end', callId: id, name: m?.role === 'tool' ? (m.name ?? 'tool') : 'tool', result: { content: String(m?.content ?? ''), display }, durationMs: 0 })
+  }
+
   private display(c: Call): ToolDisplay | undefined {
     const own = this.lent(c) ? this.shown.findIndex((x) => c.title.includes(x.name)) : -1
     if (own >= 0) return this.shown.splice(own, 1)[0].display
+    const made = this.remote ? this.o.picture?.(this.remote, c.startedAt) : undefined
+    if (made) return made
     const d = c.content.find((x) => x.type === 'diff')
     return d && text(d.path) ? makeDiff(text(d.path), text(d.oldText), text(d.newText)) : undefined
   }

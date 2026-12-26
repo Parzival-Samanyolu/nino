@@ -1,3 +1,4 @@
+import { formatDate } from '@harness/core/i18n'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -79,6 +80,8 @@ import {
   lobbySpeakers,
   shownLobbies,
   McpManager,
+  McpOAuth,
+  ELEVENLABS_SERVER,
   MemoryStore,
   type MemoryFact,
   Permissions,
@@ -189,6 +192,10 @@ import {
   runSummary,
   type Session,
   type SessionMeta,
+  type MediaKind,
+  type MediaOutput,
+  type ToolDisplay,
+  type Usage,
   type Settings,
   type TelemetrySink,
   type SystemInfo,
@@ -216,6 +223,7 @@ import { settingsTools, type SettingsToolHost } from './settings-tools'
 import { SecretStore } from './secrets'
 import { Terminals } from './terminals'
 import { isMediaFile, MediaStudio } from './media'
+import { MediaAccounts } from './media-accounts'
 
 const MAX_ATTACHMENTS = 10
 
@@ -223,6 +231,7 @@ const MAX_ATTACHMENTS = 10
 /** The window needs only how many chats there are, not where. */
 const pickChats = (p: { chats: number } | null) => p && { chats: p.chats }
 const mcpSecretId = (serverId: string) => `mcp:${serverId}`
+const mcpAccountId = (serverId: string) => `mcp-oauth:${serverId}`
 
 /** Built-in slash commands; the composer shows their descriptions from `chat.slash.*` in the interface language. */
 const BUILTIN_COMMANDS = [
@@ -279,6 +288,9 @@ export class AppController {
   private readonly cooldowns = new AccountCooldowns()
   /** The Media tab's gallery and jobs. */
   readonly media: MediaStudio
+  /** The Gemini and ElevenLabs accounts, for media. */
+  readonly mediaAccounts: MediaAccounts
+  private readonly mcpOAuth: McpOAuth
   private registry!: ProviderRegistry
   private readonly usage: UsageTracker
   private readonly store: SessionStore
@@ -399,13 +411,6 @@ export class AppController {
         this.pushStateSoon()
       },
     })
-    this.media = new MediaStudio(path.join(dataDir, 'media'), {
-      settings: () => this.settings,
-      key: (id) => this.secrets.get(id),
-      cooldowns: this.cooldowns,
-      record: (r) => this.usage.record(r),
-      progress: (runId, text) => this.send({ type: 'media_progress', runId, text }),
-    })
     this.store = new SessionStore(this.paths.sessions)
     this.lender = new ToolLender(version)
     this.mainArchive = new ChatArchive(path.join(dataDir, 'main-chat-earlier.jsonl'))
@@ -421,8 +426,10 @@ export class AppController {
     this.installedSkills = readInstalledSkills(dataDir)
     // Stat only: nothing is started to look for apps.
     this.detected = detectPlugins(PLUGIN_CATALOG)
+    this.mcpOAuth = new McpOAuth({ get: (id) => this.secrets.get(mcpAccountId(id)), set: (id, v) => this.secrets.set(mcpAccountId(id), v) })
     this.mcp = new McpManager({
       clientVersion: version,
+      oauth: this.mcpOAuth,
       secret: (id) => this.secrets.get(mcpSecretId(id)),
       // Servers connect in the background; batch their updates into one tool refresh.
       onChange: () => {
@@ -432,8 +439,33 @@ export class AppController {
           this.mcpTimer = null
           this.applyTools()
           this.pushState()
+          this.send({ type: 'media_options' })
         }, 50)
       },
+    })
+    this.mediaAccounts = new MediaAccounts({
+      dir: path.join(dataDir, 'media'),
+      antigravity: () => (this.isReady('antigravity') ? findProgram(acpProgram('antigravity')!.command) : null),
+      mcp: this.mcp,
+      oauth: this.mcpOAuth,
+      hasElevenLabs: () => this.settings.mcp.servers.some((s) => s.id === ELEVENLABS_SERVER.id),
+      addElevenLabs: async () => {
+        const { servers } = this.settings.mcp
+        if (!servers.some((s) => s.id === ELEVENLABS_SERVER.id)) this.setSettings({ ...this.settings, mcp: { ...this.settings.mcp, servers: [...servers, ELEVENLABS_SERVER] } })
+        await this.mcp.sync(this.settings.mcp.servers)
+        this.pushState()
+      },
+      brain: () => this.mediaBrain(),
+      usesOpenRouter: () => this.isReady('openrouter'),
+      changed: () => this.send({ type: 'media_options' }),
+    })
+    this.media = new MediaStudio(path.join(dataDir, 'media'), {
+      settings: () => this.settings,
+      key: (id) => this.secrets.get(id),
+      cooldowns: this.cooldowns,
+      accounts: this.mediaAccounts,
+      record: (r) => this.usage.record(r),
+      changed: (jobs, items) => this.send({ type: 'media', jobs, ...(items && { items }) }),
     })
     this.scheduler = new Scheduler(
       path.join(dataDir, 'schedules.json'),
@@ -650,6 +682,7 @@ export class AppController {
       await this.reloadExtensions()
     }
     if (JSON.stringify(prev.mcp) !== JSON.stringify(this.settings.mcp)) void this.mcp.sync(this.settings.mcp.servers)
+    if (JSON.stringify([prev.media, prev.providers]) !== JSON.stringify([this.settings.media, this.settings.providers])) this.send({ type: 'media_options' })
     if (prev.schedulesPaused !== this.settings.schedulesPaused || JSON.stringify(prev.schedules) !== JSON.stringify(this.settings.schedules)) this.scheduler.arm()
     if (prev.schedulesPaused && !this.settings.schedulesPaused) this.scheduler.resume()
     if (JSON.stringify(prev.gateways.imessage) !== JSON.stringify(this.settings.gateways.imessage)) this.imessage.sync()
@@ -1254,6 +1287,25 @@ export class AppController {
     return this.state()
   }
 
+  /** Signs in to a server with the user's account there. */
+  async signInMcp(id: string, openUrl: (url: string) => void | Promise<void>): Promise<AppState> {
+    const s = this.settings.mcp.servers.find((x) => x.id === id)
+    if (s?.transport !== 'http') return this.state()
+    await this.mcpOAuth.signIn(id, s.url, { openUrl })
+    await this.mcp.sync(this.settings.mcp.servers)
+    return this.state()
+  }
+
+  cancelMcpSignIn(id: string): void {
+    this.mcpOAuth.cancel(id)
+  }
+
+  async signOutMcp(id: string): Promise<AppState> {
+    this.mcpOAuth.signOut(id)
+    await this.mcp.sync(this.settings.mcp.servers)
+    return this.state()
+  }
+
   async setMcpToken(id: string, token: string | null): Promise<AppState> {
     this.secrets.set(mcpSecretId(id), token?.trim() || null)
     await this.mcp.sync(this.settings.mcp.servers)
@@ -1351,7 +1403,7 @@ export class AppController {
   private async remind(s: Schedule, why: RunTrigger) {
     const late = why === 'time' && s.when.kind === 'once' && Date.now() - s.when.at > 5 * 60_000
     const at = new Date(s.when.at)
-    const when = at.toLocaleString(mainLanguage(), { ...(at.toDateString() !== new Date().toDateString() && { weekday: 'long' }), hour: '2-digit', minute: '2-digit' })
+    const when = formatDate(mainLanguage(), s.when.at, { ...(at.toDateString() !== new Date().toDateString() && { weekday: 'long' }), hour: '2-digit', minute: '2-digit' })
     const text = late ? `${s.prompt}\n\n${tm('main.automation.late', { when })}` : s.prompt
     await this.addToMain({ role: 'assistant', content: text, auto: { id: s.id, name: s.name, runId: '' } })
     this.count('feature.schedule_run')
@@ -2205,6 +2257,7 @@ export class AppController {
       skills: own?.skills ?? this.ext.skills,
       sessions: { list: (opts) => (opts?.cwd && !session.meta.main ? this.projectChats(session.meta) : this.sessionMetas()), load: (sid) => this.store.load(sid) },
       secret: (id) => this.secrets.get(id),
+      media: this.chatMedia(session.meta),
       browserProfileDir: this.browserProfileDir,
       // Read each time, so mail and notes connected later work in chats that are open already.
       get mail() {
@@ -2607,11 +2660,16 @@ export class AppController {
           server: async (can) => {
             x.close()
             if (!lent().length) return null
-            const { entry, close } = await this.lender.open({ list: lent, call: (callId, name, input, signal) => host.agent.lend(callId, name, input, signal) }, can)
+            const { entry, close } = await this.lender.open({ list: lent, call: async (callId, name, input, signal) => {
+              const result = await host.agent.lend(callId, name, input, signal)
+              if (result.display) x.chat.showResult(name, result.display)
+              return result
+            } }, can)
             x.close = close
             return entry
           },
         },
+        ...(program.id === 'antigravity' && { picture: (conversation: string, since: number) => this.programPicture(session.meta, conversation, since) }),
         onSave: (s) => this.saveChat(s),
         onView: () => {
           const now = this.externals.get(id)?.chat
@@ -3458,6 +3516,40 @@ export class AppController {
     return this.media.copyTo(String(id), folder)
   }
 
+  /** A chat model that can be asked directly, for what an account's tools want filled in. */
+  private mediaBrain() {
+    const { default: chosen, recent, favorites, title } = this.settings.models
+    const ref = [chosen, ...recent, ...favorites, ...(title ? [title] : [])].find((r) => !acpProgram(r.providerId) && this.isReady(r.providerId))
+    if (!ref) return null
+    return {
+      provider: this.registry.get(ref.providerId),
+      model: ref.modelId,
+      used: (u: Usage) => this.usage.record({ ts: Date.now(), sessionId: 'media', providerId: ref.providerId, modelId: ref.modelId, promptTokens: u.promptTokens, completionTokens: u.completionTokens, cachedTokens: u.cachedTokens ?? 0, cost: u.cost ?? null }),
+    }
+  }
+
+  /** Media in a chat: the accounts, and what it makes shows on the Media page too. */
+  private chatMedia(meta: SessionMeta) {
+    return {
+      sources: this.mediaAccounts.sources,
+      accounts: this.mediaAccounts.run,
+      keep: (bytes: Uint8Array, type: string, name: string) => this.media.keep(bytes, type, name, 'tools'),
+      made: (x: { kind: MediaKind; prompt: string; file: string; out: MediaOutput; provider: string; modelName?: string }) => void this.media.add({ ...x, chat: this.shownIn(meta), project: this.projectOf(meta)?.id }),
+    }
+  }
+
+  /** A picture the Gemini program made by itself in one of its chats: kept, listed and shown there. */
+  private programPicture(meta: SessionMeta, conversation: string, since: number): ToolDisplay | undefined {
+    const found = this.mediaAccounts.picture(conversation, since)
+    if (!found) return undefined
+    const mediaType = path.extname(found).toLowerCase() === '.png' ? 'image/png' : path.extname(found).toLowerCase() === '.webp' ? 'image/webp' : 'image/jpeg'
+    const bytes = new Uint8Array(fs.readFileSync(found))
+    const words = path.basename(found, path.extname(found)).replace(/_\d+$/, '').replaceAll('_', ' ')
+    const file = this.media.keep(bytes, mediaType, words)
+    this.media.add({ kind: 'image', prompt: words, file, out: { bytes, mediaType, model: 'nano-banana', cost: null, paid: 'plan' }, provider: 'Gemini', modelName: 'Nano Banana', chat: this.shownIn(meta), project: this.projectOf(meta)?.id })
+    return { kind: 'media', media: 'image', path: file, mediaType, bytes: bytes.length, model: 'nano-banana', provider: 'Gemini', cost: null, paid: 'plan' }
+  }
+
   /** The provider an AI avatar would use: the first enabled OpenAI, then OpenRouter, with a key. */
   private imageProviderConfig() {
     const ready = this.settings.providers.filter((p) => p.enabled && imageProviderKind(p) && this.isReady(p.id))
@@ -3781,6 +3873,7 @@ export class AppController {
       mcp: {
         servers: this.mcp.status(),
         tokens: Object.fromEntries(this.settings.mcp.servers.map((s) => [s.id, this.secrets.has(mcpSecretId(s.id))])),
+        accounts: Object.fromEntries(this.settings.mcp.servers.map((s) => [s.id, this.secrets.has(mcpAccountId(s.id))])),
         toolTokens: this.mcpToolTokens(),
       },
       botAvatars: this.botAvatars(),

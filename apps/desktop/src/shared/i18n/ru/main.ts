@@ -130,7 +130,6 @@ export default {
   'main.error.mediaInput': '«{name}» не подходит: выберите изображение PNG, JPEG или WebP размером до 20 МБ.',
   'main.error.mediaKind': 'Неизвестный тип медиа.',
   'main.error.mediaPrompt': 'Сначала опишите, что нужно создать.',
-  'main.error.mediaNoProvider': 'Ни один провайдер с API-ключом этого не умеет. Добавьте ключ OpenAI, Google AI Studio или OpenRouter в разделе Настройки › Модели.',
   'main.error.mediaNeedsImage': 'Добавьте изображение для правки.',
   'main.error.mediaCancelled': 'Отменено.',
   'main.error.mediaGone': 'Этот файл перемещён или удалён.',
@@ -224,4 +223,6 @@ export default {
   'main.automation.sourceGone': 'Этого источника заметок больше нет.',
   'main.automation.sourceOff': 'Сначала включите источник заметок.',
   'main.dialog.vaultFolder': 'Выберите папку хранилища Obsidian',
+  'main.error.signInFailed': 'Вход не завершён. Попробуйте ещё раз.',
+  'main.error.mediaNoProvider': 'Ничего из подключённого это не создаёт. Подключите аккаунт или добавьте ключ на странице «Медиа».',
 } satisfies Record<keyof typeof en, Message>

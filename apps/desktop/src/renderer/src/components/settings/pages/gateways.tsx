@@ -1,3 +1,4 @@
+import { formatDate } from '@harness/core/i18n'
 import { useState } from 'react'
 import { normalizeSender } from '@harness/core/gateway-senders'
 import type { PermissionMode } from '../../../../../shared/ipc'
@@ -309,7 +310,7 @@ function QuietHours({ value, onChange }: { value: number | null; onChange: (v: n
 /** The current WhatsApp chat and earlier ones: start a new one, delete old ones. */
 function WhatsAppChats({ app, save, onState, onError }: Pick<PageProps, 'app' | 'save' | 'onState' | 'onError'>) {
   const { t, lang } = useT()
-  const day = (ts: number) => new Date(ts).toLocaleDateString(lang, { month: 'short', day: 'numeric', year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
+  const day = (ts: number) => formatDate(lang, ts, { month: 'short', day: 'numeric', year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
   const chats = app.whatsappChats
   const earlier = chats.filter((c) => !c.current)
   const current = chats.find((c) => c.current)

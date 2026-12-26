@@ -31,13 +31,16 @@ const ORGS: Record<string, string> = {
   tencent: 'tencent', amazon: 'amazon', ai21: 'ai21', ai21labs: 'ai21', perplexity: 'perplexity', liquid: 'liquid',
   nousresearch: 'nousresearch', 'arcee-ai': 'arcee', allenai: 'allenai', poolside: 'poolside', inception: 'inception',
   openrouter: 'openrouter', 'samanyolu-ai': 'synapse', samanyolu: 'synapse',
+  'black-forest-labs': 'flux', recraft: 'recraft', elevenlabs: 'elevenlabs',
 }
 
 /** For ids without an org prefix (Groq, Ollama, Cerebras): the model family names its maker. */
 const FAMILIES: [RegExp, string][] = [
   [/^(gpt|o\d|chatgpt|codex)/, 'openai'],
   [/claude/, 'anthropic'],
-  [/gemini|gemma/, 'google'],
+  [/gemini|gemma|nano-banana/, 'google'],
+  [/^flux/, 'flux'],
+  [/^eleven/, 'elevenlabs'],
   [/llama/, 'meta'],
   [/qwen|qwq/, 'qwen'],
   [/deepseek/, 'deepseek'],

@@ -37,8 +37,8 @@ import { makeT, type Vars } from '@harness/core/i18n'
 import { CATALOGS, type MessageKey } from '../../shared/i18n/catalog'
 import { errorInfo, errorText } from './lib/errors'
 import { changeTheme, setMotion } from './lib/motion'
-import { MediaStudio } from './components/MediaStudio'
-import type { MediaKind } from '@harness/core/media'
+import { MediaPage } from './components/media/MediaPage'
+import type { MediaArea } from './lib/media'
 
 /** A message built outside React, translated where it is shown. */
 export interface Msg {
@@ -266,8 +266,8 @@ export function App() {
   const [pickerOpen, setPickerOpen] = useState(false)
   /** What the sidebar lists. */
   const [area, setArea] = useState<Area>(CHATS)
-  /** What the main area shows in place of the chat: the Media studio, every project, or one project's page. */
-  const [page, setPage] = useState<{ kind: 'media'; media: MediaKind } | { kind: 'tasks' } | { kind: 'automations' } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
+  /** What the main area shows in place of the chat: the Media page, every project, or one project's page. */
+  const [page, setPage] = useState<{ kind: 'media'; area: MediaArea; project: string | null } | { kind: 'tasks' } | { kind: 'automations' } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
   const [newProject, setNewProject] = useState(false)
   const [rightTab, setRightTab] = useState<RightTab>('files')
   /** The empty chat behind a project page's message box. The page stays until something is sent in it. */
@@ -582,7 +582,7 @@ export function App() {
       showChat()
       beforePage.current = null
       if (!inMain) api.main.open().then(setState, fail)
-    } else if (a === 'media') setPage((p) => (p?.kind === 'media' ? p : { kind: 'media', media: 'image' }))
+    } else if (a === 'media') setPage((p) => (p?.kind === 'media' ? p : { kind: 'media', area: 'pictures', project: null }))
     else if (a === 'projects') setPage({ kind: 'projects' })
     else if (a === 'tasks' || a === 'automations') setPage({ kind: a })
     else {
@@ -637,13 +637,23 @@ export function App() {
             onNewProject={() => setNewProject(true)}
             onEditBot={editBot}
             onEditLobby={editLobby}
-            media={page?.kind === 'media' ? page.media : null}
-            onMedia={(media) => setPage({ kind: 'media', media })}
+            media={page?.kind === 'media' ? page : null}
+            onMedia={(area, project) => setPage({ kind: 'media', area, project })}
             update={update}
           />}
           <main className="main">
             {page?.kind === 'media' ? (
-              <MediaStudio app={app} kind={page.media} onKind={(media) => setPage({ kind: 'media', media })} onClose={() => chooseArea(CHATS)} onSettings={openSettings} onError={fail} />
+              <MediaPage
+                app={app}
+                area={page.area}
+                project={page.project}
+                onArea={(area) => setPage({ kind: 'media', area, project: page.project })}
+                onProject={(project) => setPage({ kind: 'media', area: page.area, project })}
+                onState={setState}
+                onChat={() => chooseArea(CHATS)}
+                onSettings={openSettings}
+                onError={fail}
+              />
             ) : page?.kind === 'automations' ? (
               <AutomationsPage app={app} open={autoOpen} onState={setState} onError={fail} onSay={sayInMain} onChat={() => (showChat(), setArea('chats'))} />
             ) : page?.kind === 'tasks' ? (

@@ -9,6 +9,7 @@ import { canMake, MEDIA_ACCOUNTS, MEDIA_ORDER, mediaModel, mediaModels, mediaPro
 export * from './types.js'
 export { runMedia, MediaError, modelCandidates, mp4Seconds, pcmToWav, googleRoot, type MediaCallOptions } from './clients.js'
 export { fetchOpenRouterMedia, parsePictures, parseVideos, parseVoices } from './openrouter.js'
+export { pictureSize } from './size.js'
 export { antigravityImage, antigravityFolder, newestPicture } from './antigravity.js'
 export { elevenJob, elevenVoices, type McpAnswer, type McpDoor, type ElevenVoice } from './elevenlabs.js'
 
@@ -60,6 +61,15 @@ export function mediaTargets(settings: MediaSettings, kind: MediaKind, getKey: K
 /** What a job of this kind goes to, or null when nothing set up makes it. */
 export function pickMediaTarget(settings: MediaSettings, kind: MediaKind, getKey: KeyGet, cooldowns?: AccountCooldowns, sources?: MediaSources): MediaTarget | null {
   return mediaTargets(settings, kind, getKey, cooldowns, sources)[0] ?? null
+}
+
+/** The voice picked for a source, or undefined for its own first one. A voice from another source is never passed on. */
+export function mediaVoice(settings: Pick<Settings, 'media'>, target: MediaTarget): { id: string; name: string } | undefined {
+  const { voices, voice } = settings.media
+  const fits = (id: string | undefined) => !!id && (!target.info?.voices || target.info.voices.includes(id))
+  const own = voices[target.providerId]
+  if (own && fits(own.id)) return own
+  return voice && target.info?.voices?.includes(voice) ? { id: voice, name: voice } : undefined
 }
 
 /** A short file name from the prompt: `sunset-over-baku-mh3k2a.png`. */

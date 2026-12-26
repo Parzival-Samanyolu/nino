@@ -125,7 +125,6 @@ export default {
   'main.error.mediaInput': '“{name}” kullanılamıyor: 20 MB’a kadar bir PNG, JPEG veya WebP görsel seçin.',
   'main.error.mediaKind': 'Bilinmeyen medya türü.',
   'main.error.mediaPrompt': 'Önce ne oluşturulacağını yazın.',
-  'main.error.mediaNoProvider': 'API anahtarı olan hiçbir sağlayıcı bunu oluşturamıyor. Ayarlar › Modeller bölümünde bir OpenAI, Google AI Studio veya OpenRouter anahtarı ekleyin.',
   'main.error.mediaNeedsImage': 'Düzenlenecek bir görsel ekleyin.',
   'main.error.mediaCancelled': 'İptal edildi.',
   'main.error.mediaGone': 'Bu dosya taşınmış veya silinmiş.',
@@ -206,4 +205,6 @@ export default {
   'main.automation.sourceGone': 'Bu not kaynağı artık yok.',
   'main.automation.sourceOff': 'Önce not kaynağını açın.',
   'main.dialog.vaultFolder': 'Obsidian kasa klasörünüzü seçin',
+  'main.error.signInFailed': 'Giriş tamamlanmadı. Yeniden deneyin.',
+  'main.error.mediaNoProvider': 'Bağlı olan hiçbir şey bunu yapmıyor. Medya sayfasında hesap bağlayın ya da anahtar ekleyin.',
 } satisfies Record<keyof typeof en, Message>

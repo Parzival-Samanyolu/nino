@@ -647,4 +647,5 @@ export default {
   'settings.data.checkPrices': 'Check now',
   'settings.data.pricesDone': 'This is the newest list.',
   'settings.data.pricesFailed': 'The list couldn’t be downloaded. The prices stay as they are.',
+  'settings.tools.mcpSignIn': 'sign-in needed',
 } as const satisfies Record<string, Message>
