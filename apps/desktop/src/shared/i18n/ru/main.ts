@@ -10,6 +10,11 @@ export default {
   'main.menu.hideOthers': 'Скрыть остальные',
   'main.menu.showAll': 'Показать все',
   'main.menu.quit': 'Завершить Nino',
+  // The icon in the menu bar or tray
+  'main.tray.ask': 'Спросить Nino…',
+  'main.tray.openMain': 'Открыть главный чат',
+  'main.tray.open': 'Открыть Nino',
+  'main.tray.stillHere': 'Окно закрыто, а Nino по-прежнему здесь. Значок находится в трее; отключить это можно в разделе «Настройки › Система».',
   'main.menu.file': 'Файл',
   'main.menu.closeWindow': 'Закрыть окно',
   'main.menu.edit': 'Правка',

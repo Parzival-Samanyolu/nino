@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { formatAgo, formatBytes, formatNumber, makeT, resolveLang, type Lang, type Vars } from '@harness/core/i18n'
 import { CATALOGS, type MessageKey } from '../../../shared/i18n/catalog'
+import { catalogsFor } from '../../../shared/i18n/named'
 
 interface I18n {
   t: (key: MessageKey, vars?: Vars) => string
@@ -17,11 +18,11 @@ const SystemLangContext = createContext<Lang>('en')
  * picks from `system`, the OS languages main reports in `AppState.systemLanguages`, so main and
  * renderer agree. `navigator.languages` stands in only before the first state arrives.
  */
-export function I18nProvider({ setting, system, children }: { setting: string; system?: readonly string[]; children: ReactNode }) {
+export function I18nProvider({ setting, system, character, children }: { setting: string; system?: readonly string[]; /** Whose name the texts use for the app. */ character?: string; children: ReactNode }) {
   const systemKey = (system ?? navigator.languages).join(',')
   const systemLang = useMemo(() => resolveLang('system', systemKey ? systemKey.split(',') : []), [systemKey])
   const lang = setting === 'system' ? systemLang : resolveLang(setting, [])
-  const value = useMemo<I18n>(() => (lang === 'en' ? english : { t: makeT<MessageKey>(lang, CATALOGS), lang }), [lang])
+  const value = useMemo<I18n>(() => (lang === 'en' && character !== 'ali' ? english : { t: makeT<MessageKey>(lang, catalogsFor(character)), lang }), [lang, character])
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])

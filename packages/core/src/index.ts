@@ -37,6 +37,8 @@ export { AcpChat, type AcpChatOptions, type AcpChoice, type AcpOption, type AcpS
 export { AcpPlan, type PlanModel, type PlanView } from './acp/plan.js'
 export { LENT_TOOLS, ToolLender, type LentTools } from './acp/tools.js'
 export { quietUntil, type QuietHours } from './quiet.js'
+export { ChatArchive } from './home/archive.js'
+export { HOME_PROMPT, HOME_TOOLS, homeTools, workMessage, type HomeHost, type HomeProject } from './home/tools.js'
 export { briefContext, DONE_DAYS, DONE_MAX, taskBoard, type TaskBoard, type TaskItem, type TaskSources, type TaskState } from './sessions/tasks.js'
 export { ACP_PROGRAMS, TERMINAL_PROGRAMS, acpProgram, findProgram, type AcpProgram } from './acp/programs.js'
 export * from './host/paths.js'

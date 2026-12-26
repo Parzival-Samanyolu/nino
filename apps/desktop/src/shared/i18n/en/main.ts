@@ -10,6 +10,11 @@ export default {
   'main.menu.hideOthers': 'Hide others',
   'main.menu.showAll': 'Show all',
   'main.menu.quit': 'Quit Nino',
+  // The icon in the menu bar or tray
+  'main.tray.ask': 'Ask Nino…',
+  'main.tray.openMain': 'Open the main chat',
+  'main.tray.open': 'Open Nino',
+  'main.tray.stillHere': 'The window is closed and Nino is still here. Find the icon in the tray, or turn this off in Settings › System.',
   'main.menu.file': 'File',
   'main.menu.closeWindow': 'Close window',
   'main.menu.edit': 'Edit',

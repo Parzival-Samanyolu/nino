@@ -6,6 +6,8 @@ export type AutomationRunView = AutomationRun
 export type MailDraftView = MailDraft
 import type {
   AcpView,
+  Aside,
+  PlanView,
   AgentEvent,
   ChatMessage,
   Checkpoint,
@@ -90,6 +92,8 @@ export interface SpeechAudio {
 export interface SessionView {
   meta: SessionMeta
   messages: ChatMessage[]
+  /** What you wrote while a turn runs, until it joins `messages`. */
+  asides: Aside[]
   todos: TodoItem[]
   displays: Record<string, ToolDisplay>
   denied: string[]
@@ -431,6 +435,17 @@ export interface ProgramInfo {
   found: boolean
 }
 
+/** A plan behind a program, for the model picker and Settings. */
+export interface PlanInfo extends PlanView {
+  id: string
+  name: string
+  maker: string
+  installUrl: string
+  command: string
+  /** Its program is on this computer. */
+  found: boolean
+}
+
 export interface AppState {
   version: string
   platform: NodeJS.Platform
@@ -486,6 +501,12 @@ export interface AppState {
   runningSessions: string[]
   /** When another program runs the chat on screen: its state, sign-ins and settings. */
   external: AcpView | null
+  /** Every plan whose program can run a chat, and how it stands. */
+  plans: PlanInfo[]
+  /** The one main chat. `earlier`: messages that left its history can still be read. */
+  main: { id: string; unread: boolean; earlier: boolean }
+  /** Chats whose last message waits for the network. */
+  offlineSessions: string[]
   /** The quick entry shortcut is on, but another app has it or this system allows none. */
   quickEntryTaken: boolean
   /** The programs Nino can be the window for, found on this computer or not. */
@@ -754,10 +775,24 @@ export interface HarnessApi {
     /** Replaces an earlier message of the chat on screen and runs from there. */
     editMessage(index: number, text: string, revert: boolean): Promise<void>
   }
-  /** Chats that another program runs, such as Google's Antigravity. */
+  /** Plans whose own program runs the chats on their models, such as Google's. */
+  plans: {
+    /** Looks whether its program is signed in, and opens the sign-in in the browser when it has only one way. */
+    connect(id: string): Promise<AppState>
+    signIn(id: string, methodId: string): Promise<AppState>
+    cancel(id: string): Promise<AppState>
+    signOut(id: string): Promise<AppState>
+  }
+  /** The one main chat, tied to no project. */
+  main: {
+    open(): Promise<AppState>
+    /** Empties it; what was said stays under "Show earlier". */
+    clear(): Promise<AppState>
+    /** Messages that left its history, a page at a time, newest page first. */
+    earlier(skip: number): Promise<{ messages: ChatMessage[]; more: boolean; next: number }>
+  }
+  /** The program behind the chat on screen, when one runs it. */
   external: {
-    /** A new chat run by the program, in the project on screen. */
-    start(programId: string): Promise<AppState>
     /** Runs one of the program's own sign-ins, which open its maker's page in the browser. */
     signIn(methodId: string): Promise<AppState>
     setOption(id: string, value: string): Promise<AppState>
@@ -832,8 +867,8 @@ export interface HarnessApi {
   schedules: {
     /** Starts the schedule in a new chat now, unless its last run is still going. */
     runNow(id: string): Promise<AppState>
-    /** Turns the morning brief on or off, making it the first time. */
-    setBrief(on: boolean): Promise<AppState>
+    /** Turns the morning brief on or off, making it the first time. `time`: "HH:MM", kept as it was when left out. */
+    setBrief(on: boolean, time?: string): Promise<AppState>
     /** Folder picker that only returns the path (doesn't open the folder). */
     pickFolder(): Promise<string | null>
   }

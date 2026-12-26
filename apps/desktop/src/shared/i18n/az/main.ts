@@ -10,6 +10,11 @@ export default {
   'main.menu.hideOthers': 'Digərlərini gizlət',
   'main.menu.showAll': 'Hamısını göstər',
   'main.menu.quit': 'Nino-dan çıx',
+  // The icon in the menu bar or tray
+  'main.tray.ask': 'Nino-dan soruş…',
+  'main.tray.openMain': 'Əsas söhbəti aç',
+  'main.tray.open': 'Nino-nu aç',
+  'main.tray.stillHere': 'Pəncərə bağlandı, Nino hələ də buradadır. İkonu tapşırıq panelindədir; bunu Ayarlar › Sistem bölməsində söndürə bilərsiniz.',
   'main.menu.file': 'Fayl',
   'main.menu.closeWindow': 'Pəncərəni bağla',
   'main.menu.edit': 'Redaktə',

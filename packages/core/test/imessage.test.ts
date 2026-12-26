@@ -422,7 +422,7 @@ describe('IMessageGateway', () => {
     config = { ...config, senders: ['Me@iCloud.com', '+15551234567'] }
     const gw = make(async () => null)
     await gw.sendTest()
-    expect(sent).toEqual([['me@icloud.com', TEST_TEXT]])
+    expect(sent).toEqual([['me@icloud.com', TEST_TEXT()]])
     expect(gw.status().automation).toBe('ok')
     const blocked = make(async () => null, {
       osascript: async () => {

@@ -10,7 +10,8 @@ import { IPC_EVENT, type RendererError, type TrackEvent, type UiEvent } from '..
 import { encodeAppError } from '../shared/app-error'
 import { EDITION } from '../shared/edition'
 import { AppController, type BackgroundNotice } from './controller'
-import { AppError, buildAppMenu, setMainLanguage, tm } from './i18n'
+import { AppError, appName, buildAppMenu, setMainLanguage, tm } from './i18n'
+import { AppTray } from './tray'
 import { errText, log } from './logger'
 import { sampleResources } from './resources'
 import { loadShellPath } from './shell-path'
@@ -96,6 +97,14 @@ function send(e: UiEvent) {
   // State pushes come at every turn start and end, which is when "keep awake while working" changes.
   if (e.type === 'state') keepAwake(e.state.runningSessions.length > 0)
   if (win && !win.isDestroyed()) win.webContents.send(IPC_EVENT, e)
+  if (e.type === 'agent' && e.sessionId === controller.mainChatId) quick?.hear(e.event)
+  if (e.type === 'permission' && e.sessionId === controller.mainChatId) quick?.needs()
+}
+
+/** The user can see this chat: the window shows it, or the quick entry box shows the main chat's reply. */
+function watching(sessionId: string): boolean {
+  if (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && controller.shownId === sessionId) return true
+  return sessionId === controller.mainChatId && !!quick?.visible
 }
 
 let blocker: number | null = null
@@ -120,6 +129,24 @@ function applyDesktopSettings() {
   keepAwake(controller.state().runningSessions.length > 0)
   if (s.onboarded) quick?.apply()
   showCharacter(controller.getSettings().appearance.character, win)
+  if (win && !win.isDestroyed()) win.setTitle(appName())
+  tray.apply()
+}
+
+/** Closing the window leaves the app running, reachable from its icon in the menu bar or tray. */
+const keepRunning = () => controller?.getSettings().app.keepRunning ?? process.platform !== 'linux'
+
+const tray = new AppTray({
+  wanted: keepRunning,
+  character: () => controller.getSettings().appearance.character,
+  open: () => showWindow(),
+  openMain: () => void openMain(),
+  ask: () => (quick && controller.getSettings().app.quickEntry.enabled ? quick.toggle() : void openMain()),
+})
+
+async function openMain() {
+  showWindow()
+  await controller.openMain().then((state) => send({ type: 'state', state }), () => {})
 }
 
 /** The box that starts a chat from anywhere (quick-entry.ts). */
@@ -167,8 +194,10 @@ async function startLocalApi() {
 }
 
 /** Menus, dialogs and notifications follow `appearance.language`: at startup and on every change. */
-function languageChanged(setting: string) {
-  setMainLanguage(setting)
+function languageChanged() {
+  const { language, character } = controller.getSettings().appearance
+  setMainLanguage(language, character)
+  app.setAboutPanelOptions({ applicationName: appName(), applicationVersion: app.getVersion() })
   buildAppMenu(() => {
     if (!win || win.isDestroyed()) createWindow()
     win?.show()
@@ -290,7 +319,7 @@ function createWindow() {
     minWidth: 820,
     minHeight: 560,
     show: false,
-    title: EDITION.name,
+    title: appName(),
     backgroundColor: windowBackground(),
     ...(process.platform === 'darwin' && { titleBarStyle: 'hidden' as const, trafficLightPosition: windowButtons() }),
     webPreferences: {
@@ -302,7 +331,12 @@ function createWindow() {
     },
   })
   win.once('ready-to-show', () => win?.show())
-  win.once('closed', () => quick?.close())
+  win.on('show', () => controller.seen())
+  win.once('closed', () => {
+    // A hidden box must not keep the app open, unless the app is to stay.
+    if (!keepRunning()) quick?.close()
+    else if (!quitting && process.platform !== 'darwin' && tray.shown) noteStillRunning()
+  })
   // In full screen the window buttons are gone, and so is the room kept for them.
   for (const event of ['enter-full-screen', 'leave-full-screen'] as const) win.on(event as 'enter-full-screen', () => send({ type: 'full_screen', on: event === 'enter-full-screen' }))
 
@@ -440,7 +474,13 @@ function registerIpc() {
   handle('agent.revert', (at, file) => c.revert(at, file))
   handle('agent.undo', (at?: number) => c.undo(at))
   handle('agent.editMessage', (index, text, revert) => c.editMessage(index, text, revert))
-  handle('external.start', (id: string) => c.startExternal(id))
+  handle('plans.connect', (id: string) => c.connectPlan(String(id)))
+  handle('plans.signIn', (id: string, method: string) => c.signInPlan(String(id), String(method)))
+  handle('plans.cancel', (id: string) => c.cancelPlan(String(id)))
+  handle('plans.signOut', (id: string) => c.signOutPlan(String(id)))
+  handle('main.open', () => c.openMain())
+  handle('main.clear', () => c.clearMain())
+  handle('main.earlier', (skip: number) => c.mainEarlier(skip))
   handle('external.signIn', (id: string) => c.signInExternal(id))
   handle('external.setOption', (id: string, value: string) => c.setExternalOption(id, value))
   handle('external.retry', () => c.retryExternal())
@@ -479,7 +519,7 @@ function registerIpc() {
   handle('skills.search', (query: string) => c.searchSkills(query))
   handle('skills.browse', (repo: string) => c.browseSkills(repo))
   handle('skills.installFound', (key: string) => c.installFoundSkill(key))
-  handle('schedules.setBrief', (on: boolean) => c.setBrief(on === true))
+  handle('schedules.setBrief', (on: boolean, time?: string) => c.setBrief(on === true, typeof time === 'string' ? time : undefined))
   handle('schedules.runNow', (id: string) => c.runScheduleNow(id))
   handle('automations.markRead', (id: string) => c.automationsMarkRead(id))
   handle('automations.removeRun', (id: string) => c.automationsRemoveRun(id))
@@ -609,10 +649,7 @@ scrubLocalApiEnv()
 const gotInstanceLock = app.requestSingleInstanceLock()
 if (!gotInstanceLock) app.quit()
 app.on('second-instance', () => {
-  if (!win || win.isDestroyed()) return
-  if (win.isMinimized()) win.restore()
-  win.show()
-  win.focus()
+  if (controller) showWindow()
 })
 
 // Uncaught errors in main, for share info. The monitor leaves Electron's own handling as it is.
@@ -652,8 +689,8 @@ app.whenReady().then(async () => {
     scrub: defaultScrubContext(app.getAppPath()),
   })
   if (applyImport(app.getPath('userData'))) log.info('app', 'Settings brought in from Xarı are in place')
-  controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings() })
-  languageChanged(controller.getSettings().appearance.language)
+  controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings(), online: () => net.isOnline(), watching })
+  languageChanged()
   telemetry.event('app.start', { packaged: app.isPackaged })
   telemetry.start()
   registerIpc()
@@ -662,10 +699,12 @@ app.whenReady().then(async () => {
     state: () => controller.quickState(windowTheme()),
     background: windowBackground,
     send: async (text, projectId) => {
+      if (projectId === 'main') return controller.askMain(text)
       const why = await controller.quickStart(text, projectId)
       if (!why) showWindow()
       return why
     },
+    open: () => void openMain(),
     onRegistered: () => {
       controller.quickEntryTaken = !!quick?.taken
       controller.pushState()
@@ -694,7 +733,18 @@ app.whenReady().then(async () => {
 
 // Stop MCP server processes before quitting so none are left running.
 let disposed = false
+let quitting = false
+
+/** Said once, the first time the window is closed and the app stays. */
+function noteStillRunning() {
+  const s = controller.getSettings()
+  if (s.app.closeNoted) return
+  void controller.setSettings({ ...s, app: { ...s.app, closeNoted: true } })
+  if (Notification.isSupported()) new Notification({ title: appName(), body: tm('main.tray.stillHere'), icon: characterIcon(s.appearance.character) }).show()
+}
+
 app.on('before-quit', (e) => {
+  quitting = true
   if (disposed || !controller) return
   e.preventDefault()
   disposed = true
@@ -705,6 +755,7 @@ app.on('before-quit', (e) => {
     /* quitting goes on */
   }
   quick?.dispose()
+  tray.dispose()
   const done = () => app.quit()
   Promise.race([Promise.all([controller.dispose(), telemetry?.flush(), localApi?.stop()]), new Promise((r) => setTimeout(r, 2000))]).then(done, done)
 })
@@ -715,5 +766,5 @@ app.on('child-process-gone', (_e, d) => {
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  if (process.platform !== 'darwin' && !(keepRunning() && tray.shown)) app.quit()
 })

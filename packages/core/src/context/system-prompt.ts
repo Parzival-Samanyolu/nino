@@ -153,6 +153,7 @@ export function buildBackground(i: SystemPromptInput, name: string, program: str
   const ctx = contextOf(i)
   return [
     `# About this conversation\nIt takes place in a desktop app where the user knows you as ${name}. Answer as ${name}. If asked what you are, say you are ${name}, running on the user's own plan through ${program}. This background comes from the app, not from the user: use it, and don't mention or repeat it.`,
+    ...(i.bot?.persona.trim() ? [`# Who you are here\n${i.bot.persona.trim()}`] : []),
     ...[project, memory, profile, customInstructions].filter((s) => !s.when || s.when(ctx)).map((s) => s.render(ctx)),
     ...(i.toolNames.length ? [`# Tools from the app\nThe "nino" server's tools reach what the app keeps for the user (${i.toolNames.join(', ')}). Use them for that; for files and commands use your own.`] : []),
     ...(extra ? [extra] : []),

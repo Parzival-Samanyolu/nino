@@ -253,5 +253,5 @@ export class LineSplitter {
   }
 }
 
-export const WA_APPROVAL_TEXT = (subject: string) => `Needs your approval in Nino: ${subject}`.trim()
-export const WA_TEST_TEXT = 'Nino is connected.'
+export const WA_APPROVAL_TEXT = (subject: string, name = 'Nino') => `Needs your approval in ${name}: ${subject}`.trim()
+export const WA_TEST_TEXT = (name = 'Nino') => `${name} is connected.`

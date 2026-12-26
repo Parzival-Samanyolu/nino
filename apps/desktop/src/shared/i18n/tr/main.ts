@@ -10,6 +10,11 @@ export default {
   'main.menu.hideOthers': 'Diğerlerini gizle',
   'main.menu.showAll': 'Tümünü göster',
   'main.menu.quit': "Nino'dan çık",
+  // The icon in the menu bar or tray
+  'main.tray.ask': 'Nino’ya sor…',
+  'main.tray.openMain': 'Ana sohbeti aç',
+  'main.tray.open': 'Nino’yu aç',
+  'main.tray.stillHere': 'Pencere kapandı, Nino hâlâ burada. Simgesi görev çubuğunda; bunu Ayarlar › Sistem bölümünden kapatabilirsiniz.',
   'main.menu.file': 'Dosya',
   'main.menu.closeWindow': 'Pencereyi kapat',
   'main.menu.edit': 'Düzen',

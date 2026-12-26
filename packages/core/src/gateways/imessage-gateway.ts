@@ -150,6 +150,8 @@ export interface IMessageGatewayDeps {
   /** `<dataDir>/gateways.json`: the last ROWID seen. */
   stateFile: string
   config: () => IMessageConfig
+  /** What the app calls itself in its texts. */
+  name?: () => string
   /** Runs a message in the sender's chat; resolves with the reply to text back (null = nothing). */
   run: (sender: string, text: string) => Promise<string | null>
   onChange?: () => void
@@ -312,7 +314,7 @@ export class IMessageGateway {
     // Only for turns a text started; you're at the app for the ones you typed there.
     if (this.told.has(sender) || !this.queue.busy().includes(sender)) return
     this.told.add(sender)
-    await this.sendText(sender, APPROVAL_TEXT(subject)).catch(() => {})
+    await this.sendText(sender, APPROVAL_TEXT(subject, this.d.name?.())).catch(() => {})
   }
 
   async sendReply(sender: string, reply: string): Promise<void> {
@@ -330,7 +332,7 @@ export class IMessageGateway {
   async sendTest(): Promise<void> {
     const to = this.senders()[0]
     if (!to) throw new Error('Add an allowed sender first.')
-    await this.sendText(to, TEST_TEXT)
+    await this.sendText(to, TEST_TEXT(this.d.name?.()))
   }
 
   private async sendText(to: string, text: string): Promise<void> {

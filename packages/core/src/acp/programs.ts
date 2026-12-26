@@ -4,7 +4,8 @@ import path from 'node:path'
 
 // Agents Nino can be the window for. Each is the maker's own program, found on this computer and
 // started as published: it signs in, chooses models, runs its own loop and keeps its own rules.
-// Nino never sees its sign-in, and never uses one as a model for its own agent, bots or automations.
+// Nino never sees its sign-in and never calls its maker's servers: a chat on one of its models is
+// a chat this program runs from start to end, with its own loop.
 
 export interface AcpProgram {
   id: string

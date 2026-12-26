@@ -134,8 +134,8 @@ function cutPoint(window: string, max: number): number {
   return code >= 0xd800 && code <= 0xdbff ? max - 1 : max
 }
 
-export const APPROVAL_TEXT = (subject: string) => `Needs your approval in Nino: ${subject}`.trim()
-export const TEST_TEXT = 'Nino is connected.'
+export const APPROVAL_TEXT = (subject: string, name = 'Nino') => `Needs your approval in ${name}: ${subject}`.trim()
+export const TEST_TEXT = (name = 'Nino') => `${name} is connected.`
 
 // ---------------------------------------------------------------- sending
 

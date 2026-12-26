@@ -949,6 +949,14 @@ export const SettingsSchema = z.object({
       launchAtLogin: z.boolean().default(false),
       /** On launch, show the last folder's most recent chat; off starts a new chat there. */
       resumeLastChat: z.boolean().default(true),
+      /** Where the app opens: the main chat, or where you left off (`resumeLastChat`). */
+      startAt: z.enum(['home', 'last']).default('home'),
+      /** Closing the window leaves the app running in the menu bar or tray. null: on for macOS and Windows, off for Linux, where not every desktop shows an icon. */
+      keepRunning: z.boolean().nullable().default(null),
+      /** The note about that was shown (once, at the first close). */
+      closeNoted: z.boolean().default(false),
+      /** The main chat offers the morning brief until you answer. */
+      offerBrief: z.boolean().default(true),
       /** Stop the computer from sleeping: never, while a chat is working, or while the app is open. */
       keepAwake: z.enum(['off', 'working', 'always']).default('off'),
       /** The desktop status bar shows the app's memory and CPU (Settings › System). */

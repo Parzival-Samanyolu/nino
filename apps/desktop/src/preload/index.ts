@@ -39,6 +39,8 @@ const api: HarnessApi = {
     addMemory: call('projects.addMemory') as any,
     removeMemory: call('projects.removeMemory') as any,
   },
+  plans: { connect: call('plans.connect') as any, signIn: call('plans.signIn') as any, cancel: call('plans.cancel') as any, signOut: call('plans.signOut') as any },
+  main: { open: call('main.open') as any, clear: call('main.clear') as any, earlier: call('main.earlier') as any },
   sessions: {
     open: call('sessions.open') as any,
     create: call('sessions.create') as any,
@@ -61,7 +63,6 @@ const api: HarnessApi = {
     editMessage: call('agent.editMessage') as any,
   },
   external: {
-    start: call('external.start') as any,
     signIn: call('external.signIn') as any,
     setOption: call('external.setOption') as any,
     retry: call('external.retry') as any,

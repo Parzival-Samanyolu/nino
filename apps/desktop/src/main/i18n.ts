@@ -2,10 +2,12 @@ import { EDITION } from '../shared/edition'
 import { app, Menu, shell, type MenuItemConstructorOptions } from 'electron'
 import { makeT, resolveLang, type Lang, type Vars } from '@harness/core/i18n'
 import { CATALOGS, type MessageKey } from '../shared/i18n/catalog'
+import { catalogsFor } from '../shared/i18n/named'
 
 /** Main-process strings (menus, dialogs, notifications) in the app's language. */
 let lang: Lang = 'en'
 let t = makeT<MessageKey>('en', CATALOGS)
+let character = 'nino'
 
 /** The OS's preferred languages, most preferred first (the app locale when the OS gives none). Also sent to the renderer in `AppState`. */
 export function systemLanguages(): string[] {
@@ -18,13 +20,17 @@ export function systemLanguages(): string[] {
   return system.length > 0 ? system : [app.getLocale()]
 }
 
-/** `setting` is `appearance.language`; `system` follows the OS's preferred languages. */
-export function setMainLanguage(setting: string): void {
+/** `setting` is `appearance.language`; `system` follows the OS's preferred languages. The texts call the app by the character's name. */
+export function setMainLanguage(setting: string, who: string): void {
   const next = resolveLang(setting, systemLanguages())
-  if (next === lang) return
+  if (next === lang && who === character) return
   lang = next
-  t = makeT<MessageKey>(lang, CATALOGS)
+  character = who
+  t = makeT<MessageKey>(lang, catalogsFor(who))
 }
+
+/** What the app calls itself: the name of the character you chose. Its data folder, repository and update feed keep theirs. */
+export const appName = (): string => (character === 'ali' ? 'Ali' : EDITION.name)
 
 export function mainLanguage(): Lang {
   return lang
@@ -64,7 +70,8 @@ export function buildAppMenu(onSettings: () => void): void {
   const sep: MenuItemConstructorOptions = { type: 'separator' }
   const template: MenuItemConstructorOptions[] = [
     {
-      label: app.name,
+      // macOS itself writes the app's file name here, in bold.
+      label: appName(),
       submenu: [
         { role: 'about', label: tm('main.menu.about') },
         sep,

@@ -52,7 +52,15 @@ import {
   taskBoard,
   TERMINAL_PROGRAMS,
   AcpChat,
+  AcpPlan,
   acpProgram,
+  ChatArchive,
+  HOME_PROMPT,
+  homeTools,
+  LENT_TOOLS,
+  ToolLender,
+  workMessage,
+  type HomeHost,
   findProgram,
   lobbyBots,
   lobbySpeakers,
@@ -155,9 +163,12 @@ import {
   type ModelRef,
   type PermissionAnswer,
   type PermissionMode,
+  type PermissionRequest,
   type QuestionRequest,
   type Schedule,
   type RunTrigger,
+  type TurnEndReason,
+  type ChatMessage,
   mailSecretId,
   notesSecretId,
   parseAddressList,
@@ -181,7 +192,7 @@ import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@
 import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView } from '../shared/ipc'
 import { LocalModels } from './local-models'
 import type { QuickState } from '../shared/quick'
-import { AppError, systemLanguages, tm } from './i18n'
+import { AppError, appName, systemLanguages, tm } from './i18n'
 import { log } from './logger'
 import type { KnownChild } from './resources'
 import { EDITION } from '../shared/edition'
@@ -212,6 +223,17 @@ interface Running {
   agent: Agent
   permissions: Permissions
 }
+
+/** A chat on a plan's model: the plan's program runs it, and Nino's agent beside it holds the tools, rules and background it borrows. */
+interface External {
+  chat: AcpChat
+  host: Running
+  /** Takes back the tools it was lent. */
+  close: () => void
+}
+
+/** What runs a chat: Nino's own agent, or a plan's program. */
+type Talk = Agent | AcpChat
 
 export interface BackgroundNotice {
   sessionId: string
@@ -289,7 +311,23 @@ export class AppController {
   /** Open lobby transcripts by session id; they keep talking while another chat is on screen. */
   private lobbies = new Map<string, LobbyChat>()
   /** Open chats that another program runs, by session id. */
-  private externals = new Map<string, AcpChat>()
+  private externals = new Map<string, External>()
+  /** The plans whose programs can run a chat (acp/plan.ts), by program id. */
+  private readonly plans: Map<string, AcpPlan>
+  /** Lends those programs the app's own tools. */
+  private readonly lender: ToolLender
+  /** A model picked while a turn ran, for when it ends: another program or Nino's agent has to take over then. */
+  private nextModel = new Map<string, ModelRef>()
+  /** The one main chat's id, once it's known. */
+  private mainId: string | null = null
+  private readonly mainArchive: ChatArchive
+  /** The main chat said something while another chat was on screen. */
+  private unreadMain = false
+  /** Chats whose turn the main chat started; their end is reported there. */
+  private readonly mainWork = new Set<string>()
+  /** Chats whose last message couldn't go out because the computer was offline. */
+  private readonly offline = new Set<string>()
+  private offlineTimer: NodeJS.Timeout | null = null
   /** Lobbies whose bots said something while another chat was on screen. */
   private unreadLobbies = new Set<string>()
   /** For share info's `app.session`: when the app started and which chats got a message since. */
@@ -307,10 +345,14 @@ export class AppController {
       shareInfoOff?: boolean
       /** The app's copy of the WhatsApp bridge source. */
       whatsappBridge?: string
-      /** Called with `appearance.language` when it changes, so main's menus and dialogs follow. */
-      onLanguage?: (setting: string) => void
+      /** Called when the language or the character changes, so main's menus, dialogs and the app's name follow. */
+      onLanguage?: () => void
       /** Called after settings changed from inside a chat (the agent's settings tool), so main can apply desktop-level ones. */
       onSettingsChanged?: () => void
+      /** Whether the computer is online. */
+      online?: () => boolean
+      /** Whether the user can see the chat: the window shows, or for the main chat the quick entry box does. */
+      watching?: (sessionId: string) => boolean
     } = {},
   ) {
     this.paths = {
@@ -337,6 +379,14 @@ export class AppController {
       progress: (runId, text) => this.send({ type: 'media_progress', runId, text }),
     })
     this.store = new SessionStore(this.paths.sessions)
+    this.lender = new ToolLender(version)
+    this.mainArchive = new ChatArchive(path.join(dataDir, 'main-chat-earlier.jsonl'))
+    this.plans = new Map(
+      ACP_PROGRAMS.map((p) => [
+        p.id,
+        new AcpPlan(p, { file: path.join(dataDir, `plan-${p.id}.json`), cwd: this.mainDir(), find: () => findProgram(p.command), version, onChange: () => this.pushStateSoon() }),
+      ]),
+    )
     this.memory = new MemoryStore(path.join(dataDir, 'memory'), this.settings.memory.maxChars)
     this.terminals = new Terminals(send)
     this.plugins = readInstalled(dataDir)
@@ -373,6 +423,7 @@ export class AppController {
     this.imessage = new IMessageGateway({
       stateFile: path.join(dataDir, 'gateways.json'),
       config: () => this.settings.gateways.imessage,
+      name: appName,
       run: (sender, text) => this.runGatewayMessage('imessage', sender, text),
       onChange: () => this.pushState(),
     })
@@ -380,6 +431,7 @@ export class AppController {
       dataDir,
       bridgeSource: opts.whatsappBridge ?? path.join(dataDir, 'whatsapp-bridge-source'),
       config: () => this.settings.gateways.whatsapp,
+      name: appName,
       run: (text) => this.runGatewayMessage('whatsapp', 'self', text),
       onChange: () => this.pushStateSoon(),
     })
@@ -506,7 +558,7 @@ export class AppController {
 
   /** The chat another program runs (acp/chat.ts), if the one on screen is one. */
   private get external(): AcpChat | null {
-    return (this.activeId && this.externals.get(this.activeId)) || null
+    return (this.activeId && this.externals.get(this.activeId)?.chat) || null
   }
 
   /** The chat on screen, whoever runs it. */
@@ -526,6 +578,24 @@ export class AppController {
 
   getSettings(): Settings {
     return this.settings
+  }
+
+  /** What runs a chat, if it's open. */
+  private talkOf(id: string | null): Talk | undefined {
+    return id ? (this.agents.get(id)?.agent ?? this.externals.get(id)?.chat) : undefined
+  }
+
+  private talks(): Talk[] {
+    return [...[...this.agents.values()].map((r) => r.agent), ...[...this.externals.values()].map((x) => x.chat)]
+  }
+
+  /** A chat's agent and rules; for a chat a program runs, the ones beside it. */
+  private runningOf(id: string | null): Running | undefined {
+    return id ? (this.agents.get(id) ?? this.externals.get(id)?.host) : undefined
+  }
+
+  private hosts(): Running[] {
+    return [...this.agents.values(), ...[...this.externals.values()].map((x) => x.host)]
   }
 
   /** Settings as the window last saw them, saved. Projects and folders are kept by main, so an older copy can't undo a change to them. */
@@ -554,8 +624,8 @@ export class AppController {
     if (opts.prune !== false && prev.sessions.retentionDays !== this.settings.sessions.retentionDays) this.pruneSessions()
     if (JSON.stringify(prev.bots) !== JSON.stringify(this.settings.bots)) this.cleanBotImages()
     this.lobbiesChanged(prev)
-    if (prev.appearance.language !== this.settings.appearance.language) this.opts.onLanguage?.(this.settings.appearance.language)
-    for (const r of this.agents.values()) {
+    if (prev.appearance.language !== this.settings.appearance.language || prev.appearance.character !== this.settings.appearance.character) this.opts.onLanguage?.()
+    for (const r of this.hosts()) {
       r.agent.updateSettings(this.settings)
       // A bot chat follows its bot's mode when that changes (the bot turned off or on, its mode edited).
       const id = r.agent.session.meta.botId
@@ -608,7 +678,7 @@ export class AppController {
   pruneSessions(now = Date.now()): number {
     const days = this.settings.sessions.retentionDays
     if (!days) return 0
-    const gone = this.store.prune(now - days * DAY_MS, (id) => this.agents.has(id) || this.lobbies.has(id) || this.externals.has(id) || this.awaiting(id))
+    const gone = this.store.prune(now - days * DAY_MS, (id) => !!this.talkOf(id) || this.lobbies.has(id) || this.awaiting(id) || !!this.index?.get(id)?.main)
     for (const id of gone) this.index?.delete(id)
     if (gone.length) this.pushState()
     return gone.length
@@ -622,7 +692,7 @@ export class AppController {
 
   /** Closes every chat's browser and deletes the kept profile (cookies, saved site logins). */
   clearBrowserLogins(): AppState {
-    for (const r of this.agents.values()) r.agent.closeBrowserNow()
+    for (const r of this.hosts()) r.agent.closeBrowserNow()
     fs.rmSync(this.browserProfileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     return this.state()
   }
@@ -639,7 +709,7 @@ export class AppController {
     })
     if (snapshot) this.registry.restoreCache(snapshot)
     this.local?.register(this.registry)
-    for (const r of this.agents.values()) r.agent.setRegistry(this.registry)
+    for (const r of this.hosts()) r.agent.setRegistry(this.registry)
     for (const l of this.lobbies?.values() ?? []) l.setRegistry(this.registry)
   }
 
@@ -766,6 +836,8 @@ export class AppController {
   }
 
   private isReady(providerId: string): boolean {
+    const program = acpProgram(providerId)
+    if (program) return !!this.plans.get(providerId)?.connected && !!findProgram(program.command)
     const config = this.settings.providers.find((p) => p.id === providerId)
     return providerReady(config, !!config && this.hasKey(config))
   }
@@ -971,7 +1043,7 @@ export class AppController {
 
   private settingsHost(id: string): SettingsToolHost {
     const chat = () => {
-      const r = this.agents.get(id)
+      const r = this.runningOf(id)
       return r && !this.removed.has(id) && this.isLocalPrimaryChat(r.agent.session.meta) ? r : undefined
     }
     return {
@@ -985,14 +1057,14 @@ export class AppController {
   /** `base` plus read_settings / patch_settings when `session` is a chat that may have them. */
   private withSettingsTools(session: SessionMeta, base: Tool[], schedule = false): Tool[] {
     if (schedule || !this.isLocalPrimaryChat(session)) return base
-    const own = settingsTools(this.settingsHost(session.id))
+    const own = [...settingsTools(this.settingsHost(session.id)), ...(session.main ? homeTools(this.homeHost(session.id)) : [])]
     return [...base.filter((t) => !own.some((o) => o.name === t.name)), ...own]
   }
 
   /** Built-in tools, then this folder's extensions, then MCP tools; later duplicates are skipped. */
   private applyTools() {
     this.tools = assembleTools(this.ext.tools, this.mcp.tools()).tools
-    for (const r of this.agents.values()) {
+    for (const r of this.hosts()) {
       // Extensions belong to a folder; chats in other folders keep theirs but get current MCP tools.
       if (r.agent.session.meta.cwd.normalize('NFC') === this.workspace) {
         r.agent.updateSettings(this.settings, this.withSettingsTools(r.agent.session.meta, this.tools))
@@ -1097,7 +1169,7 @@ export class AppController {
     if (JSON.stringify(servers) !== JSON.stringify(this.settings.mcp.servers)) {
       this.settings = { ...this.settings, mcp: { ...this.settings.mcp, servers } }
       this.saveSettings()
-      for (const r of this.agents.values()) r.agent.updateSettings(this.settings)
+      for (const r of this.hosts()) r.agent.updateSettings(this.settings)
     }
     void this.mcp.sync(this.settings.mcp.servers)
     await this.reloadExtensions()
@@ -1134,12 +1206,15 @@ export class AppController {
     this.voiceDownload?.ac.abort()
     this.cancelPending()
     this.terminals.dispose()
-    for (const r of this.agents.values()) r.agent.stop()
+    if (this.offlineTimer) clearInterval(this.offlineTimer)
+    for (const t of this.talks()) t.stop()
     for (const l of this.lobbies.values()) l.stop()
-    for (const x of this.externals.values()) x.dispose()
+    for (const x of this.externals.values()) x.chat.dispose()
+    for (const p of this.plans.values()) p.dispose()
+    this.lender.dispose()
     const deadline = Date.now() + 1500
     while ([...this.agents.values()].some((r) => r.agent.running) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50))
-    for (const r of this.agents.values()) r.agent.dispose()
+    for (const r of this.hosts()) r.agent.dispose()
     await Promise.all([this.mcp.close(), this.local.dispose()])
   }
 
@@ -1156,26 +1231,32 @@ export class AppController {
   }
 
   /** Turns the morning brief on (it's made the first time) or off. It's an automation like any other, and uses the model you chose. */
-  async setBrief(on: boolean): Promise<AppState> {
+  async setBrief(on: boolean, time?: string): Promise<AppState> {
     const list = this.settings.schedules
     const has = list.some((s) => s.brief)
+    // Answered either way, so the main chat stops offering it.
+    this.settings = { ...this.settings, app: { ...this.settings.app, offerBrief: false } }
+    this.saveSettings()
     if (!has && !on) return this.state()
+    const at = /^([01]\d|2[0-3]):[0-5]\d$/.test(time ?? '') ? time! : undefined
     const cwd = looseChatsDir(this.dataDir)
     if (!has) fs.mkdirSync(cwd, { recursive: true })
     const schedules = has
-      ? list.map((s) => (s.brief ? { ...s, enabled: on } : s))
-      : [...list, ScheduleSchema.parse({ id: `brief-${Date.now().toString(36)}`, brief: true, name: tm('main.brief.name'), prompt: tm('main.brief.prompt'), cwd, when: { time: '08:00' } })]
+      ? list.map((s) => (s.brief ? { ...s, enabled: on, when: { ...s.when, ...(at && { kind: 'daily' as const, time: at }) } } : s))
+      : [...list, ScheduleSchema.parse({ id: `brief-${Date.now().toString(36)}`, brief: true, name: tm('main.brief.name'), prompt: tm('main.brief.prompt'), cwd, when: { time: at ?? '08:00' } })]
     return this.setSettings({ ...this.settings, schedules })
+  }
+
+  private board() {
+    const running = this.talks().filter((t) => t.running).map((t) => t.session.meta.id)
+    return taskBoard({ chats: this.plainChats().map((m) => ({ ...m, projectId: this.projectOf(m)?.id })), running, awaiting: [...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId), questions: [...this.questions.values()].map((x) => x.sessionId), runs: this.automations.runs.list(), now: Date.now() })
   }
 
   /** What's on the Tasks page, for the morning brief's prompt. */
   private briefTasks(s: Schedule): string {
     const runs = this.automations.runs.list()
     const own = new Set(runs.filter((r) => r.automationId === s.id).map((r) => r.id))
-    const running = [...this.agents.entries()].filter(([, r]) => r.agent.running).map(([id]) => id)
-    const now = Date.now()
-    const board = taskBoard({ chats: this.plainChats(), running, awaiting: [...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId), questions: [...this.questions.values()].map((x) => x.sessionId), runs, now })
-    return briefContext(board, now, (x) => !!x.runId && own.has(x.runId))
+    return briefContext(this.board(), Date.now(), (x) => !!x.runId && own.has(x.runId))
   }
 
   runScheduleNow(id: string): AppState {
@@ -1198,22 +1279,21 @@ export class AppController {
     const tools = cwd === this.workspace ? this.tools : assembleTools(ext.tools, this.mcp.tools()).tools
     const session = newSession(cwd, s.model ?? this.settings.models.default)
     const name = s.name.trim() || 'Automation'
-    session.meta.title = `⏰ ${name}`
+    session.meta.title = s.brief ? name : `⏰ ${name}`
+    if (s.brief) session.meta.brief = true
     // The folder's project shows the new chat.
     this.ensureProject(cwd)
     this.prune()
     if (s.brief) extra = [this.briefTasks(s), extra].filter(Boolean).join('\n\n')
     const run = this.automations.runs.start({ automationId: s.id, name, sessionId: session.meta.id, trigger: why })
-    const running = this.createAgent(session, { tools, skills: ext.skills, schedule: s })
-    this.agents.set(session.meta.id, running)
-    this.registry.models(session.meta.model.providerId).catch(() => {})
+    const talk = this.open(session, { tools, skills: ext.skills, schedule: s })
     this.count('feature.schedule_run')
     this.pushState()
     const prompt = expandSlashCommand(s.prompt, this.commandsOf(ext)) ?? s.prompt
     let error: string | undefined
     this.unattended.add(session.meta.id)
     try {
-      await running.agent.send(extra ? `${prompt}\n\n${extra}` : prompt)
+      await this.runOn(talk, extra ? `${prompt}\n\n${extra}` : prompt)
       const end = this.lastTurnEnd.get(session.meta.id)
       if (end && end !== 'done') error = tm(({ error: 'main.notify.error', aborted: 'main.notify.aborted', max_steps: 'main.notify.maxSteps', budget: 'main.notify.budget', repeating: 'main.notify.repeating' } as Record<string, Parameters<typeof tm>[0]>)[end] ?? 'main.notify.error')
     } catch (e) {
@@ -1221,9 +1301,16 @@ export class AppController {
     } finally {
       this.unattended.delete(session.meta.id)
     }
-    const last = [...running.agent.session.messages].reverse().find((m) => m.role === 'assistant' && m.content.trim())
+    const last = [...session.messages].reverse().find((m) => m.role === 'assistant' && m.content.trim())
     const summary = runSummary(last?.content ?? '')
     this.automations.runs.finish(run.id, { status: error ? 'failed' : 'done', summary, error })
+    // The brief is told in the main chat, by the character. Its own chat isn't listed.
+    if (s.brief) {
+      this.automations.runs.markRead(run.id)
+      const text = last?.content.trim()
+      const work = { sessionId: session.meta.id, title: name, ok: !error, report: error ?? '' }
+      await this.addToMain(text && !error ? { role: 'assistant', content: text, brief: true } : workMessage(work))
+    }
     this.pushState()
     await this.afterRun(s, run.id, session.meta.id, error).catch((e) => log.warn('automations', `After-run action failed: ${(e as Error).message}`))
     if (error) throw new Error(error)
@@ -1235,7 +1322,8 @@ export class AppController {
     if (!run) return
     const waiting = run.drafts.filter((d) => d.status === 'pending').length
     const sent = run.drafts.filter((d) => d.status === 'sent').length
-    const title = `⏰ ${run.name}`
+    const title = s.brief ? run.name : `⏰ ${run.name}`
+    if (s.brief) sessionId = this.mainSession().meta.id
     const lines = [error ? tm('main.automation.failed', { error }) : run.summary.slice(-300) || tm('main.notify.done')]
     if (sent) lines.push(tm('main.automation.sent', { count: sent }))
     if (waiting) lines.push(tm('main.automation.waiting', { count: waiting }))
@@ -1375,22 +1463,19 @@ export class AppController {
     // A daily reset: after enough quiet hours, this message starts a fresh chat.
     const quietMs = cfg.newChatAfterHours ? cfg.newChatAfterHours * 3_600_000 : 0
     if (quietMs) {
-      const live = [...this.agents.values()].find((r) => r.agent.session.meta.gateway === tag && !r.agent.session.meta.gatewayEnded)
-      const last = live ? (live.agent.running ? Date.now() : live.agent.session.meta.updatedAt) : this.sessionMetas().find((m) => m.gateway === tag && !m.gatewayEnded && !this.removed.has(m.id))?.updatedAt
+      const live = this.talks().find((t) => t.session.meta.gateway === tag && !t.session.meta.gatewayEnded)
+      const last = live ? (live.running ? Date.now() : live.session.meta.updatedAt) : this.sessionMetas().find((m) => m.gateway === tag && !m.gatewayEnded && !this.removed.has(m.id))?.updatedAt
       if (last && Date.now() - last >= quietMs) this.endGatewayChat(tag)
     }
-    let running = [...this.agents.values()].find((r) => r.agent.session.meta.gateway === tag && !r.agent.session.meta.gatewayEnded)
-    if (!running) {
+    let agent = this.talks().find((t) => t.session.meta.gateway === tag && !t.session.meta.gatewayEnded)
+    if (!agent) {
       const meta = this.sessionMetas().find((m) => m.gateway === tag && !m.gatewayEnded && !this.removed.has(m.id))
       const saved = meta ? this.store.load(meta.id) : null
-      if (saved) {
-        running = this.createAgent(saved, await this.toolsFor(saved.meta.cwd.normalize('NFC')))
-        this.agents.set(saved.meta.id, running)
-      }
+      if (saved) agent = this.open(saved, await this.toolsFor(saved.meta.cwd.normalize('NFC')))
     }
-    if (!running) {
+    if (!agent) {
       const cwd = path.resolve(cfg.cwd).normalize('NFC')
-      if (!cfg.cwd.trim() || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return `The folder for ${label} chats is missing. Choose one in ${EDITION.name} › Settings › Bots › ${label}.`
+      if (!cfg.cwd.trim() || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return `The folder for ${label} chats is missing. Choose one in ${appName()} › Settings › Bots › ${label}.`
       const bot = cfg.botId ? activeBot(this.settings, cfg.botId) : undefined
       const { model } = chatDefaults(this.settings, bot?.id, { model: this.settings.models.default, mode: this.mode })
       const session = newSession(cwd, model, { botId: bot?.id })
@@ -1398,43 +1483,40 @@ export class AppController {
       session.meta.gateway = tag
       // Show the folder in the sidebar so the chat is visible.
       this.ensureProject(cwd)
-      running = this.createAgent(session, await this.toolsFor(cwd))
-      this.agents.set(session.meta.id, running)
+      agent = this.open(session, await this.toolsFor(cwd))
     }
     this.prune()
-    const agent = running.agent
-    const { providerId } = agent.model
+    const { providerId } = agent.session.meta.model
     const config = this.settings.providers.find((p) => p.id === providerId)
-    if (!config?.enabled || !this.isReady(providerId)) return `The chat's model can't be reached (${config?.name ?? providerId} is off or has no API key). Open ${EDITION.name} to fix it.`
+    if (!this.isReady(providerId)) return `The chat's model can't be reached (${config?.name ?? acpProgram(providerId)?.name ?? providerId} is off or not connected). Open ${appName()} to fix it.`
     // A turn you started in the app for this chat finishes first.
     while (agent.running) await new Promise((r) => setTimeout(r, 500))
     if (this.removed.has(agent.session.meta.id)) return null
-    this.registry.models(providerId).catch(() => {})
     const from = agent.session.messages.length
-    const reason = await agent.send(text)
+    const reason = (await this.runOn(agent, text)) ?? 'error'
     const reply = agent.session.messages
       .slice(from)
       .filter((m) => m.role === 'assistant' && m.content.trim() && !m.content.endsWith('[interrupted]'))
       .at(-1)?.content
     if (reason === 'done') return reply ?? null
     const why = ({ error: 'stopped with an error', aborted: 'was stopped', max_steps: 'hit the step limit', budget: 'hit the budget limit', repeating: 'kept repeating itself' } as const)[reason]
-    return `${reply ? `${reply}\n\n` : ''}(The turn ${why}. Open ${EDITION.name} to see it.)`
+    return `${reply ? `${reply}\n\n` : ''}(The turn ${why}. Open ${appName()} to see it.)`
   }
 
   /** Ends the gateway chat for `tag`, if there is one: it stays in history, and the next message starts a new one. */
   private endGatewayChat(tag: string): boolean {
     const now = Date.now()
     let ended = false
-    for (const r of this.agents.values()) {
-      const meta = r.agent.session.meta
+    for (const { session } of this.talks()) {
+      const meta = session.meta
       if (meta.gateway !== tag || meta.gatewayEnded) continue
       meta.gatewayEnded = now
-      if (r.agent.session.messages.length) this.store.save(r.agent.session)
+      if (session.messages.length) this.store.save(session)
       this.index?.set(meta.id, { ...meta })
       ended = true
     }
     for (const m of this.sessionMetas()) {
-      if (m.gateway !== tag || m.gatewayEnded || this.agents.has(m.id)) continue
+      if (m.gateway !== tag || m.gatewayEnded || this.talkOf(m.id)) continue
       const saved = this.store.load(m.id)
       if (!saved) continue
       saved.meta.gatewayEnded = now
@@ -1460,7 +1542,7 @@ export class AppController {
       seen.add(m.id)
       out.push({ id: m.id, title: m.title, createdAt: m.createdAt, updatedAt: m.updatedAt, current: !m.gatewayEnded, messages: count })
     }
-    for (const r of this.agents.values()) add(r.agent.session.meta, r.agent.session.messages.filter((x) => x.role === 'user' && !x.synthetic).length)
+    for (const { session: x } of this.talks()) add(x.meta, x.messages.filter((m) => m.role === 'user' && !m.synthetic).length)
     for (const m of this.sessionMetas()) add(m, -1)
     return out.sort((a, b) => b.updatedAt - a.updatedAt)
   }
@@ -1480,8 +1562,8 @@ export class AppController {
   }
 
   /** A gateway chat waiting on an approval or question texts its sender once. */
-  private gatewayAttention(agent: Agent, subject: string) {
-    const tag = agent.session.meta.gateway
+  private gatewayAttention(meta: SessionMeta, subject: string) {
+    const tag = meta.gateway
     if (tag?.startsWith('imessage:')) void this.imessage.needsAttention(tag.slice('imessage:'.length), subject.trim().slice(0, 200))
     else if (tag?.startsWith('whatsapp:')) void this.whatsapp.needsAttention(subject.trim().slice(0, 200))
   }
@@ -1690,7 +1772,7 @@ export class AppController {
     this.settings = { ...this.settings, projects, app: { ...this.settings.app, projectsMade: true, openWorkspaces: open } }
     this.saveSettings()
     // Running chats read the project through settings.
-    for (const r of this.agents.values()) r.agent.updateSettings(this.settings)
+    for (const r of this.hosts()) r.agent.updateSettings(this.settings)
   }
 
   /** The folder's project, made if the folder has none yet and back in the sidebar if it was archived. */
@@ -1702,9 +1784,9 @@ export class AppController {
     this.putProjects(withFolderProject(this.settings.projects, this.dataDir, cwd))
   }
 
-  /** Every chat that shows in the sidebar's lists: no bot chats, no group chats. Newest first. */
+  /** Every chat that shows in the sidebar's lists: no bot chats, no group chats, not the main chat. Newest first. */
   private plainChats(): SessionMeta[] {
-    return this.sessionMetas().filter((m) => !this.inBotsTab(m) && !m.lobbyId)
+    return this.sessionMetas().filter((m) => !this.inBotsTab(m) && !m.lobbyId && !m.main && !m.brief)
   }
 
   /** The saved chats of the project `meta` is in (for a chat with no project: the ones in its folder). */
@@ -1768,7 +1850,7 @@ export class AppController {
     }
     // Chats found by their folder until now are tied to the project first.
     for (const m of this.sessionMetas()) if (!m.projectId && this.projectOf(m)?.id === id) this.fileChat(m.id, id)
-    for (const { session } of [...[...this.agents.values()].map((r) => r.agent), ...this.externals.values()]) if (this.projectOf(session.meta)?.id === id) session.meta.projectId = id
+    for (const { session } of this.talks()) if (this.projectOf(session.meta)?.id === id) session.meta.projectId = id
     const from = projectWorkDir(this.dataDir, p)
     const next = { ...p, folder }
     const to = projectWorkDir(this.dataDir, next)
@@ -1884,7 +1966,9 @@ export class AppController {
     }
     this.putProjects(this.settings.projects)
     const app = this.settings.app
+    if (app.startAt === 'home') return void (await this.openMain())
     const last = app.lastWorkspace?.normalize('NFC') ?? null
+    if (last === this.mainDir()) return void (await this.openMain())
     const project = (last && this.projectFor(last)) || (last ? undefined : this.settings.projects.find((p) => !p.archived))
     try {
       if (project && !project.archived) return void (await this.setWorkspace(this.workDir(project), { resume: app.resumeLastChat }))
@@ -1897,19 +1981,56 @@ export class AppController {
   }
 
   private activate(session: Session) {
+    this.activeId = session.meta.id
+    this.open(session)
+    this.prune()
+    // A plan's program starts with the chat, so it's ready before the first message.
+    void this.external?.start()
+  }
+
+  /** Gets a chat ready to go on, on screen or not: with Nino's agent, or a plan's program when that is its model. */
+  private open(session: Session, own?: { tools: Tool[]; skills: LoadedExtensions['skills']; schedule?: Schedule }): Talk {
     const id = session.meta.id
-    this.activeId = id
-    const existing = this.agents.get(id)
-    if (existing) {
+    const { providerId } = session.meta.model
+    const agent = this.agents.get(id)
+    if (agent) {
       // Re-insert so the map stays in most-recently-used order.
       this.agents.delete(id)
-      this.agents.set(id, existing)
-    } else {
-      this.agents.set(id, this.createAgent(session))
+      this.agents.set(id, agent)
+    } else if (!this.externals.has(id)) {
+      const made = this.createAgent(session, own)
+      if (acpProgram(providerId)) this.externals.set(id, this.createExternal(session, made))
+      else this.agents.set(id, made)
     }
-    this.prune()
     // Warm the model cache so context size and pricing are known.
-    this.registry.models(session.meta.model.providerId).catch(() => {})
+    if (!acpProgram(providerId)) this.registry.models(providerId).catch(() => {})
+    return this.talkOf(id)!
+  }
+
+  /** A saved chat, ready to go on without being shown. */
+  private async openQuietly(id: string): Promise<Talk> {
+    const open = this.talkOf(id)
+    if (open) return open
+    const s = this.store.load(id)
+    if (!s) throw new AppError('main.error.chatNotFound')
+    const own = await this.toolsFor(s.meta.cwd.normalize('NFC'))
+    return this.talkOf(id) ?? this.open(s, own)
+  }
+
+  /** One turn, start to end. Resolves to null when the message joined a running turn. */
+  private async runOn(talk: Talk, text: string, attach?: { files: FileAttachment[]; images: ImageAttachment[] }) {
+    this.offline.delete(talk.session.meta.id)
+    if (talk instanceof AcpChat && !talk.running) {
+      await talk.start()
+      const { state, error } = talk.view()
+      const name = acpProgram(talk.view().program)!.name
+      if (state === 'signIn' || state === 'signingIn') throw new AppError('main.error.signInFirst', { name })
+      if (state !== 'ready') {
+        log.warn('agent', `${name} did not start: ${error ?? ''}`)
+        throw new AppError('main.error.programNotReady', { name })
+      }
+    }
+    return talk.send(text, attach)
   }
 
   private createAgent(session: Session, own?: { tools: Tool[]; skills: LoadedExtensions['skills']; schedule?: Schedule }): Running {
@@ -1918,6 +2039,7 @@ export class AppController {
     // An automation's chats run in its mode; a bot's chats start in the bot's mode; gateway chats in the gateway's.
     const mode = schedule?.mode ?? (session.meta.gateway ? this.settings.gateways[gatewayKind(session.meta.gateway)].mode : (activeBot(this.settings, session.meta.botId)?.mode ?? this.mode))
     const permissions = new Permissions({ ...this.settings.permissions, mode }, session.meta.cwd)
+    const { automations } = this
     const agent = new Agent({
       session,
       registry: this.registry,
@@ -1928,47 +2050,61 @@ export class AppController {
       memory: this.memory,
       project: () => chatProjectContext(this.settings, this.dataDir, session.meta),
       skills: own?.skills ?? this.ext.skills,
-      sessions: { list: (opts) => (opts?.cwd ? this.projectChats(session.meta) : this.sessionMetas()), load: (sid) => this.store.load(sid) },
+      sessions: { list: (opts) => (opts?.cwd && !session.meta.main ? this.projectChats(session.meta) : this.sessionMetas()), load: (sid) => this.store.load(sid) },
       secret: (id) => this.secrets.get(id),
       browserProfileDir: this.browserProfileDir,
-      mail: this.automations.mailFor(id, schedule, () => session.meta.title),
-      notes: this.automations.notesFor(schedule),
-      onSave: (s) => {
-        if (!s.messages.length || this.removed.has(id)) return
-        // Lists of chats show a line of the last message.
-        s.meta.preview = chatPreview(s.messages)
-        this.store.save(s)
-        this.index?.set(id, { ...s.meta })
+      // Read each time, so mail and notes connected later work in chats that are open already.
+      get mail() {
+        return automations.mailFor(id, schedule, () => session.meta.title)
       },
+      get notes() {
+        return automations.notesFor(schedule)
+      },
+      cancelAsks: () => this.cancelPending(id),
+      ...(session.meta.main && { extraPrompt: () => HOME_PROMPT, onArchive: (m) => this.mainArchive.add(m) }),
+      onSave: (s) => this.saveChat(s),
       onEvent: (event) => this.onAgentEvent(id, event),
-      askPermission: (request) =>
-        new Promise<PermissionAnswer>((resolve) => {
-          // Call ids are only unique within a chat (providers reuse ids like "call_0").
-          this.pending.set(`${id}:${request.callId}`, { sessionId: id, resolve })
-          this.count('feature.approval', { outcome: 'asked' })
-          this.send({ type: 'permission', sessionId: id, request })
-          if (id !== this.activeId) this.notify({ sessionId: id, kind: 'approval', title: agent.session.meta.title, body: tm('main.notify.approval', { tool: request.tool, subject: request.subject ?? '' }).trim() })
-          this.gatewayAttention(agent, `${request.tool} ${request.subject}`)
-          this.pushState()
-        }),
+      askPermission: (request) => this.askPermission(session, request),
       askUser: (request) =>
         // An automation run has nobody watching: answer at once so it doesn't wait forever.
         this.unattended.has(id)
           ? Promise.resolve('Nobody is watching this automation run, so there is no answer. Decide yourself, carry on, and say in your final reply what you chose.')
           : new Promise<string>((resolve) => {
               this.questions.set(`${id}:${request.callId}`, { sessionId: id, request, resolve })
-              if (id !== this.activeId) this.notify({ sessionId: id, kind: 'question', title: agent.session.meta.title, body: tm('main.notify.question', { question: request.question }) })
-              this.gatewayAttention(agent, `a question: ${request.question}`)
+              if (!this.watched(id)) this.notify({ sessionId: id, kind: 'question', title: this.titleOf(session.meta), body: tm('main.notify.question', { question: request.question }) })
+              this.gatewayAttention(session.meta, `a question: ${request.question}`)
               this.pushState()
             }),
     })
     return { agent, permissions }
   }
 
+  private askPermission(session: Session, request: PermissionRequest): Promise<PermissionAnswer> {
+    const { id } = session.meta
+    return new Promise((resolve) => {
+      // Call ids are only unique within a chat (providers reuse ids like "call_0").
+      this.pending.set(`${id}:${request.callId}`, { sessionId: id, resolve })
+      this.count('feature.approval', { outcome: 'asked' })
+      this.send({ type: 'permission', sessionId: id, request })
+      if (!this.watched(id)) this.notify({ sessionId: id, kind: 'approval', title: this.titleOf(session.meta), body: tm('main.notify.approval', { tool: request.tool, subject: request.subject ?? '' }).trim() })
+      this.gatewayAttention(session.meta, `${request.tool} ${request.subject}`)
+      this.pushState()
+    })
+  }
+
+  private saveChat(s: Session) {
+    const { id } = s.meta
+    if ((!s.messages.length && !s.meta.main) || this.removed.has(id)) return
+    // Lists of chats show a line of the last message.
+    s.meta.preview = chatPreview(s.messages)
+    this.store.save(s)
+    this.index?.set(id, { ...s.meta })
+  }
+
   /** Keep a handful of idle chats warm (they remember "allow for this session" rules); drop the rest. */
   private prune(keep = 8) {
     const idle = [...this.agents.entries()].filter(
-      ([id, r]) => id !== this.activeId && !r.agent.running && !this.awaiting(id) && !r.agent.jobs.list().some((j) => !j.done),
+      ([id, r]) => id !== this.activeId && id !== this.mainId && !r.agent.running && !this.awaiting(id) && !r.agent.jobs.list().some((j) => !j.done),
     )
     for (const [id, r] of idle.slice(0, Math.max(0, idle.length - keep))) {
       r.agent.dispose()
@@ -2021,7 +2157,7 @@ export class AppController {
   /** Writes errors, retries, fallbacks and failed tools to the app log: ids and codes, never prompts or replies. */
   private logAgentEvent(sessionId: string, event: AgentEvent) {
     const model = () => {
-      const m = this.agents.get(sessionId)?.agent.model
+      const m = this.talkOf(sessionId)?.session.meta.model
       return m ? { provider: m.providerId, model: m.modelId } : {}
     }
     const chat = sessionId.slice(0, 8)
@@ -2059,16 +2195,22 @@ export class AppController {
       this.modelUsage(event.from, { errors: 1 })
     }
     if (event.type === 'turn_end' && event.reason === 'error') {
-      const agent = this.agents.get(sessionId)?.agent
-      if (agent) this.modelUsage(agent.model, { errors: 1 })
+      const model = this.talkOf(sessionId)?.session.meta.model
+      if (model) this.modelUsage(model, { errors: 1 })
+      if (this.opts.online?.() === false) this.waitForNetwork(sessionId)
     }
     if (event.type === 'turn_end') {
       this.cancelPending(sessionId)
       this.lastTurnEnd.set(sessionId, event.reason)
+      const next = this.nextModel.get(sessionId)
+      if (next) this.whenIdle(sessionId, () => this.nextModel.delete(sessionId) && this.switchModel(sessionId, next))
+      if (sessionId === this.mainId && !this.watched(sessionId)) this.unreadMain = true
+      const forMain = this.mainWork.delete(sessionId)
+      if (forMain) void this.reportWork(sessionId, event.reason)
       // Automation runs tell you about themselves once they end (or not), as each automation says.
       const automationRun = !!this.automations.runs.bySession(sessionId)?.automationId
-      if (sessionId !== this.activeId && !automationRun) {
-        const session = this.agents.get(sessionId)?.agent.session
+      if (!this.watched(sessionId) && !automationRun && !forMain) {
+        const session = this.talkOf(sessionId)?.session
         const body = tm(({ done: 'main.notify.done', error: 'main.notify.error', aborted: 'main.notify.aborted', max_steps: 'main.notify.maxSteps', budget: 'main.notify.budget', repeating: 'main.notify.repeating' } as const)[event.reason])
         const kind = event.reason === 'done' ? 'finished' : 'failed'
         const bot = session && !session.meta.gateway ? activeBot(this.settings, session.meta.botId) : undefined
@@ -2076,7 +2218,8 @@ export class AppController {
           // A bot's reply: an unread dot on its row, and a notification with the reply unless muted.
           if (event.reason !== 'aborted') this.unreadBots.add(bot.id)
           if (!bot.muted && !this.settings.botOptions.muted) this.notify({ sessionId, kind, title: bot.name, body: (event.reason === 'done' && chatPreview(session!.messages, 160)) || body })
-        } else this.notify({ sessionId, kind, title: session?.meta.title ?? tm('main.notify.untitled'), body })
+        } else if (session?.meta.main) this.notify({ sessionId, kind, title: appName(), body: (event.reason === 'done' && chatPreview(session.messages, 160)) || body })
+        else this.notify({ sessionId, kind, title: session?.meta.title ?? tm('main.notify.untitled'), body })
       }
     }
     // Titles, session lists and running indicators change at these points.
@@ -2101,17 +2244,14 @@ export class AppController {
 
   async openSession(id: string): Promise<AppState> {
     if (this.lobbies.has(id) || this.index?.get(id)?.lobbyId) return this.showLobby(id)
-    if (this.externals.has(id)) return this.showExternal(this.externals.get(id)!.session)
-    if (!this.agents.has(id)) {
-      const s = this.store.load(id)
-      if (!s) throw new AppError('main.error.chatNotFound')
-      if (s.meta.lobbyId) return this.showLobby(id, s)
-      if (acpProgram(s.meta.acp?.program)) return this.showExternal(s)
-      this.activate(s)
-    } else this.activate(this.agents.get(id)!.agent.session)
+    const session = this.talkOf(id)?.session ?? this.store.load(id)
+    if (!session) throw new AppError('main.error.chatNotFound')
+    if (session.meta.lobbyId) return this.showLobby(id, session)
+    this.activate(session)
+    if (session.meta.main) this.unreadMain = false
     // A chat in another folder switches folders (and that folder's extensions).
-    await this.enterFolder(this.agent!.session.meta.cwd)
-    const botId = this.agent!.session.meta.botId
+    await this.enterFolder(session.meta.cwd)
+    const botId = session.meta.botId
     if (botId) this.unreadBots.delete(botId)
     return this.state()
   }
@@ -2192,8 +2332,8 @@ export class AppController {
 
   /** A new plain chat keeps the model of the chat on screen, unless that one's model came from its bot. */
   private plainModel(): ModelRef {
-    const a = this.agent
-    return a && !activeBot(this.settings, a.session.meta.botId)?.model ? a.model : this.settings.models.default
+    const meta = this.talkOf(this.activeId)?.session.meta
+    return meta && !activeBot(this.settings, meta.botId)?.model ? meta.model : this.settings.models.default
   }
 
   /** The project of the chat on screen. */
@@ -2214,15 +2354,18 @@ export class AppController {
     this.lobbies.delete(id)
     const r = this.agents.get(id)
     this.removed.add(id)
-    this.externals.get(id)?.dispose()
-    this.externals.delete(id)
     this.cancelPending(id)
+    this.dropExternal(id)
     r?.agent.dispose()
     this.agents.delete(id)
+    this.offline.delete(id)
+    this.nextModel.delete(id)
     this.index?.delete(id)
   }
 
   removeSession(id: string): AppState {
+    // The main chat is emptied, never deleted.
+    if (this.index?.get(id)?.main || id === this.mainId) throw new AppError('main.error.chatNotFound')
     const model = this.plainModel()
     const projectId = this.currentProject()?.id
     this.discard(id)
@@ -2240,7 +2383,11 @@ export class AppController {
     this.store.deleteAll()
     this.index = null
     this.activeId = null
-    if (this.workspace) this.activate(newSession(this.workspace, model))
+    this.mainId = null
+    this.unreadMain = false
+    this.mainArchive.clear()
+    if (this.workspace === this.mainDir()) this.activate(this.mainSession())
+    else if (this.workspace) this.activate(newSession(this.workspace, model))
     return this.state()
   }
 
@@ -2264,96 +2411,107 @@ export class AppController {
     return this.state()
   }
 
-  /** A new chat run by one of `ACP_PROGRAMS`, in the project on screen. */
-  async startExternal(programId: string): Promise<AppState> {
-    if (!acpProgram(programId)) throw new AppError('main.error.chatNotFound')
-    const project = this.currentProject()
-    const dir = project ? this.workDir(project) : looseChatsDir(this.dataDir)
-    if (!project) fs.mkdirSync(dir, { recursive: true })
-    const session = newSession(await this.enterFolder(dir), { providerId: programId, modelId: '' }, { projectId: project?.id })
-    session.meta.acp = { program: programId }
-    return this.showExternal(session)
+  /** Programs of idle chats off screen end; their chats open again where they were. */
+  private pruneExternals() {
+    for (const [id, x] of this.externals) if (id !== this.activeId && !x.chat.running && !this.awaiting(id)) this.dropExternal(id, true)
   }
 
-  private async showExternal(session: Session): Promise<AppState> {
+  private dropExternal(id: string, host = true) {
+    const x = this.externals.get(id)
+    if (!x) return
+    this.externals.delete(id)
+    x.close()
+    x.chat.dispose()
+    if (host) x.host.agent.dispose()
+  }
+
+  private createExternal(session: Session, host: Running): External {
     const id = session.meta.id
-    if (!this.externals.has(id)) this.externals.set(id, this.createExternal(session))
-    this.activeId = id
-    this.prune()
-    await this.enterFolder(session.meta.cwd)
-    // The program starts with the chat, so its models show before the first message.
-    void this.externals.get(id)?.start()
+    const program = acpProgram(session.meta.model.providerId)!
+    const lent = () => host.agent.lent(LENT_TOOLS)
+    const x: External = {
+      host,
+      close: () => {},
+      chat: new AcpChat({
+        session,
+        program,
+        find: () => findProgram(program.command),
+        version: this.version,
+        permissions: host.permissions,
+        background: () => host.agent.background(program.name, lent()),
+        tools: {
+          names: () => lent().map((t) => t.name),
+          server: async (can) => {
+            x.close()
+            if (!lent().length) return null
+            const { entry, close } = await this.lender.open({ list: lent, call: (callId, name, input, signal) => host.agent.lend(callId, name, input, signal) }, can)
+            x.close = close
+            return entry
+          },
+        },
+        onSave: (s) => this.saveChat(s),
+        onView: () => {
+          const now = this.externals.get(id)?.chat
+          if (now) this.plans.get(program.id)?.learn(now.view())
+          this.pushStateSoon()
+        },
+        onEvent: (event) => this.onAgentEvent(id, event),
+        askPermission: (request) => this.askPermission(session, request),
+      }),
+    }
+    return x
+  }
+
+  // ---------- plans (Settings › Models › Plans and accounts) ----------
+
+  private plan(id: string): AcpPlan {
+    const p = this.plans.get(id)
+    if (!p) throw new AppError('main.error.chatNotFound')
+    return p
+  }
+
+  /** Looks whether a plan's program is signed in, and signs in when it isn't: with its only way, or the one you pick next. */
+  async connectPlan(id: string): Promise<AppState> {
+    this.programs = null
+    const plan = this.plan(id)
+    await plan.check()
+    const { state, signIns } = plan.view()
+    if (state === 'signIn' && signIns.length === 1) return this.signInPlan(id, signIns[0].id)
+    return this.planChanged(id)
+  }
+
+  async signInPlan(id: string, methodId: string): Promise<AppState> {
+    const wait = this.plan(id).signIn(methodId)
+    this.pushState() // shows "Waiting for the browser…"
+    await wait
+    return this.planChanged(id)
+  }
+
+  cancelPlan(id: string): AppState {
+    this.plan(id).cancel()
     return this.state()
   }
 
-  /** Programs of idle chats off screen end; their chats open again where they were. */
-  private pruneExternals() {
-    for (const [id, x] of this.externals)
-      if (id !== this.activeId && !x.running && !this.awaiting(id)) {
-        x.dispose()
-        this.externals.delete(id)
+  async signOutPlan(id: string): Promise<AppState> {
+    await this.plan(id).signOut()
+    // Its chats ask for the sign-in again when they go on.
+    for (const [chat, x] of this.externals) if (x.chat.view().program === id && !x.chat.running) x.chat.dispose(), chat === this.activeId && void x.chat.start()
+    return this.state()
+  }
+
+  /** A first plan is also what chats without a model of their own use. */
+  private async planChanged(id: string): Promise<AppState> {
+    const { state, models } = this.plan(id).view()
+    if (state === 'connected' && models[0]) {
+      const ref = { providerId: id, modelId: models[0].id }
+      if (!this.isReady(this.settings.models.default.providerId)) {
+        this.settings = { ...this.settings, models: { ...this.settings.models, default: ref } }
+        this.saveSettings()
       }
-  }
-
-  private createExternal(session: Session): AcpChat {
-    const id = session.meta.id
-    const program = acpProgram(session.meta.acp?.program)!
-    return new AcpChat({
-      session,
-      program,
-      find: () => findProgram(program.command),
-      version: this.version,
-      onSave: (s) => {
-        if (!s.messages.length || this.removed.has(id)) return
-        this.store.save(s)
-        this.index?.set(id, { ...s.meta })
-      },
-      onView: () => this.pushStateSoon(),
-      onEvent: (event) => this.onExternalEvent(id, program.name, event),
-      askPermission: (request) =>
-        new Promise<PermissionAnswer>((resolve) => {
-          this.pending.set(`${id}:${request.callId}`, { sessionId: id, resolve })
-          this.send({ type: 'permission', sessionId: id, request })
-          if (id !== this.activeId) this.notify({ sessionId: id, kind: 'approval', title: session.meta.title, body: tm('main.notify.approval', { tool: request.tool, subject: request.subject }).trim() })
-          this.pushState()
-        }),
-    })
-  }
-
-  private onExternalEvent(sessionId: string, name: string, event: AgentEvent) {
-    if (this.removed.has(sessionId)) return
-    this.send({ type: 'agent', sessionId, event })
-    if (event.type === 'error') log.error('agent', `${name}: ${event.message}`, { chat: sessionId.slice(0, 8) })
-    if (event.type === 'turn_end') {
-      this.cancelPending(sessionId)
-      this.lastTurnEnd.set(sessionId, event.reason)
-      if (sessionId !== this.activeId && event.reason !== 'aborted')
-        this.notify({ sessionId, kind: event.reason === 'done' ? 'finished' : 'failed', title: this.externals.get(sessionId)?.session.meta.title ?? name, body: tm(event.reason === 'done' ? 'main.notify.done' : 'main.notify.error') })
+      const shown = this.talkOf(this.activeId)?.session
+      if (shown && !shown.messages.length && !this.isReady(shown.meta.model.providerId)) return this.setModel(this.settings.models.default)
     }
-    if (event.type === 'turn_start' || event.type === 'turn_end' || (event.type === 'message' && event.index === 0)) this.pushState()
-  }
-
-  /** Sends to the program. It opens attached files itself, so only their paths go along; pictures go as pictures. */
-  private async sendToExternal(chat: AcpChat, text: string, attachments: AttachmentInput[]): Promise<void> {
-    const files: { name: string; path: string }[] = []
-    const images: ImageAttachment[] = []
-    for (const a of attachments) {
-      if (a.data && a.mediaType) images.push(imageFromData(a.name, a.mediaType, a.data))
-      else if (a.path) {
-        const loaded = loadAttachment(a.path)
-        if (loaded.kind === 'image') images.push(loaded.image)
-        else files.push({ name: a.name, path: a.path })
-      }
-    }
-    await chat.start()
-    const { state, error } = chat.view()
-    if (state === 'signIn' || state === 'signingIn') throw new AppError('main.error.signInFirst', { name: acpProgram(chat.session.meta.acp?.program)!.name })
-    if (state !== 'ready') {
-      log.warn('agent', `${chat.view().program} did not start: ${error ?? ''}`)
-      throw new AppError('main.error.programNotReady', { name: acpProgram(chat.session.meta.acp?.program)!.name })
-    }
-    this.chatsSentIn.add(chat.session.meta.id)
-    await chat.send(text, { files, images })
+    return this.state()
   }
 
   /** The chat on screen's program: runs one of its own sign-ins. */
@@ -2528,32 +2686,37 @@ export class AppController {
 
   // ---------- agent ----------
 
-  /** The chat on screen, after checking its provider can take a request. */
-  private readyAgent(): Agent {
-    if (!this.agent) throw new AppError('main.error.openFolder')
+  /** The chat on screen, after checking its model can take a request. */
+  private readyTalk(talk = this.talkOf(this.activeId)): Talk {
+    if (!talk) throw new AppError('main.error.openFolder')
+    // A plan's program says itself what it needs (see `runOn`).
+    if (talk instanceof AcpChat) return talk
     // Check before the prompt is posted, so a missing key never leaves an orphaned message.
-    const { providerId } = this.agent.model
+    const { providerId } = talk.model
     const config = this.settings.providers.find((p) => p.id === providerId)
     if (!config) throw new AppError('main.error.providerGone', { id: providerId })
     if (!config.enabled) throw new AppError('main.error.providerOff', { name: config.name })
     if (!this.isReady(providerId)) throw new AppError('main.error.needsKey', { name: config.name })
-    return this.agent
+    return talk
   }
 
   async retry(): Promise<void> {
-    await this.readyAgent().retry()
+    const talk = this.readyTalk()
+    this.offline.delete(talk.session.meta.id)
+    await talk.retry()
   }
 
   async editMessage(index: number, text: string, revert: boolean): Promise<void> {
-    const agent = this.readyAgent()
+    const agent = this.readyTalk()
     if (revert) this.count('feature.checkpoint_revert', { scope: 'edit' })
     this.chatsSentIn.add(agent.session.meta.id)
     await agent.editAndResend(index, expandSlashCommand(text, this.commandsOf(this.ext)) ?? text, { revert })
   }
 
   revert(at: number, file?: string): AppState {
-    if (this.agent) this.count('feature.checkpoint_revert', { scope: file ? 'file' : 'all' })
-    this.agent?.revert(at, file)
+    const talk = this.talkOf(this.activeId)
+    if (talk) this.count('feature.checkpoint_revert', { scope: file ? 'file' : 'all' })
+    talk?.revert(at, file)
     return this.state()
   }
 
@@ -2562,10 +2725,11 @@ export class AppController {
    * the chat on screen. Returns the files put back, relative to the chat's folder.
    */
   undo(at?: number): UndoResult {
-    const agent = this.agent
+    const agent = this.talkOf(this.activeId)
     if (!agent) throw new AppError('main.error.nothingToUndo')
+    const checkpoints = agent.session.checkpoints ?? []
     if (agent.running) throw new AppError('main.error.undoWhileRunning')
-    const cp = at === undefined ? agent.checkpoints.filter((c) => Object.keys(c.files).length).sort((a, b) => b.at - a.at)[0] : agent.checkpoints.find((c) => c.at === at)
+    const cp = at === undefined ? checkpoints.filter((c) => Object.keys(c.files).length).sort((a, b) => b.at - a.at)[0] : checkpoints.find((c) => c.at === at)
     if (!cp) throw new AppError('main.error.nothingToUndo')
     this.count('feature.checkpoint_revert', { scope: at === undefined ? 'latest' : 'turn' })
     const cwd = agent.session.meta.cwd
@@ -2586,9 +2750,16 @@ export class AppController {
 
   async sendMessage(text: string, attachments: AttachmentInput[] = []): Promise<void> {
     if (this.lobby) return this.sendToLobby(this.lobby, text)
+    await this.sendTo(this.readyTalk(), text, attachments)
+  }
+
+  /**
+   * Sends to a chat, on screen or not. It always takes the message: a chat that waits for an answer
+   * to its question gets this one, and one that is working answers beside the work.
+   */
+  private async sendTo(talk: Talk, text: string, attachments: AttachmentInput[] = []): Promise<void> {
     if (attachments.length > MAX_ATTACHMENTS) throw new AppError('main.error.tooManyAttachments', { count: MAX_ATTACHMENTS })
-    if (this.external) return this.sendToExternal(this.external, text, attachments)
-    this.readyAgent()
+    const { id, botId } = talk.session.meta
     // Read everything first so one bad file fails the send without posting a half message.
     const files: FileAttachment[] = []
     const images: ImageAttachment[] = []
@@ -2597,13 +2768,207 @@ export class AppController {
       else if (a.path) {
         const loaded = loadAttachment(a.path)
         if (loaded.kind === 'image') images.push(loaded.image)
-        else files.push(loaded.file)
+        // A plan's program opens files itself, so only their paths go along.
+        else files.push(talk instanceof AcpChat ? { name: a.name, path: a.path, text: '' } : loaded.file)
       }
     }
+    const question = [...this.questions.values()].find((q) => q.sessionId === id)
+    if (question && text.trim() && !attachments.length) {
+      this.answer(id, question.request.callId, text)
+      return this.pushState()
+    }
     const expanded = expandSlashCommand(text, this.commandsOf(this.ext)) ?? text
-    this.count('feature.chat_sent', { bot: !!activeBot(this.settings, this.agent!.session.meta.botId) })
-    this.chatsSentIn.add(this.agent!.session.meta.id)
-    await this.agent!.send(expanded, { files, images })
+    this.count('feature.chat_sent', { bot: !!activeBot(this.settings, botId) })
+    this.chatsSentIn.add(id)
+    if (talk instanceof Agent && talk.running) return talk.interject(expanded, { files, images })
+    await this.runOn(talk, expanded, { files, images })
+  }
+
+  /** The turn failed with no network: the message waits, and goes out once when the network is back. */
+  private waitForNetwork(id: string) {
+    this.offline.add(id)
+    this.offlineTimer ??= setInterval(() => {
+      if (this.offline.size && !this.opts.online?.()) return
+      clearInterval(this.offlineTimer!)
+      this.offlineTimer = null
+      const ids = [...this.offline]
+      this.offline.clear()
+      for (const chat of ids) {
+        const talk = this.talkOf(chat)
+        if (talk && !talk.running) talk.retry().catch(() => {})
+      }
+      this.pushState()
+    }, 3000)
+  }
+
+  /** Runs `then` once the chat's turn has wound down. */
+  private whenIdle(id: string, then: () => void) {
+    setTimeout(() => (this.talkOf(id)?.running ? this.whenIdle(id, then) : then()), 10)
+  }
+
+  // ---------- the main chat ----------
+
+  private mainDir(): string {
+    return path.join(this.dataDir, 'main').normalize('NFC')
+  }
+
+  /** The one chat that is always there: tied to no project, made the first time it's needed. */
+  private mainSession(): Session {
+    this.mainId ??= this.sessionMetas().find((m) => m.main)?.id ?? null
+    const known = this.mainId ? (this.talkOf(this.mainId)?.session ?? this.store.load(this.mainId)) : null
+    if (known) return known
+    fs.mkdirSync(this.mainDir(), { recursive: true })
+    const session = newSession(this.mainDir(), this.settings.models.default)
+    session.meta.main = true
+    session.meta.title = appName()
+    this.mainId = session.meta.id
+    this.saveChat(session)
+    return session
+  }
+
+  async openMain(): Promise<AppState> {
+    fs.mkdirSync(this.mainDir(), { recursive: true })
+    return this.openSession(this.mainSession().meta.id)
+  }
+
+  private async mainTalk(): Promise<Talk> {
+    const { id } = this.mainSession().meta
+    fs.mkdirSync(this.mainDir(), { recursive: true })
+    return this.openQuietly(id)
+  }
+
+  /** The chat is on screen, and the screen shows. */
+  private watched(id: string): boolean {
+    return this.opts.watching ? this.opts.watching(id) : id === this.activeId
+  }
+
+  /** The chat the window shows, if any. */
+  get shownId(): string | null {
+    return this.activeId
+  }
+
+  get mainChatId(): string {
+    return this.mainSession().meta.id
+  }
+
+  /** The window came back: what it shows has been seen. */
+  seen() {
+    if (!this.unreadMain || this.activeId !== this.mainId) return
+    this.unreadMain = false
+    this.pushState()
+  }
+
+  private titleOf(meta: SessionMeta): string {
+    return meta.main ? appName() : meta.title
+  }
+
+  /** Asks the main chat from the quick entry box. The reply comes as that chat's events. Resolves to why it couldn't go out, or null. */
+  async askMain(text: string): Promise<string | null> {
+    try {
+      const talk = this.readyTalk(await this.mainTalk())
+      const turn = this.sendTo(talk, text)
+      turn.catch(() => {})
+      await Promise.race([turn, new Promise((r) => setTimeout(r, 200))])
+      return null
+    } catch (e) {
+      return (e as Error).message
+    }
+  }
+
+  /** Something that arrives there by itself: a report, the morning brief. */
+  private async addToMain(message: ChatMessage) {
+    const talk = await this.mainTalk()
+    talk.add(message)
+    if (!this.watched(talk.session.meta.id)) this.unreadMain = true
+    this.pushState()
+  }
+
+  /** Empties it. What was said stays readable under "Show earlier". */
+  async clearMain(): Promise<AppState> {
+    const talk = await this.mainTalk()
+    const { session } = talk
+    talk.stop()
+    while (talk.running) await new Promise((r) => setTimeout(r, 20))
+    this.mainArchive.add(session.messages)
+    const { id } = session.meta
+    this.dropExternal(id)
+    this.agents.get(id)?.agent.dispose()
+    this.agents.delete(id)
+    const { acp: _acp, acpOptions: _options, preview: _preview, ended: _ended, ...meta } = session.meta
+    const empty: Session = { meta, messages: [], todos: [] }
+    this.saveChat(empty)
+    if (this.activeId === id) this.activate(empty)
+    return this.state()
+  }
+
+  /** Earlier messages of the main chat, a page at a time. */
+  mainEarlier(skip: number) {
+    return this.mainArchive.page(Math.max(0, Math.floor(Number(skip)) || 0))
+  }
+
+  private homeHost(id: string): HomeHost {
+    return {
+      allowed: () => id === this.mainId,
+      projects: () => this.settings.projects.filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, description: p.description, folder: p.folder })),
+      board: () => this.board(),
+      chats: () => this.plainChats(),
+      load: (chat) => (chat === this.mainId ? null : (this.talkOf(chat)?.session ?? this.store.load(chat))),
+      automations: () => {
+        const next = new Map(this.scheduler.status().map((x) => [x.id, x.nextRun]))
+        return this.settings.schedules.map((x) => ({ name: x.name, enabled: x.enabled, next: next.get(x.id) ?? null }))
+      },
+      mail: () => this.automations.accounts().map((a) => `${a.name} (${a.address})`),
+      start: (work) => this.startWork(work),
+      message: async (chat, text) => {
+        const talk = this.readyTalk(await this.openQuietly(chat))
+        this.mainWork.add(chat)
+        const failed = (e: Error) => this.mainWork.delete(chat) && void this.reportWork(chat, 'error', e.message)
+        if (talk instanceof Agent && talk.running) talk.interject(text)
+        else void this.runOn(talk, text).catch(failed)
+      },
+      stop: (chat) => {
+        const talk = this.talkOf(chat)
+        if (!talk?.running) return false
+        this.cancelPending(chat)
+        talk.stop()
+        return true
+      },
+    }
+  }
+
+  /** Work handed over by the main chat: a chat of its own, in the background, on the main chat's model. */
+  private async startWork({ title, instructions, projectId }: { title: string; instructions: string; projectId: string | null }): Promise<string> {
+    const project = projectId ? this.getProject(projectId) : undefined
+    const cwd = project ? this.workDir(project) : looseChatsDir(this.dataDir)
+    if (!project) fs.mkdirSync(cwd, { recursive: true })
+    const own = await this.toolsFor(cwd.normalize('NFC'))
+    const session = newSession(cwd.normalize('NFC'), this.mainSession().meta.model, { projectId: project?.id })
+    session.meta.title = title
+    session.meta.fromMain = true
+    const { id } = session.meta
+    const talk = this.open(session, own)
+    this.mainWork.add(id)
+    void this.runOn(talk, instructions).catch((e: Error) => this.mainWork.delete(id) && void this.reportWork(id, 'error', e.message))
+    this.prune()
+    this.pushState()
+    return id
+  }
+
+  /** Tells the main chat how work it started ended. No model is asked; it reads the report with your next message. */
+  private async reportWork(id: string, reason: TurnEndReason, why?: string) {
+    try {
+      const session = this.talkOf(id)?.session ?? this.store.load(id)
+      if (!session) return
+      const last = [...session.messages].reverse().find((m) => m.role === 'assistant' && m.content.trim())?.content.trim() ?? ''
+      const stopped = tm(({ done: 'main.notify.done', error: 'main.notify.error', aborted: 'main.notify.aborted', max_steps: 'main.notify.maxSteps', budget: 'main.notify.budget', repeating: 'main.notify.repeating' } as const)[reason])
+      const ok = reason === 'done'
+      const report = (ok ? last : [why ?? stopped, last].filter(Boolean).join('\n\n')).slice(0, 8000)
+      const { title } = session.meta
+      await this.addToMain(workMessage({ sessionId: id, title, ok, report }))
+      if (!this.watched(this.mainId!)) this.notify({ sessionId: this.mainId!, kind: ok ? 'finished' : 'failed', title, body: (ok && chatPreview(session.messages, 160)) || stopped })
+    } catch (e) {
+      log.warn('agent', `A report did not reach the main chat: ${(e as Error).message}`)
+    }
   }
 
   quickEntryTaken = false
@@ -2619,8 +2984,7 @@ export class AppController {
       nino: { show: appearance.nino.show, move: appearance.nino.move && appearance.motion, character: appearance.character },
       fontFamily: appearance.fontFamily,
       projects: projects.filter((p) => !p.archived).map(({ id, name }) => ({ id, name })),
-      projectId: this.currentProject()?.id ?? null,
-      model: this.plainModel().modelId.split('/').at(-1) ?? '',
+      model: this.mainSession().meta.model.modelId.split('/').at(-1) ?? '',
     }
   }
 
@@ -2643,9 +3007,8 @@ export class AppController {
   stop() {
     if (!this.activeId) return
     this.cancelPending(this.activeId)
-    this.agent?.stop()
+    this.talkOf(this.activeId)?.stop()
     this.lobby?.stop()
-    this.external?.stop()
   }
 
   respond(sessionId: string, callId: string, answer: PermissionAnswer) {
@@ -2658,14 +3021,40 @@ export class AppController {
   }
 
   async setModel(ref: ModelRef): Promise<AppState> {
-    // A chat run by another program keeps it: one of Nino's own models starts a chat of her own.
-    if (this.external) await this.newProjectChat(this.currentProject()?.id ?? null)
-    this.agent?.setModel(ref)
-    this.registry.models(ref.providerId).catch(() => {})
+    if (this.talkOf(this.activeId)) this.switchModel(this.activeId!, ref)
+    if (!acpProgram(ref.providerId)) this.registry.models(ref.providerId).catch(() => {})
     const recent = pushRecent(this.settings.models.recent, ref)
     this.settings = { ...this.settings, models: { ...this.settings.models, recent } }
     this.saveSettings()
     return this.state()
+  }
+
+  /** Another model for an open chat. Between a plan and Nino's own models the chat stays the same; only what runs it changes, after a running turn. */
+  private switchModel(id: string, ref: ModelRef) {
+    const agent = this.agents.get(id)
+    const x = this.externals.get(id)
+    const talk = agent?.agent ?? x?.chat
+    if (!talk) return
+    const plan = acpProgram(ref.providerId)
+    if (agent && !plan) {
+      this.nextModel.delete(id)
+      return agent.agent.setModel(ref)
+    }
+    if (talk.running) return void this.nextModel.set(id, ref)
+    this.nextModel.delete(id)
+    const { session } = talk
+    if (x && plan && x.chat.view().program === plan.id) void x.chat.setModel(ref.modelId).catch(() => {})
+    else {
+      session.meta.model = ref
+      if (x) this.dropExternal(id, false)
+      else this.agents.delete(id)
+      const host = agent ?? x!.host
+      if (plan) this.externals.set(id, this.createExternal(session, host))
+      else this.agents.set(id, host)
+      if (id === this.activeId) void this.external?.start()
+    }
+    this.saveChat(session)
+    this.pushStateSoon()
   }
 
   /** Mixture of Agents for the chat on screen; new chats follow `moa.enabled`. */
@@ -2716,13 +3105,13 @@ export class AppController {
    * doesn't set one; a bot with its own mode keeps the change to that chat.
    */
   setMode(mode: PermissionMode): AppState {
-    const shown = this.activeId ? this.agents.get(this.activeId) : undefined
+    const shown = this.runningOf(this.activeId)
     if (shown && (this.botMode(shown.agent) || shown.agent.session.meta.gateway)) {
       shown.permissions.setMode(mode)
       return this.state()
     }
     this.mode = mode
-    for (const r of this.agents.values()) if (!this.botMode(r.agent) && !r.agent.session.meta.gateway) r.permissions.setMode(mode)
+    for (const r of this.hosts()) if (!this.botMode(r.agent) && !r.agent.session.meta.gateway) r.permissions.setMode(mode)
     return this.state()
   }
 
@@ -2912,7 +3301,7 @@ export class AppController {
   }
 
   sessionDiff(id: string): FileChange[] {
-    const session = (this.agents.get(id)?.agent ?? this.externals.get(id))?.session ?? this.store.load(id)
+    const session = this.talkOf(id)?.session ?? this.store.load(id)
     if (!session) throw new AppError('main.error.chatNotFound')
     return checkpointChanges(session.checkpoints ?? [], session.meta.cwd)
   }
@@ -2962,7 +3351,8 @@ export class AppController {
   private sessionView(): SessionView | null {
     const s = this.shown
     if (!s) return null
-    return { meta: s.meta, messages: s.messages, todos: s.todos, displays: s.displays ?? {}, denied: s.denied ?? [], checkpoints: s.checkpoints ?? [], undone: s.undone ?? [] }
+    const next = this.nextModel.get(s.meta.id)
+    return { meta: next ? { ...s.meta, model: next } : s.meta, messages: s.messages, asides: s.asides ?? [], todos: s.todos, displays: s.displays ?? {}, denied: s.denied ?? [], checkpoints: s.checkpoints ?? [], undone: s.undone ?? [] }
   }
 
   // ---------- memory ----------
@@ -2990,7 +3380,7 @@ export class AppController {
   }
 
   undoMemory(sessionId: string, added: MemoryFact[], removed: MemoryFact[]): AppState {
-    const meta = this.agents.get(sessionId)?.agent.session.meta ?? this.store.load(sessionId)?.meta
+    const meta = this.talkOf(sessionId)?.session.meta ?? this.store.load(sessionId)?.meta
     if (!meta) return this.state()
     const cwd = this.memoryKey(meta)
     for (const f of added) this.memory.delete(f.scope, cwd, f.fact)
@@ -3040,6 +3430,8 @@ export class AppController {
       ready[p.id] = providerReady(p, keys[p.id])
       accounts[p.id] = this.accountViews(p)
     }
+    for (const p of ACP_PROGRAMS) ready[p.id] = this.isReady(p.id)
+    const main = this.mainSession()
     // Web search keys live next to API keys.
     for (const id of Object.values(SEARCH_KEY_ID)) keys[id] = this.secrets.has(id)
     return {
@@ -3070,16 +3462,19 @@ export class AppController {
       ...this.sessionLists(),
       usage: this.usage.summary(this.shown?.meta.id),
       // The chat on screen may run in its bot's mode.
-      mode: (this.activeId && this.agents.get(this.activeId)?.permissions.mode) || this.mode,
+      mode: this.runningOf(this.activeId)?.permissions.mode ?? this.mode,
       afk: (this.activeId && this.agents.get(this.activeId)?.permissions.afk) || false,
       afkBlocked: this.afkBlocked(),
       afkPhrase: AFK_PHRASE,
       sandbox: sandboxSupport(),
-      running: (this.agent ?? this.lobby ?? this.external)?.running ?? false,
-      runningSessions: [...[...this.agents.entries()].filter(([, r]) => r.agent.running).map(([id]) => id), ...[...this.lobbies.entries(), ...this.externals.entries()].filter(([, l]) => l.running).map(([id]) => id)],
+      running: (this.talkOf(this.activeId) ?? this.lobby)?.running ?? false,
+      runningSessions: [...this.talks().filter((t) => t.running).map((t) => t.session.meta.id), ...[...this.lobbies.entries()].filter(([, l]) => l.running).map(([id]) => id)],
       external: this.external?.view() ?? null,
       quickEntryTaken: this.quickEntryTaken,
       programs: this.programList(),
+      plans: ACP_PROGRAMS.map(({ id, name, maker, installUrl, command }) => ({ id, name, maker, installUrl, command, found: !!this.programList().find((p) => p.id === id)?.found, ...this.plans.get(id)!.view() })),
+      main: { id: main.meta.id, unread: this.unreadMain, earlier: this.mainArchive.size > 0 },
+      offlineSessions: [...this.offline],
       awaitingSessions: [...new Set([...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId))],
       questions: [...this.questions.values()].map(({ sessionId, request }) => ({ sessionId, request })),
       extensions: this.extensionsInfo(),

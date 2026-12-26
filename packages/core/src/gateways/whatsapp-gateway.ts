@@ -69,6 +69,8 @@ export interface WhatsAppGatewayDeps {
   /** The app's copy of the bridge (an extra resource, outside app.asar). */
   bridgeSource: string
   config: () => WhatsAppConfig
+  /** What the app calls itself in its texts. */
+  name?: () => string
   /** Runs a message in the WhatsApp chat; resolves with the reply to send back (null = nothing). */
   run: (text: string) => Promise<string | null>
   onChange?: () => void
@@ -308,7 +310,7 @@ export class WhatsAppGateway {
       return this.set({ ...keep, state: 'logged-out', account: null, message: 'WhatsApp unlinked this computer. Link again to keep using it.' })
     }
     if (as === 'qr-expired') return this.set({ ...keep, state: 'qr-expired', message: 'The code expired before it was scanned.' })
-    if (as === 'replaced') return this.set({ ...keep, state: 'replaced', message: 'Another copy of Nino took over this WhatsApp link.' })
+    if (as === 'replaced') return this.set({ ...keep, state: 'replaced', message: `Another copy of ${this.d.name?.() ?? 'Nino'} took over this WhatsApp link.` })
     if (!this.d.config().enabled) return
     // Crashed: restart with backoff.
     this.crashes++
@@ -436,7 +438,7 @@ export class WhatsAppGateway {
   async needsAttention(subject: string): Promise<void> {
     if (this.told || !this.queue.busy().length) return
     this.told = true
-    await this.sendText(this.selfJid(), `${this.d.config().prefix}${WA_APPROVAL_TEXT(subject)}`).catch(() => {})
+    await this.sendText(this.selfJid(), `${this.d.config().prefix}${WA_APPROVAL_TEXT(subject, this.d.name?.())}`).catch(() => {})
   }
 
   /** A note in your "Message yourself" chat, e.g. an automation's summary. */
@@ -446,7 +448,7 @@ export class WhatsAppGateway {
 
   /** "Nino is connected." in your "Message yourself" chat. */
   async sendTest(): Promise<void> {
-    await this.sendText(this.selfJid(), `${this.d.config().prefix}${WA_TEST_TEXT}`)
+    await this.sendText(this.selfJid(), `${this.d.config().prefix}${WA_TEST_TEXT(this.d.name?.())}`)
   }
 
   // ---------------------------------------------------------------- linking
