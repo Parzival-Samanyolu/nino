@@ -103,7 +103,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, onP
     pin(t('chat.picker.favorites'), 'fav', favorites.map(find))
     if (!terms.length) pin(t('chat.picker.recent'), 'recent', recent.slice(0, 5).map(find))
     // Plans run in their maker's own program, so they start a chat and can't be picked as a model elsewhere.
-    const plans = onPick ? [] : app.programs.filter((p) => terms.every((x) => `gemini plan ${p.name} ${p.maker}`.toLowerCase().includes(x)))
+    const plans = onPick ? [] : app.programs.filter((p) => p.runs === 'chat' && terms.every((x) => `gemini plan ${p.name} ${p.maker}`.toLowerCase().includes(x)))
     if (plans.length) out.push({ header: t('chat.picker.plans') }, ...plans.map((program) => ({ program })))
     for (const p of providers) {
       const all = models[p.id] ?? []

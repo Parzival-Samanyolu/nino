@@ -326,6 +326,8 @@ export default {
   'chat.terminal.tabs': 'Терминалы',
   'chat.terminal.title': 'Терминал',
   'chat.terminal.noFolder': 'Откройте папку, чтобы пользоваться терминалом.',
+  'chat.terminal.ended': 'Программа завершилась.',
+  'chat.terminal.run': 'Запустить {name}',
 
   // Panels.tsx
   'chat.panel.label': 'Боковая панель',

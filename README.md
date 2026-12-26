@@ -12,7 +12,7 @@ Nino grew out of [Xarı](https://github.com/Parzival-Samanyolu/xari-bulbul). It 
 
 - **Your language, everywhere.** The desktop app and the terminal CLI both speak English, Azerbaijani, Turkish and Russian.
 - **Any model.** OpenRouter, Ollama Cloud, Google AI Studio (Gemini), Anthropic, OpenAI, Mistral, xAI, Groq, Cerebras, NVIDIA, Z.ai, Samanyolu AI Synapse, or any OpenAI-compatible API (local Ollama, LM Studio, vLLM). With a ChatGPT Plus or Pro plan, use **Continue with ChatGPT** instead of an API key. Switch models mid-chat with ⌘/Ctrl+K.
-- **Plans you already pay for.** A Gemini plan works in chats of its own, run by Google's Antigravity on your computer with Nino as the window. Nino never sees that sign-in.
+- **Plans you already pay for.** A Gemini plan works in chats of its own, run by Google's Antigravity on your computer with Nino as the window. Your own Claude Code opens in Nino's terminal. Nino never sees either sign-in.
 - **Projects.** A project keeps its instructions, files, memory and chats together. Its code folder is one setting, and chats work without a project too.
 - **You stay in control.** Four permission modes (Ask, Auto-edit, Plan, Full auto). Destructive commands such as `rm` or `git reset --hard` always ask, even in Full auto. You can **undo a turn's changes** in one step.
 - **Desktop and terminal share everything.** The same chats, settings, memory and usage. Start in one, continue in the other.
@@ -82,11 +82,12 @@ The CLI's Markdown, code and diff display uses components from [Gemini CLI](http
 </details>
 
 <details>
-<summary><b>Gemini plan</b></summary>
+<summary><b>Gemini plan and Claude Code</b></summary>
 
-This runs Google's own program, unchanged, on your computer. It is not a model for Nino's own agent, her helpers, bots or automations.
+These run the makers' own programs, unchanged, on your computer. They are not models for Nino's own agent, her helpers, bots or automations.
 
 - **Gemini plan:** install [Google Antigravity's command](https://antigravity.google/docs/getting-started?tab=cli), then pick **Gemini plan** in the model list (⌘/Ctrl+K). Nino starts `agy acp` and speaks the open [Agent Client Protocol](https://agentclientprotocol.com) with it. You sign in on Google's own page. The chat shows its messages, work and approvals, and its model, thinking and mode menus. Antigravity does the work and keeps its own rules, including what you always allow.
+- **Runs Claude Code:** **Settings › Models › Plans and accounts** opens your own [Claude Code](https://code.claude.com/docs/en/setup) in Nino's terminal, in the project's folder. Its sign-in and its approvals apply there, not Nino's, and Nino doesn't read it. Nino isn't made or endorsed by Anthropic.
 - **API keys** for Gemini and Claude work as before, in every kind of chat.
 </details>
 

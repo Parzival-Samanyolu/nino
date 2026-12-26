@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { AcpChat, findProgram, newSession, type AcpProgram, type AgentEvent, type PermissionAnswer, type PermissionRequest, type Session } from '../src/index.js'
+import { AcpChat, ACP_PROGRAMS, acpProgram, findProgram, TERMINAL_PROGRAMS, newSession, type AcpProgram, type AgentEvent, type PermissionAnswer, type PermissionRequest, type Session } from '../src/index.js'
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'acp-agent.mjs')
 /** Windows starts no .mjs by itself: there it's a command file, as npm makes them, in a folder with a space. */
@@ -172,5 +172,15 @@ describe('a chat run by another program (ACP)', () => {
     const bin = path.join(dir, 'agy.cmd')
     fs.writeFileSync(bin, '')
     expect(findProgram('agy', { Path: `C:\\nowhere;${dir}` }, 'win32', 'C:\\nobody')).toBe(bin)
+  })
+})
+
+describe('programs that keep their own window', () => {
+  it('are opened as published and never run as a chat', () => {
+    for (const p of TERMINAL_PROGRAMS) {
+      expect(p.args).toEqual([])
+      expect(acpProgram(p.id)).toBeUndefined()
+      expect(ACP_PROGRAMS.some((a) => a.command === p.command)).toBe(false)
+    }
   })
 })

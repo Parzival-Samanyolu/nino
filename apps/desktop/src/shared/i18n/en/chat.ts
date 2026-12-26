@@ -292,6 +292,8 @@ export default {
   'chat.terminal.tabs': 'Terminals',
   'chat.terminal.title': 'Terminal',
   'chat.terminal.noFolder': 'Open a folder to use the terminal.',
+  'chat.terminal.ended': 'The program ended.',
+  'chat.terminal.run': 'Run {name}',
 
   // Panels.tsx
   'chat.panel.label': 'Side panel',

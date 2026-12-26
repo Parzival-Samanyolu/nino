@@ -29,6 +29,21 @@ export const ACP_PROGRAMS: AcpProgram[] = [
   },
 ]
 
+/**
+ * Programs that keep their own window: Nino opens them in her terminal, unchanged, with their own
+ * sign-in and their own approvals. She doesn't read what they show, and they are never a model for her.
+ */
+export const TERMINAL_PROGRAMS: AcpProgram[] = [
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    maker: 'Anthropic',
+    command: 'claude',
+    args: [],
+    installUrl: 'https://code.claude.com/docs/en/setup',
+  },
+]
+
 export const acpProgram = (id: string | undefined): AcpProgram | undefined => ACP_PROGRAMS.find((p) => p.id === id)
 
 /** Full path of a command on PATH or in the usual install folders, or null. */

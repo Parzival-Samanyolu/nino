@@ -109,6 +109,7 @@ export default {
   'main.error.providerGone': '“{id}” provayderi artıq yoxdur. Başqa model seçin (⌘/Ctrl+K).',
   'main.error.providerOff': '{name} söndürülüb. Onu Ayarlar › Modellər › API açarları bölməsində yandırın və ya başqa model seçin.',
   'main.error.needsKey': '{name} üçün API açarı lazımdır. Onu Ayarlar › Modellər › API açarları bölməsində əlavə edin.',
+  'main.error.programMissing': '{name} bu kompüterdə yoxdur. Necə quraşdırılacağı Ayarlar › Modellər › Planlar və hesablar bölməsindədir.',
   'main.error.signInFirst': 'Əvvəlcə {name} proqramına daxil olun. Düymə söhbətdədir.',
   'main.error.programNotReady': '{name} başlamadı, ona görə heç nə göndərilmədi. Səbəbi söhbətdə yazılıb.',
   'main.error.tooManyAttachments': { one: 'Bir dəfədə ən çoxu {count} fayl əlavə etmək olar.', other: 'Bir dəfədə ən çoxu {count} fayl əlavə etmək olar.' },

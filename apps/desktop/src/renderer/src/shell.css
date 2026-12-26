@@ -1974,6 +1974,13 @@ input.editable {
   white-space: nowrap;
 }
 
+.ttab-program {
+  margin-left: 6px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
 /* Tasks: what needs you, what's under way and what's done, in every project. */
 .tasks-page {
   max-width: 860px;

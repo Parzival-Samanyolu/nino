@@ -61,6 +61,8 @@ function clipboardKey(e: KeyboardEvent, platform: string, hasSelection: boolean)
 
 interface ViewProps {
   cwd: string
+  /** Runs this program instead of a shell; its window stays when it ends, so its last words can be read. */
+  program?: string
   active: boolean
   platform: string
   font: string
@@ -71,7 +73,7 @@ interface ViewProps {
 }
 
 /** One xterm bound to one PTY in main. The PTY starts on mount and is killed on unmount. */
-function TerminalView({ cwd, active, platform, font, onExit, onRestart, onClose, onError }: ViewProps) {
+function TerminalView({ cwd, program, active, platform, font, onExit, onRestart, onClose, onError }: ViewProps) {
   const { t: tr } = useT()
   const mac = platform === 'darwin'
   const host = useRef<HTMLDivElement>(null)
@@ -120,10 +122,12 @@ function TerminalView({ cwd, active, platform, font, onExit, onRestart, onClose,
       } else if (e.type === 'term_exit' && e.id === id) {
         id = null
         ptyId.current = null
-        if (!disposed) exitRef.current()
+        if (disposed) return
+        if (program) term.write(`\r\n\x1b[2m${tr('chat.terminal.ended')}\x1b[0m\r\n`)
+        else exitRef.current()
       }
     })
-    api.term.open(cwd, term.cols, term.rows).then(
+    api.term.open(cwd, term.cols, term.rows, program).then(
       (newId) => {
         if (disposed) return api.term.kill(newId)
         id = newId
@@ -304,6 +308,8 @@ function TermMenu({ x, y, onClose, children }: { x: number; y: number; onClose: 
 interface Tab {
   key: number
   cwd: string
+  /** One of the makers' own terminal programs, by id. */
+  program?: string
 }
 
 let tabKey = 0
@@ -312,22 +318,25 @@ interface PanelProps {
   app: AppState
   /** The bottom panel is open (terminals keep running while it's closed). */
   visible: boolean
+  /** A program to open, counted so that asking twice opens two. */
+  wanted: { program: string; n: number } | null
   onError: (e: unknown) => void
 }
 
 /** Terminals for the bottom panel, per folder: the chat's folder shows its own. */
-export function TerminalPanel({ app, visible, onError }: PanelProps) {
+export function TerminalPanel({ app, visible, wanted, onError }: PanelProps) {
   const { t: tr } = useT()
   const cwd = app.workspace
+  const programs = app.programs.filter((p) => p.runs === 'terminal')
   const [tabs, setTabs] = useState<Tab[]>([])
   const [active, setActive] = useState<Record<string, number>>({})
   const mine = tabs.filter((t) => t.cwd === cwd)
   const current = cwd ? (mine.find((t) => t.key === active[cwd]) ?? mine.at(-1)) : undefined
 
   /** Starts a terminal in the folder; with `ifNone`, only when the folder has none yet. */
-  const add = (ifNone = false) => {
+  const add = (ifNone = false, program?: string) => {
     if (!cwd) return
-    const t = { key: ++tabKey, cwd }
+    const t: Tab = { key: ++tabKey, cwd, program }
     // Pure updaters (StrictMode runs effects and updaters twice).
     setTabs((ts) => (ifNone && ts.some((x) => x.cwd === cwd) ? ts : [...ts, t]))
     if (!ifNone) setActive((a) => ({ ...a, [cwd]: t.key }))
@@ -339,6 +348,14 @@ export function TerminalPanel({ app, visible, onError }: PanelProps) {
     setTabs((ts) => ts.map((t) => (t.key === key ? { ...t, key: next } : t)))
     setActive((a) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v === key ? next : v])))
   }
+
+  const did = useRef(0)
+  useEffect(() => {
+    if (!wanted || wanted.n === did.current) return
+    did.current = wanted.n
+    add(false, wanted.program)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted])
 
   // Opening the panel in a folder with no terminal starts one.
   useEffect(() => {
@@ -361,7 +378,7 @@ export function TerminalPanel({ app, visible, onError }: PanelProps) {
         {mine.map((t, i) => (
           <span key={t.key} className={`ttab ${current?.key === t.key ? 'active' : ''}`}>
             <button aria-pressed={current?.key === t.key} onClick={() => setActive((a) => ({ ...a, [t.cwd]: t.key }))} title={t.cwd}>
-              {basename(t.cwd)}
+              {programs.find((p) => p.id === t.program)?.name ?? basename(t.cwd)}
               {mine.length > 1 ? ` ${i + 1}` : ''}
             </button>
             <button className="ttab-close" aria-label={tr('chat.terminal.close')} title={tr('chat.terminal.close')} onClick={() => close(t.key)}>
@@ -372,6 +389,13 @@ export function TerminalPanel({ app, visible, onError }: PanelProps) {
         <button className="ttab-add" aria-label={tr('chat.terminal.new')} title={tr('chat.terminal.new')} onClick={() => add()} disabled={!cwd}>
           +
         </button>
+        {programs
+          .filter((p) => p.found)
+          .map((p) => (
+            <button key={p.id} className="btn ghost ttab-program" onClick={() => add(false, p.id)} disabled={!cwd} title={tr('settings.plans.claudeHint', { name: p.name })}>
+              {tr('chat.terminal.run', { name: p.name })}
+            </button>
+          ))}
       </div>
       <div className="term-body">
         {!cwd && <p className="muted small pad">{tr('chat.terminal.noFolder')}</p>}
@@ -379,6 +403,7 @@ export function TerminalPanel({ app, visible, onError }: PanelProps) {
           <TerminalView
             key={t.key}
             cwd={t.cwd}
+            program={t.program}
             active={visible && t.key === current?.key}
             platform={app.platform}
             font={app.settings.appearance.codeFontFamily}
