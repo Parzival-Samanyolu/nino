@@ -32,6 +32,8 @@ export default {
   'auto.draft.pending': 'Ждёт вас',
   'auto.draft.sent': 'Отправлено {when}',
   'auto.draft.sentAuto': 'Отправлено автоматически {when}',
+  'auto.draft.sentNow': 'Отправлено',
+  'auto.draft.sentAutoNow': 'Отправлено автоматически',
   'auto.draft.skipped': 'Пропущено',
   'auto.draft.failed': 'Не отправлено',
   'settings.section.schedules.desc': 'Инструкции, которые выполняются сами, каждая в новом чате, пока приложение открыто: по таймеру или когда приходит новое письмо.',

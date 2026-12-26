@@ -135,7 +135,7 @@ export function DraftCard({ app, runId, draft, busy, onState, onError }: { app: 
       <div className="draft-meta">
         <span className="muted small">{t('auto.draft.from', { address: account ? account.address : draft.account })}</span>
         <div className="spacer" />
-        <DraftStatus draft={draft} when={draft.sentAt ? fmt.ago(draft.sentAt) : ''} />
+        <DraftStatus draft={draft} when={draft.sentAt && Date.now() - draft.sentAt >= 60_000 ? fmt.ago(draft.sentAt) : ''} />
       </div>
       {editing ? (
         <div className="draft-edit">
@@ -218,7 +218,7 @@ function DraftStatus({ draft, when }: { draft: MailDraftView; when: string }) {
   const { t } = useT()
   switch (draft.status) {
     case 'sent':
-      return <span className="badge ok">{draft.auto ? t('auto.draft.sentAuto', { when }) : t('auto.draft.sent', { when })}</span>
+      return <span className="badge ok">{when ? (draft.auto ? t('auto.draft.sentAuto', { when }) : t('auto.draft.sent', { when })) : draft.auto ? t('auto.draft.sentAutoNow') : t('auto.draft.sentNow')}</span>
     case 'sending':
       return (
         <span className="badge" role="status">

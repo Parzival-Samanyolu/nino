@@ -43,7 +43,7 @@ The apps aren't signed by Apple or Microsoft yet, so each system asks the first 
 <details>
 <summary><b>The agent</b></summary>
 
-- **Claude Code-style loop:** tools for read, edit (exact-match replace), write, list, glob, grep, shell, web search, web fetch, a todo list, and pictures, speech and video. A diff for every edit, live streaming, Stop / Esc, resumable chats.
+- **Claude Code-style loop:** tools for read, edit (exact-match replace), write, list, glob, grep, shell, web search, web fetch, a todo list, and pictures, voice, video, music and sounds. A diff for every edit, live streaming, Stop / Esc, resumable chats.
 - **Model switching:** ⌘/Ctrl+K, even mid-conversation. Opens on free models only by default; favorites and recents on top; sort by newest, name, context or price. The default model is `openrouter/free`.
 - **Subagents:** wide searches and independent jobs go to Ali, who starts each one as a subagent with a fresh context, in parallel. Only their reports come back. Set their model, how many run at once, and whether they may edit.
 - **Memory:** `remember` / `forget` tools keep facts across chats. Review or delete them in **Settings › Agent › Memory**.
@@ -52,7 +52,7 @@ The apps aren't signed by Apple or Microsoft yet, so each system asks the first 
 - **Several chats at once:** background chats keep working, and you get a notification when one finishes. Quiet hours hold notifications back until they end.
 - **Tasks:** one page for what needs you, what is being worked on and what is done, in every project.
 - **Quick replies:** when a reply ends in a short question, its answers show as buttons. A tap sends the words; it never approves a tool.
-- **Always there:** the main chat, first in the bar on the left, belongs to no project and never ends. Ask it anything; longer work goes to a chat of its own and reports back. You can write in any chat while it works and get an answer right away. If a model hits its limit you can go on with another, and what you write offline goes out once you're back. With the window closed, Nino stays in the menu bar or tray (off at first on Linux; **Settings › System**).
+- **Always there:** the main chat, first in the bar on the left, belongs to no project and never ends. Ask it anything. In any chat, long work runs beside the conversation: you keep talking, and its report comes back to the same chat. If a model hits its limit you can go on with another, and what you write offline goes out once you're back. With the window closed, Nino stays in the menu bar or tray (off at first on Linux; **Settings › System**). The icon moves while Nino works and gets a dot when something waits for you. A click shows what is going on, what needs you and the next automation.
 - **Quick entry:** ⌥⇧Space (Alt+Shift+Space) opens a small box over any app. The main chat answers right in it, or it starts a chat in a project. Change it or turn it off in **Settings › System**.
 - **Undo:** put back the files a turn changed, from the chat, with `/undo`, a shortcut or the changes panel.
 - **Stats:** streaks, a calendar of your year, when you work, badges, model by model and fun facts, in **Settings › Usage**.
@@ -69,14 +69,17 @@ These run the makers' own programs, unchanged, on your computer.
 </details>
 
 <details>
-<summary><b>Pictures, speech and video</b></summary>
+<summary><b>Pictures, voice, video and music</b></summary>
 
-- **Agent tools:** `generate_image`, `edit_image`, `generate_speech` and `generate_video` make pictures, change existing ones, turn text into a voiceover and make short clips. Files are saved in the project's `media/` folder (Settings › Tools › Media), shown inline in the chat, and removed again by **undo**.
-- **Your keys, no new accounts:** OpenAI (gpt-image-1, TTS voices, Sora), Google AI Studio (Imagen, Gemini image and speech, Veo) and OpenRouter (image models). Automatic picks the first provider with a key; choose a model per kind in **Settings › Tools › Media**.
-- **Costs stay visible:** every picture, voiceover and clip is counted in usage and budgets, from the provider's reported cost or list prices.
-- **Approval:** pictures and speech ask first, like other tools, unless the mode is Full auto. **Videos ask every time, in every mode**, and AFK mode skips them. Subagents can't make media.
-- **Media:** make, edit, voice and animate things by hand on the desktop, with a gallery. Send a picture to the chat or copy it into the project.
-- **Seeing images:** models that take images already see your attachments and browser screenshots; they also see pictures they made, so they can check them.
+- **In any chat:** ask for a picture, a change to one, a voiceover, a clip, music or a sound. It shows in the chat, plays there and is kept in **Media**. Ask for a file in the project and it is saved there, and **undo** takes it back.
+- **Media:** one page to make things and find everything you made. Pick a model by its picture, name and price. The cost shows before you press **Make**.
+- **Your Gemini plan makes pictures** through Google's own Antigravity, inside the plan's limits. Nino tries once and tells you when the limit is reached. It never moves to a paid key by itself.
+- **OpenRouter:** pictures, voice and video, with its current list of models and their prices.
+- **ElevenLabs:** voice, music and sounds with your own account. Press **Connect** and sign in on their page; no key to copy.
+- **OpenAI and Google AI Studio keys** work too. A ChatGPT plan is for chat only: OpenAI doesn't make pictures on that sign-in.
+- **Costs stay visible:** everything made is counted in usage and budgets, from the provider's reported cost or list prices.
+- **Approval:** making something asks first, with the model and the cost, unless the mode is Full auto. **Videos ask every time, in every mode.** Subagents can't make media.
+- **Seeing images:** models that take images see your attachments, browser screenshots and the pictures they made.
 </details>
 
 <details>
@@ -107,7 +110,7 @@ These run the makers' own programs, unchanged, on your computer.
 <details>
 <summary><b>MCP servers, skills and extensions</b></summary>
 
-- **MCP:** connect local (command) or remote (URL) servers in **Settings › Tools › MCP servers**. Their tools follow your permission rules as `mcp__<server>__<tool>`. GitHub's hosted server is one click: **Add GitHub**, then paste a token.
+- **MCP:** connect local (command) or remote (URL) servers in **Settings › Tools › MCP servers**. Their tools follow your permission rules as `mcp__<server>__<tool>`. GitHub's hosted server is one click: **Add GitHub**, then paste a token. Servers with an account sign-in (OAuth) open it in your browser.
 - **Skills and plugins:** a catalog with GitHub search, token estimates, on/off switches and a `/` command per skill.
 - **Extensions:** your own tools (`.mjs`) and slash commands (`.md`), and any OpenAI-compatible provider. See [Extending Nino](#extending-nino).
 </details>
@@ -120,13 +123,16 @@ These run the makers' own programs, unchanged, on your computer.
 </details>
 
 <details>
-<summary><b>Automations (mail, notes, review inbox)</b></summary>
+<summary><b>Automations</b></summary>
 
-Instructions that run by themselves, on a timer or when new email arrives, each in a new chat. 
+Say it in any chat: "every morning at 8, check my mail", "remind me tomorrow at 5", "tell me when a new Node version is out". Nino sets it up, and the results arrive in the main chat.
 
+- **Reminders, tasks and watches:** once, on a schedule, or when new mail arrives. A watch stays quiet until there is something to tell, and ends when it is done.
+- **Only your own words count:** nothing in a mail, a page or a file can set one up or change one without your OK.
+- **One simple list:** what runs, when it runs next and what it said, each with a switch. Change one there, or tell Nino in the chat.
 - **Mail:** connected in **Settings › Tools › Email**, for every chat and not only automations. Gmail, Outlook or your own domain (IMAP/SMTP with an app password, kept in the OS keychain). You see an email in the chat before it is sent. Tools: `mail_search`, `mail_read`, `mail_draft`.
 - **Notes:** an Obsidian vault, Apple Notes (macOS) or Notion, read with `notes_search` and `notes_read`. Nothing is ever changed.
-- **Inbox:** every run is listed with its summary. Emails the agent wrote wait there to send, edit or skip.
+- **Emails wait for you:** what an automation writes shows in the main chat, to send, edit or skip.
 - **Sending, per automation:** wait for your review (the default), or send automatically within per-run and per-day limits. Nothing goes to the blocklist.
 - **Disclose AI:** a button on drafts adds a disclosure line; the default is per automation and the text is editable.
 - **Chained actions:** when a run ends, notify you on the desktop, WhatsApp or iMessage, and start another automation.
@@ -202,7 +208,7 @@ packages/core/          the engine: no UI, fully tested
   src/mcp/              MCP client: connects servers, adapts their tools
   src/acp/              chats run by another program over the Agent Client Protocol
   src/memory/           facts saved across chats
-  src/media/            pictures, picture edits, speech and video (OpenAI, Google AI Studio, OpenRouter)
+  src/media/            pictures, voice, video, music and sounds (Gemini plan, OpenRouter, ElevenLabs, OpenAI, Google AI Studio)
   src/settings/         the settings schema (zod) with defaults
 apps/desktop/           Electron app
 bench/                  model benchmark: tasks, runner, published results
@@ -253,9 +259,8 @@ After that, in proposed priority order:
 
 1. **Install a verified desktop build.** Sign Windows installers and notarize macOS releases so users can verify the publisher before opening Nino.
 2. **Keep shell commands inside the workspace.** Add an opt-in sandbox. A command should be able to run project tests without gaining write access to unrelated folders.
-3. **Connect remote MCP tools without pasting tokens.** For servers that support OAuth, sign in through the browser and disconnect the account from MCP settings.
-4. **Run project checks after edits.** Start hooks with one concrete case: run a project’s formatter after Nino edits a file, under the same shell permissions as a command requested in chat.
-5. **Work while you're away.** Add an AFK mode that never waits for an answer: no approval prompts, not even for destructive commands or writes outside the folder, and no questions to the user. Deny rules still apply. It should ship with the sandbox, so unattended runs stay inside the workspace, and it should report the assumptions it made. Turning it on should be deliberately hard: it is off by default, it is never in the Shift+Tab cycle or the mode picker, and it can't be set from a bot, gateway, automation or imported settings file. You enable it per chat in Settings after reading what it skips and typing a confirmation phrase, and it switches off when the chat ends or the app restarts.
+3. **Run project checks after edits.** Start hooks with one concrete case: run a project’s formatter after Nino edits a file, under the same shell permissions as a command requested in chat.
+4. **Work while you're away.** Add an AFK mode that never waits for an answer: no approval prompts, not even for destructive commands or writes outside the folder, and no questions to the user. Deny rules still apply. It should ship with the sandbox, so unattended runs stay inside the workspace, and it should report the assumptions it made. Turning it on should be deliberately hard: it is off by default, it is never in the Shift+Tab cycle or the mode picker, and it can't be set from a bot, gateway, automation or imported settings file. You enable it per chat in Settings after reading what it skips and typing a confirmation phrase, and it switches off when the chat ends or the app restarts.
 
 **Later:** Try export and import of team settings before building live sync. Teammates should be able to share model defaults and tool configuration without copying credentials or silently granting permissions.
 

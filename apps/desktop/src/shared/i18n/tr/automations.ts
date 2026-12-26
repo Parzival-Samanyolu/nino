@@ -32,6 +32,8 @@ export default {
   'auto.draft.pending': 'Sizi bekliyor',
   'auto.draft.sent': 'Gönderildi, {when}',
   'auto.draft.sentAuto': 'Otomatik gönderildi, {when}',
+  'auto.draft.sentNow': 'Gönderildi',
+  'auto.draft.sentAutoNow': 'Otomatik gönderildi',
   'auto.draft.skipped': 'Atlandı',
   'auto.draft.failed': 'Gönderilmedi',
   'settings.section.schedules.desc': 'Uygulama açıkken kendi kendine, her biri yeni bir sohbette çalışan talimatlar: bir zamanlayıcıyla veya yeni e-posta geldiğinde.',

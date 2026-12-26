@@ -32,6 +32,8 @@ export default {
   'auto.draft.pending': 'Waiting for you',
   'auto.draft.sent': 'Sent {when}',
   'auto.draft.sentAuto': 'Sent automatically {when}',
+  'auto.draft.sentNow': 'Sent',
+  'auto.draft.sentAutoNow': 'Sent automatically',
   'auto.draft.skipped': 'Skipped',
   'auto.draft.failed': 'Not sent',
   'settings.section.schedules.desc': 'Instructions that run by themselves, each in a new chat, while the app is open: on a timer or when new email arrives.',

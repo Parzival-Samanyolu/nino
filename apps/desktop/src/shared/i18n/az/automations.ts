@@ -32,6 +32,8 @@ export default {
   'auto.draft.pending': 'Sizi gözləyir',
   'auto.draft.sent': 'Göndərildi, {when}',
   'auto.draft.sentAuto': 'Avtomatik göndərildi, {when}',
+  'auto.draft.sentNow': 'Göndərildi',
+  'auto.draft.sentAutoNow': 'Avtomatik göndərildi',
   'auto.draft.skipped': 'Keçildi',
   'auto.draft.failed': 'Göndərilmədi',
   'settings.section.schedules.desc': 'Tətbiq açıq olanda özbaşına, hər biri yeni söhbətdə işləyən təlimatlar: taymerlə və ya yeni e-poçt gələndə.',
