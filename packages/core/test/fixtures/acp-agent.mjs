@@ -146,7 +146,7 @@ const handlers = {
     cancelled = false
     busy = turn(sessionId, prompt)
     try {
-      return { stopReason: await busy }
+      return { stopReason: await busy, usage: { inputTokens: 1200, outputTokens: 300, cachedReadTokens: 8000, thoughtTokens: 100, totalTokens: 9600 } }
     } finally {
       busy = null
     }

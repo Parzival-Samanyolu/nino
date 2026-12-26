@@ -736,4 +736,6 @@ export default {
   'settings.plans.on': { one: 'Bağlı, {count} model', other: 'Bağlı, {count} model' },
   'settings.section.mailAccounts.desc': 'Posta kutunuzu bir kez bağlayın; her sohbet postanızı bulup okuyabilir ve yanıtlayabilir. Her e-postayı gönderilmeden önce görürsünüz.',
   'settings.kw.mail': 'e-posta posta gmail outlook imap smtp gelen kutusu',
+  'settings.plans.usageIntro': 'Bu bilgisayarın son {days} günde {name} üzerinden gönderdiği turlar ve her biri için bildirdiği token’lar. Kendi yardımcılarının yaptığı işler eksik olabilir.',
+  'settings.plans.noTokens': '{name} bu turların kaç token kullandığını bildirmedi, bu yüzden değerleri bilinmiyor.',
 } satisfies Record<keyof typeof en, Message>

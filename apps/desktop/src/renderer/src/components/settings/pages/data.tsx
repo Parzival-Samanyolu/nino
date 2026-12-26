@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CHATGPT_PROVIDER_ID, ManageUsageLink } from '../../ChatGpt'
-import type { PluginInfo, Settings, UpdateStatus } from '../../../../../shared/ipc'
+import type { PluginInfo, ProviderUsage, Settings, UpdateStatus, UsageTotals } from '../../../../../shared/ipc'
 import { api } from '../../../lib/api'
 import { cost, modelLabel, tokens } from '../../../lib/format'
 import { useFormat, useT } from '../../../lib/i18n'
@@ -16,41 +16,82 @@ type T = ReturnType<typeof useT>['t']
 
 // ---------------------------------------------------------------- Usage
 
+/** Money spent. Requests whose model has no known price are said, not counted as nothing. */
+function spent(t: T, lang: Parameters<typeof cost>[0], row: UsageTotals): string {
+  return row.costPartial && row.cost === 0 ? t('settings.data.notKnown') : cost(lang, row.cost, row.costPartial)
+}
+
+/** What a plan's use would have cost on the API. */
+function worth(t: T, lang: Parameters<typeof cost>[0], row: UsageTotals): string {
+  return row.apiCost > 0 ? `≈ ${cost(lang, row.apiCost, row.apiPartial)}` : row.apiPartial ? t('settings.data.notKnown') : '—'
+}
+
+/** One plan's last days: its tokens, and their worth at API prices. */
+function PlanUsage({ title, intro, usage, children }: { title: string; intro: string; usage: ProviderUsage; children?: React.ReactNode }) {
+  const { t, lang } = useT()
+  const row = usage.totals
+  return (
+    <Section title={title} description={intro}>
+      <table className="usage-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('settings.data.requests')}</th>
+            <th scope="col">{t('settings.data.promptTokens')}</th>
+            <th scope="col">{t('settings.data.completion')}</th>
+            <th scope="col">{t('settings.chatgpt.activeDays')}</th>
+            <th scope="col">{t('settings.chatgpt.peakDay')}</th>
+            <th scope="col">{t('settings.data.apiWorth')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{row.requests}</td>
+            <td>{tokens(lang, row.promptTokens)}</td>
+            <td>{tokens(lang, row.completionTokens)}</td>
+            <td>{usage.activeDays}</td>
+            <td>{tokens(lang, usage.peakDayTokens)}</td>
+            <td>{worth(t, lang, row)}</td>
+          </tr>
+        </tbody>
+      </table>
+      {children}
+    </Section>
+  )
+}
+
 export function UsagePage({ app, save, onState, onError }: PageProps) {
   const { t, lang } = useT()
+  const fmt = useFormat()
+  const [looked, setLooked] = useState<'looking' | 'done' | 'failed' | null>(null)
   const u = app.settings.usage
   const sum = app.usage
   const byModel = Object.entries(sum.byModel).sort((a, b) => b[1].cost - a[1].cost || b[1].requests - a[1].requests)
   const plan = app.chatgpt
+  const planIds = [CHATGPT_PROVIDER_ID, ...app.plans.map((p) => p.id)]
+  const onPlan = (k: string) => planIds.some((id) => k.startsWith(`${id}:`))
+  const checkPrices = () => {
+    setLooked('looking')
+    api.usage.updatePrices().then(
+      (r) => (onState(r.state), setLooked(r.reached ? 'done' : 'failed')),
+      () => setLooked('failed'),
+    )
+  }
   return (
     <>
       {(plan.signedIn || plan.usage.totals.requests > 0) && (
-        <Section title={t('settings.chatgpt.usageTitle')} description={t('settings.chatgpt.usageIntro', { days: plan.usage.days })}>
-          <table className="usage-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('settings.data.requests')}</th>
-                <th scope="col">{t('settings.data.promptTokens')}</th>
-                <th scope="col">{t('settings.data.completion')}</th>
-                <th scope="col">{t('settings.chatgpt.activeDays')}</th>
-                <th scope="col">{t('settings.chatgpt.peakDay')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>{plan.usage.totals.requests}</td>
-                <td>{tokens(lang, plan.usage.totals.promptTokens)}</td>
-                <td>{tokens(lang, plan.usage.totals.completionTokens)}</td>
-                <td>{plan.usage.activeDays}</td>
-                <td>{tokens(lang, plan.usage.peakDayTokens)}</td>
-              </tr>
-            </tbody>
-          </table>
+        <PlanUsage title={t('settings.chatgpt.usageTitle')} intro={t('settings.chatgpt.usageIntro', { days: plan.usage.days })} usage={plan.usage}>
           <p className="small">
             {t('settings.chatgpt.manageHint')} <ManageUsageLink />
           </p>
-        </Section>
+        </PlanUsage>
       )}
+      {app.plans
+        .filter((p) => p.usage.totals.requests > 0)
+        .map((p) => (
+          <PlanUsage key={p.id} title={t('settings.plans.gemini')} intro={t('settings.plans.usageIntro', { days: p.usage.days, name: p.name })} usage={p.usage}>
+            {p.usage.totals.promptTokens === 0 && <p className="small muted">{t('settings.plans.noTokens', { name: p.name })}</p>}
+          </PlanUsage>
+        ))}
       <Section description={t('settings.data.usageIntro')}>
         <table className="usage-table">
           <thead>
@@ -77,11 +118,13 @@ export function UsagePage({ app, save, onState, onError }: PageProps) {
                 <td>{tokens(lang, row.promptTokens)}</td>
                 <td>{tokens(lang, row.completionTokens)}</td>
                 <td>{tokens(lang, row.cachedTokens)}</td>
-                <td>{cost(lang, row.cost, row.costPartial)}</td>
+                <td>{spent(t, lang, row)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {sum.allTime.unpriced > 0 && <p className="small muted">{t('settings.data.unpriced', { count: sum.allTime.unpriced })}</p>}
+        {sum.allTime.apiCost > 0 && <p className="small muted">{t('settings.data.planWorth', { value: cost(lang, sum.allTime.apiCost, sum.allTime.apiPartial) })}</p>}
         {byModel.length > 0 && (
           <table className="usage-table">
             <thead>
@@ -103,10 +146,10 @@ export function UsagePage({ app, save, onState, onError }: PageProps) {
                   <td>{tokens(lang, row.promptTokens)}</td>
                   <td>{tokens(lang, row.completionTokens)}</td>
                   <td>
-                    {!k.startsWith(`${CHATGPT_PROVIDER_ID}:`)
-                      ? cost(lang, row.cost, row.costPartial)
+                    {!onPlan(k)
+                      ? spent(t, lang, row)
                       : row.apiCost > 0
-                        ? t('settings.chatgpt.planApiCost', { value: cost(lang, row.apiCost) })
+                        ? t('settings.chatgpt.planApiCost', { value: cost(lang, row.apiCost, row.apiPartial) })
                         : t('settings.chatgpt.planCost')}
                   </td>
                 </tr>
@@ -129,6 +172,16 @@ export function UsagePage({ app, save, onState, onError }: PageProps) {
         </Row>
         <Row label={t('settings.data.showLastRequest')} search="Show the last request in the status bar" hint={t('settings.data.showLastRequestHint')}>
           <Toggle label={t('settings.data.showLastRequest')} value={u.showPerMessageUsage} onChange={(v) => save((s) => ((s.usage.showPerMessageUsage = v), s))} />
+        </Row>
+      </Section>
+      <Section title={t('settings.data.prices')}>
+        <Row label={t('settings.data.updatePrices')} search="Keep prices up to date" hint={t('settings.data.updatePricesHint')}>
+          <Toggle label={t('settings.data.updatePrices')} value={u.updatePrices} onChange={(v) => save((s) => ((s.usage.updatePrices = v), s))} />
+        </Row>
+        <Row label={t('settings.data.pricesFrom', { date: fmt.date(Date.parse(`${app.pricesDate}T12:00`), { dateStyle: 'medium' }) })} search="Price list" hint={looked === 'failed' ? t('settings.data.pricesFailed') : looked === 'done' ? t('settings.data.pricesDone') : undefined}>
+          <button className="btn" disabled={looked === 'looking'} onClick={checkPrices}>
+            {t('settings.data.checkPrices')}
+          </button>
         </Row>
       </Section>
       <Section title={t('settings.data.budgets')} description={t('settings.data.budgetsHint')}>

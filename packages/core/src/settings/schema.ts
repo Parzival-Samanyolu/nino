@@ -885,6 +885,8 @@ export const SettingsSchema = z.object({
     .object({
       showCost: z.boolean().default(true),
       showPerMessageUsage: z.boolean().default(true),
+      /** Look once a day for a newer price list (providers/price-updates.ts). */
+      updatePrices: z.boolean().default(true),
       sessionBudgetUsd: z.number().min(0).nullable().default(null),
       dailyBudgetUsd: z.number().min(0).nullable().default(null),
       /** 'warn' shows a banner, 'stop' refuses further requests. */

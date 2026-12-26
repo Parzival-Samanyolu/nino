@@ -1,9 +1,10 @@
-import type { ChatMessage, ModelInfo, ModelPricing, ToolCall, Usage } from '../types.js'
+import type { ChatMessage, ModelInfo, ToolCall, Usage } from '../types.js'
 import type { ProviderConfig } from '../settings/schema.js'
 import { ROTATE_STATUSES } from './accounts.js'
 import { inputProgress, midStreamError, requestWithRetry, withStallGuard } from './http.js'
 import { userText } from './openai-compat.js'
 import { readSseData } from './sse.js'
+import { listCost, listPricing } from './prices.js'
 import { BATCH_STATUS, findJsonl, pollBatch } from './batch.js'
 import { ANTHROPIC_FAST_MODELS, anthropicEffort } from './effort.js'
 import { ProviderError, type ChatRequest, type Provider, type StreamEvent } from './types.js'
@@ -24,50 +25,6 @@ const FAST_MODE_BETA = 'fast-mode-2026-02-01'
 const FALLBACK_MODELS = /^claude-(opus-5-5|opus-5|fable-5-1|sonnet-5-5)$/
 
 type Block = Record<string, unknown> & { type: string }
-
-/**
- * USD per million tokens: input, output, cache read. Cache writes cost 1.25x input.
- * Anthropic's model list has no prices, so without this the spend and budget limits can't see these requests.
- * Snapshot of the published prices (2026-11); unknown models report no cost.
- */
-const PRICES: Record<string, [input: number, output: number, cacheRead: number]> = {
-  'claude-fable-5-2': [8, 40, 0.2],
-  'claude-mythos-5-2': [8, 40, 0.2],
-  'claude-fable-5-1': [10, 50, 0.25],
-  'claude-mythos-5-1': [10, 50, 0.25],
-  'claude-fable-5': [10, 50, 1],
-  'claude-opus-5-5': [4, 20, 0.2],
-  'claude-opus-5': [5, 25, 0.5],
-  'claude-opus-4-8': [5, 25, 0.5],
-  'claude-opus-4-7': [5, 25, 0.5],
-  'claude-opus-4-6': [5, 25, 0.5],
-  'claude-sonnet-5-5': [2, 10, 0.1],
-  'claude-sonnet-5': [2, 10, 0.2],
-  'claude-sonnet-4-6': [3, 15, 0.3],
-  'claude-haiku-5-5': [0.1, 0.5, 0.01],
-  'claude-haiku-4-5': [1, 5, 0.1],
-}
-
-/** Per-token list pricing for the model picker, or undefined for a model without a known price. */
-export function anthropicPricing(model: string): ModelPricing | undefined {
-  const p = PRICES[model.replace(/-\d{8}$/, '')]
-  return p && { prompt: p[0] / 1e6, completion: p[1] / 1e6 }
-}
-
-/** Request cost in USD, or undefined for a model without a known price. */
-export function anthropicCost(
-  model: string,
-  t: { input: number; cacheRead: number; cacheWrite: number; output: number },
-  /** 2 for fast mode, 0.5 for batch requests. */
-  factor = 1,
-): number | undefined {
-  let price = PRICES[model.replace(/-\d{8}$/, '')]
-  if (!price) return undefined
-  // Haiku 5.5 prompts over 100K tokens are billed at the higher tier.
-  if (model.startsWith('claude-haiku-5-5') && t.input + t.cacheRead + t.cacheWrite > 100_000) price = [0.5, 2.5, 0.05]
-  const [input, output, cacheRead] = price
-  return (factor * (t.input * input + t.cacheWrite * input * 1.25 + t.cacheRead * cacheRead + t.output * output)) / 1e6
-}
 
 /**
  * Anthropic's native Messages API. Not the OpenAI-compatible endpoint, which has no prompt
@@ -126,7 +83,7 @@ export class AnthropicProvider implements Provider {
           name: m.display_name ?? m.id,
           providerId: this.id,
           contextLength: m.max_input_tokens,
-          pricing: anthropicPricing(m.id),
+          pricing: listPricing('anthropic', m.id),
           free: false,
           created: Number.isFinite(created) ? created : undefined,
           supportsTools: true,
@@ -332,7 +289,9 @@ export class AnthropicProvider implements Provider {
       usage.promptTokens = tokens.input + tokens.cacheRead + tokens.cacheWrite
       usage.completionTokens = tokens.output
       if (tokens.cacheRead) usage.cachedTokens = tokens.cacheRead
-      const cost = anthropicCost(req.model, tokens, fast ? 2 : typeof factor === 'number' ? factor : factor())
+      const how = { fast, factor: fast ? 1 : typeof factor === 'number' ? factor : factor() }
+      // The model that answered: a fallback is billed as itself.
+      const cost = listCost('anthropic', model, tokens, how) ?? listCost('anthropic', req.model, tokens, how)
       if (cost != null) usage.cost = cost
       yield { type: 'usage', usage }
     }

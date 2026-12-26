@@ -30,6 +30,7 @@ function open(answer: (r: PermissionRequest) => PermissionAnswer | Promise<Permi
   /** Whether the chat counted as running at each event. */
   const running: [string, boolean][] = []
   const asked: PermissionRequest[] = []
+  const used: unknown[][] = []
   // What the window would hold after these events (App's reducer).
   const shown: Session['messages'] = [...session.messages]
   const chat = new AcpChat({
@@ -41,9 +42,10 @@ function open(answer: (r: PermissionRequest) => PermissionAnswer | Promise<Permi
     },
     onSave: () => {}, onView: () => {},
     askPermission: async (r) => (asked.push(r), answer(r)),
+    onUsage: (...u) => used.push(u),
   })
   chats.push(chat)
-  return { chat, session, events, asked, shown, running }
+  return { chat, session, events, asked, shown, running, used }
 }
 const kinds = (s: Session) => s.messages.map((m) => (m.role === 'assistant' ? `assistant:${(m.toolCalls ?? []).map((c) => c.name).join('+')}` : m.role))
 
@@ -63,6 +65,19 @@ describe('a chat run by another program (ACP)', () => {
     expect(asked[0]).toMatchObject({ by: 'Antigravity', tool: 'edit_file', subject: 'page.html', suggestedRule: 'Always allow edits in this folder', input: { new_string: '<button>Save</button>\n' } })
     expect(events.at(-1)).toEqual({ type: 'turn_end', reason: 'done' })
     expect(session.meta).toMatchObject({ title: 'Fix the button', acp: { program: 'antigravity' }, model: { providerId: 'antigravity', modelId: 'gemini-3-pro' } })
+  })
+
+  it('passes on the tokens the program reports, once a turn', async () => {
+    const { chat, used } = open()
+    await chat.send('echo')
+    const turn = ['gemini-3-pro', { promptTokens: 9200, completionTokens: 400, cachedTokens: 8000 }]
+    expect(used).toEqual([turn])
+    // What's written meanwhile goes into the same turn, whose answer doesn't count twice.
+    const busy = chat.send('steady')
+    await new Promise((r) => setTimeout(r, 100))
+    await chat.send('one more thing')
+    await busy
+    expect(used).toEqual([turn, turn])
   })
 
   it('counts as running from its first event until its last', async () => {

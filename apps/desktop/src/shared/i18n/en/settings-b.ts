@@ -143,7 +143,7 @@ export default {
   'settings.logs.listLabel': 'Log entries, newest first',
 
   // data.tsx: usage
-  'settings.data.usageIntro': "Every model request is counted on this computer. Cost comes from the provider when it reports one, otherwise from the model's list price. “+” means some requests had unknown cost (subscription plans, for example).",
+  'settings.data.usageIntro': 'Every model request is counted on this computer. Cost comes from the provider when it reports one, otherwise from the maker’s list price; a key on a free tier may pay less. “+” means some requests had no known price.',
   'settings.data.period': 'Period',
   'settings.data.requests': 'Requests',
   'settings.data.promptTokens': 'Prompt',
@@ -636,4 +636,15 @@ export default {
   'settings.advanced.keepRunningMac': 'Nino stays one click away in the menu bar, and automations go on.',
   'settings.advanced.startHome': 'Open in the main chat',
   'settings.advanced.startHomeHint': 'Off: open where you left off.',
+  'settings.data.notKnown': 'not known',
+  'settings.data.apiWorth': 'At API prices',
+  'settings.data.unpriced': { one: '{count} request went to a model without a known price. It isn’t in the cost.', other: '{count} requests went to models without a known price. They aren’t in the cost.' },
+  'settings.data.planWorth': 'Your plans covered about {value} more at API prices. That isn’t billed.',
+  'settings.data.prices': 'Prices',
+  'settings.data.updatePrices': 'Keep prices up to date',
+  'settings.data.updatePricesHint': 'Downloads the price list from GitHub once a day. Nothing about you or your use is sent.',
+  'settings.data.pricesFrom': 'Price list of {date}',
+  'settings.data.checkPrices': 'Check now',
+  'settings.data.pricesDone': 'This is the newest list.',
+  'settings.data.pricesFailed': 'The list couldn’t be downloaded. The prices stay as they are.',
 } as const satisfies Record<string, Message>

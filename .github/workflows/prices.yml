@@ -1,0 +1,46 @@
+name: Prices
+
+# Keeps the app's model prices current between releases: once a day it lays the public price list
+# over the checked one in this repository (scripts/update-prices.mjs) and puts the result on the
+# `prices` branch, where the app reads it. It never touches main. Runs from the default branch only.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: prices
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lay the public list over ours
+        run: node scripts/update-prices.mjs "$RUNNER_TEMP/prices.json"
+      - name: Publish it on the prices branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch --depth 1 origin prices; then
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan prices-new
+          fi
+          # The same prices again say nothing new, apart from once a week that they were checked.
+          if [ -f prices.json ]; then
+            old=$(sed -n 's/^  "updated": "\(.*\)",$/\1/p' prices.json)
+            if [ "$(sed '/^  "updated"/d' prices.json)" = "$(sed '/^  "updated"/d' "$RUNNER_TEMP/prices.json")" ] && [ $(( ($(date +%s) - $(date -d "$old" +%s)) / 86400 )) -lt 7 ]; then
+              echo 'No price has changed.'
+              exit 0
+            fi
+          fi
+          cp "$RUNNER_TEMP/prices.json" prices.json
+          git add prices.json
+          git commit -m "Prices of $(date -u +%F)"
+          git push origin HEAD:refs/heads/prices

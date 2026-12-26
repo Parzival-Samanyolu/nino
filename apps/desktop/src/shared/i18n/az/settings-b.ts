@@ -143,7 +143,7 @@ export default {
   'settings.logs.listLabel': 'Qeydlər, ən yenisi əvvəldə',
 
   // data.tsx: usage
-  'settings.data.usageIntro': 'Hər model sorğusu bu kompüterdə sayılır. Xərc provayder bildirirsə ondan, bildirmirsə modelin siyahı qiymətindən götürülür. “+” bəzi sorğuların xərcinin məlum olmadığını göstərir (məsələn, abunə planlarında).',
+  'settings.data.usageIntro': 'Hər model sorğusu bu kompüterdə sayılır. Xərc provayder bildirirsə ondan, bildirmirsə istehsalçının siyahı qiymətindən götürülür; pulsuz səviyyədəki açar daha az ödəyə bilər. “+” bəzi sorğuların qiymətinin məlum olmadığını göstərir.',
   'settings.data.period': 'Dövr',
   'settings.data.requests': 'Sorğular',
   'settings.data.promptTokens': 'Giriş',
@@ -635,4 +635,15 @@ export default {
   'settings.advanced.keepRunningMac': 'Nino menyu panelində bir klik uzaqda qalır və avtomatlaşdırmalar davam edir.',
   'settings.advanced.startHome': 'Əsas söhbətdə aç',
   'settings.advanced.startHomeHint': 'Söndürülü: qaldığınız yerdən açılır.',
+  'settings.data.notKnown': 'məlum deyil',
+  'settings.data.apiWorth': 'API qiymətləri ilə',
+  'settings.data.unpriced': { one: '{count} sorğu qiyməti məlum olmayan modelə gedib. Xərcə daxil deyil.', other: '{count} sorğu qiyməti məlum olmayan modellərə gedib. Xərcə daxil deyil.' },
+  'settings.data.planWorth': 'Planlarınız API qiymətləri ilə təxminən {value} dəyərində istifadəni də qarşıladı. Bu məbləğ ödənilmir.',
+  'settings.data.prices': 'Qiymətlər',
+  'settings.data.updatePrices': 'Qiymətləri yeni saxla',
+  'settings.data.updatePricesHint': 'Qiymət siyahısını gündə bir dəfə GitHub-dan endirir. Siz və ya istifadəniz haqqında heç nə göndərilmir.',
+  'settings.data.pricesFrom': '{date} tarixli qiymət siyahısı',
+  'settings.data.checkPrices': 'İndi yoxla',
+  'settings.data.pricesDone': 'Ən yeni siyahı budur.',
+  'settings.data.pricesFailed': 'Siyahı endirilmədi. Qiymətlər olduğu kimi qalır.',
 } satisfies Record<keyof typeof en, Message>

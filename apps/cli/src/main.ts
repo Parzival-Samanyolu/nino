@@ -66,6 +66,7 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
     const hint = host.keyHint(session.meta.model.providerId)
     if (hint) io.stderr(`nino: ${hint}\n`)
 
+    if (args.print === undefined) host.freshPrices()
     if (args.print === undefined) return await runInteractive(host, { initialPrompt: args.prompt || undefined, session })
 
     // MCP servers connect in the background; a one-shot run waits a little so their tools exist.

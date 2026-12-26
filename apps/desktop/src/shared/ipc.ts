@@ -34,7 +34,9 @@ import type {
   UndoneTurn,
   UsageSummary,
   UsageStats,
+  ModelPricing,
   ProviderUsage,
+  UsageTotals,
 } from '@harness/core'
 
 export type {
@@ -64,7 +66,9 @@ export type {
   TodoItem,
   ToolDisplay,
   UsageSummary,
+  ModelPricing,
   ProviderUsage,
+  UsageTotals,
 }
 
 /** "Continue with ChatGPT" status. No tokens ever reach the renderer. */
@@ -444,9 +448,13 @@ export interface PlanInfo extends PlanView {
   command: string
   /** Its program is on this computer. */
   found: boolean
+  /** The last 30 days through it, as far as its program reports them. */
+  usage: ProviderUsage
 }
 
 export interface AppState {
+  /** The day the price list in use was last checked, YYYY-MM-DD. */
+  pricesDate: string
   version: string
   platform: NodeJS.Platform
   /** The OS's preferred languages, most preferred first; `appearance.language: 'system'` picks from these in main and renderer alike. */
@@ -827,6 +835,8 @@ export interface HarnessApi {
   usage: {
     exportCsv(): Promise<boolean>
     clear(): Promise<AppState>
+    /** Looks for a newer price list now. `reached` is false when it can't be had. */
+    updatePrices(): Promise<{ state: AppState; reached: boolean }>
     /** Settings > Stats. */
     stats(): Promise<UsageStatsView>
   }

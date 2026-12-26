@@ -773,4 +773,6 @@ export default {
   'settings.plans.on': { one: 'Подключено, {count} модель', few: 'Подключено, {count} модели', many: 'Подключено, {count} моделей', other: 'Подключено, {count} модели' },
   'settings.section.mailAccounts.desc': 'Подключите почту один раз, и в любом чате можно будет находить, читать письма и отвечать на них. Каждое письмо вы видите до отправки.',
   'settings.kw.mail': 'почта письма email gmail outlook imap smtp',
+  'settings.plans.usageIntro': 'Ходы, отправленные с этого компьютера через {name} за последние {days} дн., и сообщённые им токены. Работа его собственных помощников может не учитываться.',
+  'settings.plans.noTokens': '{name} не сообщил, сколько токенов ушло на эти ходы, поэтому их стоимость неизвестна.',
 } satisfies Record<keyof typeof en, Message>

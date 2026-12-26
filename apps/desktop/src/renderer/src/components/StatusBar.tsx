@@ -38,13 +38,16 @@ export function StatusBar({ app, live, onUsage, onResources, onPlan, onChanges }
   const promptShown = useCount(live.lastUsage?.prompt ?? 0)
   const completionShown = useCount(live.lastUsage?.completion ?? 0)
   const budget = app.settings.usage.sessionBudgetUsd
+  /** Money spent; requests whose price isn't known aren't shown as free. */
+  const spent = (u: typeof s) => (u.costPartial && u.cost === 0 ? tr('chat.statusbar.costUnknown') : cost(lang, u.cost, u.costPartial))
   const model = app.session?.meta.model
   const changed = new Set(app.session?.checkpoints.flatMap((c) => Object.keys(c.files))).size
   // Tokens and requests are one hover (or a click) away.
   const usage = [
     `${tr('chat.statusbar.tokensTitle')}: ${tokens(lang, s.promptTokens)}↑ ${tokens(lang, s.completionTokens)}↓${s.cachedTokens > 0 ? ` ${tr('chat.statusbar.cached', { tokens: tokens(lang, s.cachedTokens) })}` : ''}`,
     `${tr('chat.statusbar.requestsTitle')}: ${s.requests} / ${t.requests}`,
-    ...(showCost ? [`${tr('chat.statusbar.costTitle')}: ${cost(lang, s.cost, s.costPartial)} / ${cost(lang, t.cost, t.costPartial)}`] : []),
+    ...(showCost ? [`${tr('chat.statusbar.costTitle')}: ${spent(s)} / ${spent(t)}`] : []),
+    ...(showCost && s.apiCost > 0 ? [tr('chat.statusbar.planWorth', { value: cost(lang, s.apiCost, s.apiPartial) })] : []),
   ].join('\n')
 
   return (
@@ -89,7 +92,7 @@ export function StatusBar({ app, live, onUsage, onResources, onPlan, onChanges }
       )}
       {s.requests > 0 && (
         <button className={`sb-item ${showCost && budget != null && s.cost >= budget ? 'warn' : ''}`} onClick={onUsage} title={usage}>
-          {showCost ? `${cost(lang, s.cost, s.costPartial)}${budget != null ? ` / ${cost(lang, budget)}` : ''}` : <Count value={s.requests}>{(n) => tr('chat.statusbar.requests', { count: n })}</Count>}
+          {showCost ? `${spent(s)}${budget != null ? ` / ${cost(lang, budget)}` : ''}` : <Count value={s.requests}>{(n) => tr('chat.statusbar.requests', { count: n })}</Count>}
         </button>
       )}
       {pct != null && (

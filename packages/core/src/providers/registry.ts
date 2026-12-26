@@ -97,6 +97,11 @@ export class ProviderRegistry {
     return this.modelCache.get(providerId)?.models.find((m) => m.id === modelId)
   }
 
+  /** The next look at a model list asks its provider again (prices changed). What's cached still serves meanwhile. */
+  expireModels(): void {
+    for (const hit of this.modelCache.values()) hit.at = 0
+  }
+
   /** Carry model lists over when the registry is rebuilt (settings/key changes). */
   cacheSnapshot(): Map<string, { at: number; models: ModelInfo[] }> {
     return new Map(this.modelCache)

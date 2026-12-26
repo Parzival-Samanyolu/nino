@@ -107,6 +107,8 @@ export interface ModelInfo {
    * token (ChatGPT plan). Shown for comparison; never counted as spend.
    */
   apiPricing?: ModelPricing
+  /** The provider also has free keys, for which `pricing` is more than is billed. */
+  freeTier?: boolean
   /** True when the provider reports zero prompt and completion price. */
   free: boolean
   /** Unix seconds, when the provider reports it (used to sort newest first). */
@@ -122,6 +124,8 @@ export interface Usage {
   promptTokens: number
   completionTokens: number
   cachedTokens?: number
+  /** Prompt tokens written to the provider's cache, where that is billed apart. */
+  cacheWriteTokens?: number
   /** USD, when the provider reports it directly. */
   cost?: number
   /** Multiplier on list prices when cost isn't reported (batch requests: 0.5). */

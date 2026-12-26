@@ -736,4 +736,6 @@ export default {
   'settings.plans.on': { one: 'Qoşulub, {count} model', other: 'Qoşulub, {count} model' },
   'settings.section.mailAccounts.desc': 'Poçt qutunuzu bir dəfə qoşun, hər söhbət məktublarınızı tapa, oxuya və cavablaya bilər. Hər məktubu göndərilməzdən əvvəl görürsünüz.',
   'settings.kw.mail': 'e-poçt məktub gmail outlook imap smtp',
+  'settings.plans.usageIntro': 'Bu kompüterin son {days} gündə {name} vasitəsilə göndərdiyi növbələr və hər biri üçün bildirdiyi tokenlər. Öz köməkçilərinin gördüyü işlər çatışmaya bilər.',
+  'settings.plans.noTokens': '{name} bu növbələrin neçə token işlətdiyini bildirmədi, ona görə dəyərləri məlum deyil.',
 } satisfies Record<keyof typeof en, Message>

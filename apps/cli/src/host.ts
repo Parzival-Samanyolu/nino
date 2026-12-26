@@ -12,6 +12,7 @@ import {
   ProviderRegistry,
   SessionStore,
   UsageTracker,
+  PriceUpdates,
   USER_EXT_DIR,
   accountKeyId,
   accountOrder,
@@ -87,6 +88,8 @@ export interface Host {
   readonly dataDir: string
   readonly cwd: string
   readonly usage: Usage
+  /** Looks for newer model prices if a day has passed since the last look, while that's on. */
+  freshPrices(): void
   /** Where API keys come from: the OS keychain, or a plain file when there is none. */
   readonly secretStorage: 'keychain' | 'libsecret' | 'file'
   /** The interface language: the desktop's `appearance.language`, else NINO_LANG, else the system locale. */
@@ -168,6 +171,8 @@ export async function createHost(opts: HostOptions = {}): Promise<Host> {
     tokenFor: (id) => (id === CHATGPT_PROVIDER_ID && chatgpt.status().signedIn ? () => chatgpt.accessToken() : undefined),
   })
   const usage = new UsageTracker(path.join(dataDir, 'usage.jsonl'))
+  // Shared with the desktop app: whichever runs keeps it current.
+  const prices = new PriceUpdates({ file: path.join(dataDir, 'prices.json'), onChange: () => registry.expireModels() })
   const store = new SessionStore(path.join(dataDir, 'sessions'))
   // Chats that another program runs (core's acp/) open in the desktop app only: that program has their history.
   const chats = (dir: string) => store.list({ cwd: dir }).filter((m) => !m.acp)
@@ -295,6 +300,9 @@ export async function createHost(opts: HostOptions = {}): Promise<Host> {
     },
     expandPrompt: (text, dir = cwd) => expandSlashCommand(text, commandsOf(dir)) ?? text,
 
+    freshPrices() {
+      if (settings.usage.updatePrices) void prices.daily()
+    },
     keyHint(providerId) {
       if (!missingKey(providerId)) return undefined
       const name = providerId.toUpperCase().replace(/[^A-Z0-9]/g, '_') + '_API_KEY'

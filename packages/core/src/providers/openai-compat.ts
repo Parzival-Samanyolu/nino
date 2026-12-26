@@ -1,7 +1,7 @@
 import type { ChatMessage, ImageAttachment, ModelInfo, ToolCall, Usage } from '../types.js'
 import type { ProviderConfig } from '../settings/schema.js'
 import { ROTATE_STATUSES } from './accounts.js'
-import { isOpenAiApi, openaiCost, openaiPricing } from './prices.js'
+import { priceSource, usageCost, withListPrice } from './prices.js'
 import { inputProgress, midStreamError, requestWithRetry, withStallGuard } from './http.js'
 import { readSseData } from './sse.js'
 import { ProviderError, type ChatRequest, type Provider, type StreamEvent } from './types.js'
@@ -75,7 +75,7 @@ export class OpenAICompatProvider implements Provider {
         return NON_CHAT_GOOGLE.test(id) || RETIRED_GOOGLE.test(id) ? [] : [{ ...m, id, name: m.name ?? id }]
       })
       .filter((m) => !this.unavailable(m.id))
-      .map((m) => withSynapseDefaults(withOpenAiPrice(toModelInfo(this.id, m), this.config.baseUrl), this.config.baseUrl))
+      .map((m) => withSynapseDefaults(withListPrice(toModelInfo(this.id, m), this.config.baseUrl), this.config.baseUrl))
       .sort((a, b) => a.id.localeCompare(b.id))
   }
 
@@ -119,6 +119,8 @@ export class OpenAICompatProvider implements Provider {
     let reported = 0
     let finishReason = 'stop'
     let usage: Usage | undefined
+    /** The speed the provider says it ran at: fast costs more, and may not be granted. */
+    let fast = false
     const details: unknown[] = []
 
     for await (const data of source) {
@@ -133,10 +135,11 @@ export class OpenAICompatProvider implements Provider {
       // Mid-reply failures arrive as an error chunk because the HTTP status (200) is already sent.
       // OpenRouter's wording is "JSON error injected into SSE stream".
       if (chunk.error) throw midStreamError(this.name, chunk.error.message, chunk.error.code)
+      if (chunk.service_tier) fast = chunk.service_tier === 'priority' || chunk.service_tier === 'fast'
       if (chunk.usage) {
         usage = { ...toUsage(chunk.usage), ...(batch ? { priceFactor: 0.5 } : {}) }
-        // OpenAI reports no cost; price it here so cached input gets its discount.
-        if (usage.cost === undefined && isOpenAiApi(this.config.baseUrl)) usage.cost = openaiCost(req.model, usage)
+        // Most makers report no cost; price it here so cached input, long prompts and the speed it ran at count.
+        if (usage.cost === undefined) usage.cost = usageCost(priceSource(this.config.baseUrl), req.model, usage, { fast })
       }
       const choice = chunk.choices?.[0]
       if (!choice) continue
@@ -361,22 +364,17 @@ interface RawModel {
   /** vLLM */
   max_model_len?: number
   max_input_tokens?: number
-  pricing?: { prompt?: string; completion?: string; input_cache_read?: string }
+  pricing?: { prompt?: string; completion?: string; input_cache_read?: string; request?: string; image_output?: string }
   supported_parameters?: string[]
-}
-
-/** OpenAI's model list has no prices; fill them in from the price table. */
-function withOpenAiPrice(m: ModelInfo, baseUrl: string): ModelInfo {
-  if (m.pricing || !isOpenAiApi(baseUrl)) return m
-  const pricing = openaiPricing(m.id)
-  return pricing ? { ...m, pricing } : m
 }
 
 function toModelInfo(providerId: string, m: RawModel): ModelInfo {
   const prompt = Number(m.pricing?.prompt)
   const completion = Number(m.pricing?.completion)
   const cacheRead = Number(m.pricing?.input_cache_read)
-  const priced = Number.isFinite(prompt) && Number.isFinite(completion) && prompt >= 0
+  // Some models cost nothing per token but charge by the request or picture: those have no token price, and aren't free.
+  const otherwise = !prompt && !completion && [m.pricing?.request, m.pricing?.image_output].some((v) => Number(v) > 0)
+  const priced = !otherwise && Number.isFinite(prompt) && Number.isFinite(completion) && prompt >= 0
   return {
     id: m.id,
     name: m.name ?? m.id,
@@ -395,7 +393,7 @@ function toModelInfo(providerId: string, m: RawModel): ModelInfo {
 interface RawUsage {
   prompt_tokens?: number
   completion_tokens?: number
-  prompt_tokens_details?: { cached_tokens?: number }
+  prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number }
   cost?: number
 }
 
@@ -404,6 +402,7 @@ function toUsage(u: RawUsage): Usage {
     promptTokens: u.prompt_tokens ?? 0,
     completionTokens: u.completion_tokens ?? 0,
     cachedTokens: u.prompt_tokens_details?.cached_tokens,
+    ...(u.prompt_tokens_details?.cache_write_tokens && { cacheWriteTokens: u.prompt_tokens_details.cache_write_tokens }),
     cost: typeof u.cost === 'number' ? u.cost : undefined,
   }
 }
@@ -411,6 +410,7 @@ function toUsage(u: RawUsage): Usage {
 interface RawChunk {
   error?: { message?: string; code?: number }
   usage?: RawUsage
+  service_tier?: string | null
   choices?: {
     delta?: {
       content?: string | null

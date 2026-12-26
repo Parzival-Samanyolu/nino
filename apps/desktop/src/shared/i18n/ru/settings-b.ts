@@ -143,7 +143,7 @@ export default {
   'settings.logs.listLabel': 'Записи журнала, сначала новые',
 
   // data.tsx: usage
-  'settings.data.usageIntro': 'Каждый запрос к модели учитывается на этом компьютере. Стоимость берётся у провайдера, если он её сообщает, иначе — по прайсу модели. «+» означает, что стоимость части запросов неизвестна (например, при подписке).',
+  'settings.data.usageIntro': 'Каждый запрос к модели учитывается на этом компьютере. Стоимость берётся у провайдера, если он её сообщает, иначе — по прайсу разработчика; ключ на бесплатном уровне может платить меньше. «+» означает, что цена части запросов неизвестна.',
   'settings.data.period': 'Период',
   'settings.data.requests': 'Запросы',
   'settings.data.promptTokens': 'Ввод',
@@ -656,4 +656,15 @@ export default {
   'settings.advanced.keepRunningMac': 'Nino остаётся в строке меню, на расстоянии одного щелчка, и автоматизации продолжают работать.',
   'settings.advanced.startHome': 'Открывать главный чат',
   'settings.advanced.startHomeHint': 'Выключено: открывать там, где вы остановились.',
+  'settings.data.notKnown': 'неизвестно',
+  'settings.data.apiWorth': 'По ценам API',
+  'settings.data.unpriced': { one: '{count} запрос ушёл к модели с неизвестной ценой. Он не входит в стоимость.', few: '{count} запроса ушли к моделям с неизвестной ценой. Они не входят в стоимость.', many: '{count} запросов ушли к моделям с неизвестной ценой. Они не входят в стоимость.', other: '{count} запроса ушли к моделям с неизвестной ценой. Они не входят в стоимость.' },
+  'settings.data.planWorth': 'Подписки покрыли ещё примерно {value} по ценам API. Эта сумма не оплачивается.',
+  'settings.data.prices': 'Цены',
+  'settings.data.updatePrices': 'Обновлять цены',
+  'settings.data.updatePricesHint': 'Раз в день скачивает прайс-лист с GitHub. О вас и вашем использовании ничего не отправляется.',
+  'settings.data.pricesFrom': 'Прайс-лист от {date}',
+  'settings.data.checkPrices': 'Проверить сейчас',
+  'settings.data.pricesDone': 'Это самый новый список.',
+  'settings.data.pricesFailed': 'Не удалось скачать список. Цены остаются прежними.',
 } satisfies Record<keyof typeof en, Message>

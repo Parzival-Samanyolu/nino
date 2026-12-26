@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AnthropicProvider, anthropicCost, toAnthropicMessages } from '../src/providers/anthropic.js'
+import { AnthropicProvider, toAnthropicMessages } from '../src/providers/anthropic.js'
+import { listCost } from '../src/providers/prices.js'
 import { ProviderRegistry } from '../src/providers/registry.js'
 import { BUILTIN_PROVIDERS } from '../src/settings/schema.js'
 import type { StreamEvent } from '../src/providers/types.js'
@@ -198,11 +199,11 @@ describe('AnthropicProvider', () => {
 
   it('prices known models, including dated ids and the Haiku 5.5 long-prompt tier', () => {
     const t = { input: 1_000_000, cacheRead: 0, cacheWrite: 0, output: 1_000_000 }
-    expect(anthropicCost('claude-sonnet-5-5', t)).toBe(12)
-    expect(anthropicCost('claude-haiku-4-5-20251001', t)).toBe(6)
-    expect(anthropicCost('claude-haiku-5-5', { ...t, input: 50_000, output: 0 })).toBeCloseTo(0.005)
-    expect(anthropicCost('claude-haiku-5-5', { ...t, input: 200_000, output: 0 })).toBeCloseTo(0.1)
-    expect(anthropicCost('claude-unknown', t)).toBeUndefined()
+    expect(listCost('anthropic', 'claude-sonnet-5-5', t)).toBe(12)
+    expect(listCost('anthropic', 'claude-haiku-4-5-20251001', t)).toBe(6)
+    expect(listCost('anthropic', 'claude-haiku-5-5', { ...t, input: 50_000, output: 0 })).toBeCloseTo(0.005)
+    expect(listCost('anthropic', 'claude-haiku-5-5', { ...t, input: 200_000, output: 0 })).toBeCloseTo(0.1)
+    expect(listCost('anthropic', 'claude-unknown', t)).toBeUndefined()
   })
 
   it('raises refusals as non-retryable errors and stream errors as retryable', async () => {

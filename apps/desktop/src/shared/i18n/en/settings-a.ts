@@ -735,4 +735,6 @@ export default {
   'settings.plans.on': { one: 'Connected, {count} model', other: 'Connected, {count} models' },
   'settings.section.mailAccounts.desc': 'Connect your mailbox once, and every chat can find, read and answer your mail. You see each email before it goes out.',
   'settings.kw.mail': 'email mail gmail outlook imap smtp inbox',
+  'settings.plans.usageIntro': 'Turns this computer sent through {name} in the last {days} days, with the tokens it reported for each. Work its own helpers do may be missing.',
+  'settings.plans.noTokens': '{name} didn’t report how many tokens these turns used, so their worth isn’t known.',
 } as const satisfies Record<string, Message>

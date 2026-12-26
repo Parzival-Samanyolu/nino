@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { newSession } from '../sessions/store.js'
 import { AcpChat, type AcpSignIn, type AcpView } from './chat.js'
+import type { ModelPricing } from '../types.js'
 import type { AcpProgram } from './programs.js'
 
 // The plan behind a program (acp/programs.ts), as Settings and the model picker see it: connected
@@ -10,6 +11,8 @@ export interface PlanModel {
   id: string
   name: string
   description?: string
+  /** What its maker's API charges for it, filled in for the picker (providers/prices.ts). */
+  apiPricing?: ModelPricing
 }
 
 export interface PlanView {

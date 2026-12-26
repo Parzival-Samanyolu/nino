@@ -143,7 +143,7 @@ export default {
   'settings.logs.listLabel': 'Günlük kayıtları, en yenisi önce',
 
   // data.tsx: usage
-  'settings.data.usageIntro': 'Her model isteği bu bilgisayarda sayılır. Maliyet, sağlayıcı bildiriyorsa ondan, bildirmiyorsa modelin liste fiyatından alınır. “+”, bazı isteklerin maliyetinin bilinmediği anlamına gelir (örneğin abonelik planlarında).',
+  'settings.data.usageIntro': 'Her model isteği bu bilgisayarda sayılır. Maliyet, sağlayıcı bildiriyorsa ondan, bildirmiyorsa üreticinin liste fiyatından alınır; ücretsiz katmandaki bir anahtar daha az ödeyebilir. “+”, bazı isteklerin fiyatının bilinmediği anlamına gelir.',
   'settings.data.period': 'Dönem',
   'settings.data.requests': 'İstekler',
   'settings.data.promptTokens': 'Girdi',
@@ -635,4 +635,15 @@ export default {
   'settings.advanced.keepRunningMac': 'Nino menü çubuğunda bir tık uzağınızda kalır ve otomasyonlar sürer.',
   'settings.advanced.startHome': 'Ana sohbette aç',
   'settings.advanced.startHomeHint': 'Kapalı: kaldığınız yerden açılır.',
+  'settings.data.notKnown': 'bilinmiyor',
+  'settings.data.apiWorth': 'API fiyatlarıyla',
+  'settings.data.unpriced': { one: '{count} istek, fiyatı bilinmeyen bir modele gitti. Maliyete dahil değil.', other: '{count} istek, fiyatı bilinmeyen modellere gitti. Maliyete dahil değiller.' },
+  'settings.data.planWorth': 'Planlarınız, API fiyatlarıyla yaklaşık {value} tutarında kullanımı daha karşıladı. Bu tutar faturalanmaz.',
+  'settings.data.prices': 'Fiyatlar',
+  'settings.data.updatePrices': 'Fiyatları güncel tut',
+  'settings.data.updatePricesHint': 'Fiyat listesini günde bir kez GitHub’dan indirir. Siz veya kullanımınız hakkında hiçbir şey gönderilmez.',
+  'settings.data.pricesFrom': '{date} tarihli fiyat listesi',
+  'settings.data.checkPrices': 'Şimdi denetle',
+  'settings.data.pricesDone': 'En yeni liste bu.',
+  'settings.data.pricesFailed': 'Liste indirilemedi. Fiyatlar olduğu gibi kalıyor.',
 } satisfies Record<keyof typeof en, Message>

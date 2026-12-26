@@ -1,7 +1,7 @@
+import { addRecord, emptyTotals } from './totals.js'
 import type { UsageRecord, UsageTotals } from './tracker.js'
 
-// No runtime imports: the desktop's renderer loads this file (through @harness/core/stats), where Node's fs isn't available.
-const emptyTotals = (): UsageTotals => ({ requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, costPartial: false, apiCost: 0 })
+// Nothing from Node: the desktop's renderer loads this file (through @harness/core/stats).
 
 /**
  * The fun numbers behind /stats (CLI) and Settings > Stats (desktop): streaks, a year of days,
@@ -78,16 +78,6 @@ export function dayKey(ts: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-function addTo(t: UsageTotals, r: UsageRecord) {
-  t.requests++
-  t.promptTokens += r.promptTokens
-  t.completionTokens += r.completionTokens
-  t.cachedTokens += r.cachedTokens
-  if (r.cost == null) t.costPartial = true
-  else t.cost += r.cost
-  t.apiCost += r.apiCost ?? 0
-}
-
 /** Local midnight `n` days before `ts`'s day (DST-safe: steps by calendar day, not 24h). */
 function daysBefore(ts: number, n: number): Date {
   const d = new Date(ts)
@@ -126,7 +116,7 @@ export function computeStats(records: readonly UsageRecord[], now = Date.now()):
   let firstTs: number | null = null
   for (const r of records) {
     const tokens = r.promptTokens + r.completionTokens
-    addTo(totals, r)
+    addRecord(totals, r)
     const day = dayKey(r.ts)
     perDay.set(day, (perDay.get(day) ?? 0) + tokens)
     const d = new Date(r.ts)
@@ -138,7 +128,7 @@ export function computeStats(records: readonly UsageRecord[], now = Date.now()):
     perSession.set(r.sessionId, s)
     const key = `${r.providerId}:${r.modelId}`
     if (!models.has(key)) models.set(key, { providerId: r.providerId, modelId: r.modelId, totals: emptyTotals() })
-    addTo(models.get(key)!.totals, r)
+    addRecord(models.get(key)!.totals, r)
     if (firstTs == null || r.ts < firstTs) firstTs = r.ts
   }
   const active = new Set([...perDay].filter(([, v]) => v > 0).map(([k]) => k))

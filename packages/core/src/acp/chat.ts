@@ -10,7 +10,7 @@ import { titleFrom, type Session } from '../sessions/store.js'
 import { keepForUndo, revertTurn, rewind } from '../sessions/undo.js'
 import { makeDiff } from '../tools/diff.js'
 import type { Tool, ToolDisplay } from '../tools/types.js'
-import type { ChatMessage, FileAttachment, ImageAttachment, TodoItem, ToolCall } from '../types.js'
+import type { ChatMessage, FileAttachment, ImageAttachment, TodoItem, ToolCall, Usage } from '../types.js'
 import { ACP_VERSION, AcpClient, AcpError, AUTH_REQUIRED } from './client.js'
 import type { AcpProgram } from './programs.js'
 import { OWN_SERVER } from './tools.js'
@@ -68,6 +68,8 @@ export interface AcpChatOptions {
   /** Something in `view()` changed. */
   onView: () => void
   askPermission: (r: PermissionRequest) => Promise<PermissionAnswer>
+  /** A turn's tokens, all its requests together; undefined when the program didn't say. */
+  onUsage?: (modelId: string, usage: Usage | undefined) => void
   /** Nino's mode and rules for this chat. Without them every request comes to you. */
   permissions?: Permissions
   /** What a chat here should know from the start (who answers, the project, memory), read before each message. */
@@ -91,6 +93,29 @@ function contentOf(file: string): string | null | undefined {
 }
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 const list = (v: unknown): Json[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as Json[]) : [])
+
+/** The tokens a turn's answer reports. Programs differ on whether cached and thinking tokens are part of the input and output; the total tells. */
+export function turnUsage(r: Json | undefined): Usage | undefined {
+  const u = r?.usage as Json | undefined
+  const n = (k: string) => (typeof u?.[k] === 'number' && (u[k] as number) > 0 ? (u[k] as number) : 0)
+  const input = n('inputTokens')
+  const output = n('outputTokens')
+  if (!input && !output) return undefined
+  const read = n('cachedReadTokens')
+  const write = n('cachedWriteTokens')
+  const thought = n('thoughtTokens')
+  const rest = n('totalTokens') - input - output
+  // Cached input beside the rest of it, rather than inside: the total has room for it, or the input is too small to hold it.
+  const beside = read + write > 0 && (rest >= read + write || input < read + write)
+  const thoughtBeside = thought > 0 && rest >= (beside ? read + write : 0) + thought
+  return {
+    promptTokens: input + (beside ? read + write : 0),
+    completionTokens: output + (thoughtBeside ? thought : 0),
+    ...(read && { cachedTokens: read }),
+    ...(write && { cacheWriteTokens: write }),
+  }
+}
+const tokensOf = (u: Usage | undefined) => (u ? u.promptTokens + u.completionTokens : 0)
 
 /** How the program's kinds of tools show here: as the card and approval of Nino's nearest tool. */
 const KINDS: Record<string, { tool: string; kind: PermissionRequest['kind'] }> = {
@@ -386,14 +411,24 @@ export class AcpChat {
     this.o.onSave(s)
     if (attach.images?.length && !this.canSendImages) this.o.onEvent({ type: 'notice', level: 'warn', text: `${this.o.program.name} takes no pictures in this chat, so they were not sent.` })
     let reason: TurnEndReason = 'done'
+    const used: (Usage | undefined)[] = []
     try {
       await this.followMode()
       const prompt = [...this.along(this.turnAt), ...this.blocks(message, attach)]
       let r = this.stopped ? { stopReason: 'cancelled' } : await this.prompt(prompt)
+      used.push(turnUsage(r))
       for (let next = this.steers.shift(); next && !this.stopped; next = this.steers.shift()) {
         const { r: answer, e } = await next.sent
-        // A program that takes nothing in mid-turn gets it as the next message.
-        r = answer ?? (this.client && !this.stopped && e ? await this.prompt(next.prompt) : r)
+        if (answer) {
+          // Taken into the same turn, whose tokens its answer may report again.
+          const u = turnUsage(answer)
+          if (tokensOf(u) > tokensOf(used.at(-1))) used[used.length - 1] = u
+          r = answer
+        } else if (this.client && !this.stopped && e) {
+          // A program that takes nothing in mid-turn gets it as the next message.
+          r = await this.prompt(next.prompt)
+          used.push(turnUsage(r))
+        }
       }
       const why = text(r.stopReason)
       reason = this.stopped || why === 'cancelled' ? 'aborted' : why === 'max_turn_requests' ? 'max_steps' : 'done'
@@ -407,6 +442,8 @@ export class AcpChat {
         this.o.onEvent({ type: 'error', message: (e as Error).message })
       }
     }
+    // A stopped turn often reports nothing, and may have used nothing.
+    for (const u of used) if (u || reason !== 'aborted') this.o.onUsage?.(this.session.meta.model.modelId, u)
     for (const c of [...this.calls.values()]) this.finish(c, reason === 'done' ? 'completed' : 'failed')
     this.flush()
     this.joinAsides(true)

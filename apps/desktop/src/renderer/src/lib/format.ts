@@ -19,7 +19,10 @@ export function cost(lang: Lang, usd: number, partial = false): string {
 export function perMillion(perToken?: number, free = 'free'): string {
   if (perToken == null) return '—'
   const m = perToken * 1_000_000
-  return m === 0 ? free : `$${m < 1 ? m.toFixed(2) : m.toFixed(m < 10 ? 2 : 0)}`
+  if (m === 0) return free
+  // Never rounded to another price: $0.003, $0.105 and $12.50 stay what they are.
+  const v = Number(m.toPrecision(3))
+  return `$${Number.isInteger(v) ? v : Number(v.toFixed(2)) === v ? v.toFixed(2) : v}`
 }
 
 /** A path with the home folder as ~. For showing only. */

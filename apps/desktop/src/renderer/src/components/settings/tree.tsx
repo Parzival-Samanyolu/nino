@@ -406,6 +406,7 @@ export const TABS: TabDef[] = [
         rows: [
           ['settings.data.showCost', 'settings.kw.showCost'],
           ['settings.data.showLastRequest', 'settings.kw.lastRequest'],
+          ['settings.data.updatePrices'],
           ['settings.data.budgets', 'settings.kw.budgets'],
           ['settings.data.chatBudget'],
           ['settings.data.dailyBudget'],

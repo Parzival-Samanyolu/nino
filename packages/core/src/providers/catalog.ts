@@ -9,11 +9,14 @@ export const MODEL_SORTS: ModelSort[] = ['newest', 'name', 'context', 'price']
 export const refKey = (r: ModelRef) => `${r.providerId}:${r.modelId}`
 export const refOf = (m: ModelInfo): ModelRef => ({ providerId: m.providerId, modelId: m.id })
 
+/** For sorting: a plan's models by what they cost on the API, unknown ones last. */
+const priceOf = (m: ModelInfo) => (m.pricing ?? m.apiPricing)?.prompt ?? Number.MAX_VALUE
+
 export function sortModels(ms: ModelInfo[], sort: ModelSort): ModelInfo[] {
   const out = [...ms]
   if (sort === 'newest') out.sort((a, b) => (b.created ?? 0) - (a.created ?? 0) || a.id.localeCompare(b.id))
   else if (sort === 'context') out.sort((a, b) => (b.contextLength ?? 0) - (a.contextLength ?? 0))
-  else if (sort === 'price') out.sort((a, b) => (a.pricing?.prompt ?? Infinity) - (b.pricing?.prompt ?? Infinity))
+  else if (sort === 'price') out.sort((a, b) => priceOf(a) - priceOf(b))
   else out.sort((a, b) => a.name.localeCompare(b.name))
   return out
 }
@@ -76,20 +79,21 @@ export function matchesQuery(m: ModelInfo, query: string): boolean {
   return terms.every((t) => hay.includes(t))
 }
 
-/** Picker filters. Providers that report no pricing at all (e.g. Ollama) aren't hidden by "free only". */
+/** Picker filters. "Free only" leaves models whose price isn't known (e.g. Ollama's), and those a free key can use. */
 export function passesFilters(m: ModelInfo, f: { freeOnly: boolean; toolsOnly: boolean }, providerPriced: boolean): boolean {
-  return (!f.toolsOnly || m.supportsTools) && (!f.freeOnly || m.free || !providerPriced)
+  return (!f.toolsOnly || m.supportsTools) && (!f.freeOnly || m.free || m.freeTier || !providerPriced)
 }
 
 /** USD per token → "$0.30/M". */
 export function perMillion(usdPerToken: number): string {
   const v = usdPerToken * 1e6
-  return `$${v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(2).replace(/\.?0+$/, '') : v.toPrecision(2).replace(/\.?0+$/, '')}/M`
+  return `$${Number(v.toPrecision(3))}/M`
 }
 
 export function priceLabel(m: ModelInfo): string {
   if (m.free) return 'free'
-  if (!m.pricing) return '—'
+  if (!m.pricing && m.apiPricing) return `plan · ≈ ${perMillion(m.apiPricing.prompt)} in · ${perMillion(m.apiPricing.completion)} out`
+  if (!m.pricing) return 'price not known'
   return `${perMillion(m.pricing.prompt)} in · ${perMillion(m.pricing.completion)} out`
 }
 

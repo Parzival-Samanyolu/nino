@@ -1,7 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { openaiCost } from '../providers/prices.js'
 import type { ModelPricing, Usage } from '../types.js'
+import { addRecord as add, emptyTotals } from './totals.js'
+
+export { emptyTotals }
 
 export interface UsageRecord {
   ts: number
@@ -13,7 +15,7 @@ export interface UsageRecord {
   cachedTokens: number
   /** USD; null when unknown (e.g. subscription providers with no pricing). */
   cost: number | null
-  /** USD at API prices for plan usage (ChatGPT plan); not spend. */
+  /** USD at API prices for plan usage (ChatGPT, Gemini); not spend. */
   apiCost?: number
 }
 
@@ -25,8 +27,12 @@ export interface UsageTotals {
   cost: number
   /** True if any request in this bucket had unknown cost. */
   costPartial: boolean
+  /** How many had. */
+  unpriced: number
   /** Plan usage at API prices (USD); not part of `cost`. */
   apiCost: number
+  /** True if some plan usage couldn't be priced: no price for the model, or no token count from the plan's program. */
+  apiPartial: boolean
 }
 
 export interface UsageSummary {
@@ -35,21 +41,6 @@ export interface UsageSummary {
   allTime: UsageTotals
   byModel: Record<string, UsageTotals>
   last?: UsageRecord
-}
-
-export function emptyTotals(): UsageTotals {
-  return { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, costPartial: false, apiCost: 0 }
-}
-
-function add(t: UsageTotals, r: UsageRecord) {
-  t.requests++
-  t.promptTokens += r.promptTokens
-  t.completionTokens += r.completionTokens
-  t.cachedTokens += r.cachedTokens
-  if (r.cost == null) t.costPartial = true
-  else t.cost += r.cost
-  // Plan records written before apiCost existed are priced from their tokens.
-  t.apiCost += r.apiCost ?? (r.providerId === 'chatgpt' ? (openaiCost(r.modelId, { promptTokens: r.promptTokens, completionTokens: r.completionTokens, cachedTokens: r.cachedTokens }) ?? 0) : 0)
 }
 
 export function computeCost(usage: Usage, pricing?: ModelPricing): number | null {
@@ -170,9 +161,9 @@ export class UsageTracker {
   }
 
   toCsv(): string {
-    const head = 'timestamp,session,provider,model,prompt_tokens,completion_tokens,cached_tokens,cost_usd'
+    const head = 'timestamp,session,provider,model,prompt_tokens,completion_tokens,cached_tokens,cost_usd,plan_value_usd'
     const rows = this.records.map((r) =>
-      [new Date(r.ts).toISOString(), r.sessionId, r.providerId, r.modelId, r.promptTokens, r.completionTokens, r.cachedTokens, r.cost ?? ''].join(','),
+      [new Date(r.ts).toISOString(), r.sessionId, r.providerId, r.modelId, r.promptTokens, r.completionTokens, r.cachedTokens, r.cost ?? '', r.apiCost ?? ''].join(','),
     )
     return [head, ...rows].join('\n')
   }

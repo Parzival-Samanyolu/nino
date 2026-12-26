@@ -47,6 +47,10 @@ import {
   shownBots,
   LobbyChat,
   ACP_PROGRAMS,
+  PriceUpdates,
+  planCost,
+  planPricing,
+  pricesDate,
   briefContext,
   ScheduleSchema,
   taskBoard,
@@ -313,6 +317,9 @@ export class AppController {
   private lobbies = new Map<string, LobbyChat>()
   /** Open chats that another program runs, by session id. */
   private externals = new Map<string, External>()
+  /** What models cost, kept current between versions (Settings › Usage). */
+  private readonly prices: PriceUpdates
+  private priceTimer: NodeJS.Timeout | null = null
   /** The plans whose programs can run a chat (acp/plan.ts), by program id. */
   private readonly plans: Map<string, AcpPlan>
   /** Lends those programs the app's own tools. */
@@ -372,6 +379,13 @@ export class AppController {
     this.usage.onRecord((r) =>
       this.modelUsage({ providerId: r.providerId, modelId: r.modelId }, { turns: 1, input: r.promptTokens, output: r.completionTokens, cached: r.cachedTokens, cost: r.cost }),
     )
+    this.prices = new PriceUpdates({
+      file: path.join(dataDir, 'prices.json'),
+      onChange: () => {
+        this.registry?.expireModels()
+        this.pushStateSoon()
+      },
+    })
     this.media = new MediaStudio(path.join(dataDir, 'media'), {
       settings: () => this.settings,
       key: (id) => this.secrets.get(id),
@@ -1208,6 +1222,7 @@ export class AppController {
     this.cancelPending()
     this.terminals.dispose()
     if (this.offlineTimer) clearInterval(this.offlineTimer)
+    if (this.priceTimer) clearInterval(this.priceTimer)
     for (const t of this.talks()) t.stop()
     for (const l of this.lobbies.values()) l.stop()
     for (const x of this.externals.values()) x.chat.dispose()
@@ -2474,6 +2489,21 @@ export class AppController {
           this.pushStateSoon()
         },
         onEvent: (event) => this.onAgentEvent(id, event),
+        onUsage: (modelId, u) => {
+          const apiCost = u && planCost(modelId, u)
+          this.usage.record({
+            ts: Date.now(),
+            sessionId: id,
+            providerId: program.id,
+            modelId: modelId || program.name,
+            promptTokens: u?.promptTokens ?? 0,
+            completionTokens: u?.completionTokens ?? 0,
+            cachedTokens: u?.cachedTokens ?? 0,
+            cost: null,
+            ...(apiCost != null && { apiCost }),
+          })
+          this.pushStateSoon()
+        },
         askPermission: (request) => this.askPermission(session, request),
       }),
     }
@@ -2486,6 +2516,16 @@ export class AppController {
     const p = this.plans.get(id)
     if (!p) throw new AppError('main.error.chatNotFound')
     return p
+  }
+
+  /** A plan with its models' prices on the API, and what went through it. */
+  private planView(id: string) {
+    const view = this.plans.get(id)!.view()
+    const models = view.models.map((m) => {
+      const apiPricing = planPricing(m.id)
+      return apiPricing ? { ...m, apiPricing } : m
+    })
+    return { ...view, models, usage: this.usage.forProvider(id, 30) }
   }
 
   /** Looks whether a plan's program is signed in, and signs in when it isn't: with its only way, or the one you pick next. */
@@ -3359,6 +3399,19 @@ export class AppController {
     return { stats, topChatTitle: id ? (this.store.list().find((m) => m.id === id)?.title ?? null) : null }
   }
 
+  /** Looks for newer prices now, and every hour whether a day has passed since the last look. */
+  startPriceUpdates() {
+    const look = () => void (this.settings.usage.updatePrices && this.prices.daily())
+    look()
+    this.priceTimer ??= setInterval(look, 3_600_000)
+    this.priceTimer.unref()
+  }
+
+  async updatePrices(): Promise<{ state: AppState; reached: boolean }> {
+    const reached = await this.prices.update()
+    return { state: this.state(), reached }
+  }
+
   clearUsage(): AppState {
     this.usage.clear()
     return this.state()
@@ -3479,6 +3532,7 @@ export class AppController {
       session: this.sessionView(),
       ...this.sessionLists(),
       usage: this.usage.summary(this.shown?.meta.id),
+      pricesDate: pricesDate(),
       // The chat on screen may run in its bot's mode.
       mode: this.runningOf(this.activeId)?.permissions.mode ?? this.mode,
       afk: (this.activeId && this.agents.get(this.activeId)?.permissions.afk) || false,
@@ -3490,7 +3544,7 @@ export class AppController {
       external: this.external?.view() ?? null,
       quickEntryTaken: this.quickEntryTaken,
       programs: this.programList(),
-      plans: ACP_PROGRAMS.map(({ id, name, maker, installUrl, command }) => ({ id, name, maker, installUrl, command, found: !!this.programList().find((p) => p.id === id)?.found, ...this.plans.get(id)!.view() })),
+      plans: ACP_PROGRAMS.map(({ id, name, maker, installUrl, command }) => ({ id, name, maker, installUrl, command, found: !!this.programList().find((p) => p.id === id)?.found, ...this.planView(id) })),
       main: { id: main.meta.id, unread: this.unreadMain, earlier: this.mainArchive.size > 0 },
       offlineSessions: [...this.offline],
       awaitingSessions: [...new Set([...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId))],

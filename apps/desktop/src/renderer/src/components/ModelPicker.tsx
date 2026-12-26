@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { AppState, ModelInfo, ModelRef, PlanInfo, Settings } from '../../../shared/ipc'
+import type { AppState, ModelInfo, ModelPricing, ModelRef, PlanInfo, Settings } from '../../../shared/ipc'
 import { displayName, matchesQuery, passesFilters, sortModels } from '@harness/core/catalog'
 import { api } from '../lib/api'
 import { perMillion, tokens } from '../lib/format'
+import { CHATGPT_PROVIDER_ID } from './ChatGpt'
 import { AppIcon } from './icons'
 import { ModelLogo, ProviderLogo } from './ProviderLogo'
 import { useT } from '../lib/i18n'
@@ -36,12 +37,15 @@ const SORTS = [
   { value: 'price', label: 'chat.picker.sortPrice' },
 ] as const satisfies readonly { value: Sort; label: string }[]
 
-function price(m: ModelInfo, free: string): string {
-  if (m.free) return free
+/** What a model costs, and the words for when that needs explaining. */
+function price(m: ModelInfo, plan: boolean, t: ReturnType<typeof useT>['t']): { text: string; hint?: string } {
+  const free = t('chat.picker.free')
+  const both = (p: ModelPricing) => `${perMillion(p.prompt, free)} / ${perMillion(p.completion, free)}`
+  if (m.free) return { text: free }
   // Plan models bill nothing per token; their API price is shown for comparison.
-  if (!m.pricing && m.apiPricing) return `≈ ${perMillion(m.apiPricing.prompt, free)} / ${perMillion(m.apiPricing.completion, free)}`
-  if (!m.pricing) return '—'
-  return `${perMillion(m.pricing.prompt, free)} / ${perMillion(m.pricing.completion, free)}`
+  if (plan) return m.apiPricing ? { text: `≈ ${both(m.apiPricing)}`, hint: t('chat.picker.apiPriceHint') } : { text: t('chat.picker.onPlan'), hint: t('chat.picker.planUnknownHint') }
+  if (!m.pricing) return { text: t('chat.picker.priceUnknown'), hint: t('chat.picker.priceUnknownHint') }
+  return { text: both(m.pricing), ...(m.freeTier && { hint: t('chat.picker.freeTierHint') }) }
 }
 
 export function ModelPicker({ app, onClose, onState, onError, onPick, title, plans, onPlans }: Props) {
@@ -58,13 +62,15 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, pla
   // Only connected providers (a key, or keyless and on) appear; the rest live in Settings › Models › API keys.
   const providers = app.settings.providers.filter((p) => app.ready[p.id])
   const planned = onPick && !plans ? [] : app.plans
+  /** Paid by a plan: a program's, or the ChatGPT sign-in. */
+  const onPlan = (id: string) => isPlan(id) || id === CHATGPT_PROVIDER_ID
   const isPlan = (id: string) => app.plans.some((p) => p.id === id)
   const usable = (r: ModelRef) => app.ready[r.providerId] && (!isPlan(r.providerId) || planned.length > 0)
   const favorites = app.settings.models.favorites.filter(usable)
   const recent = app.settings.models.recent.filter(usable)
   const current = onPick ? undefined : app.session?.meta.model
   /** A plan's models come from its own program. */
-  const planModels = (p: PlanInfo): ModelInfo[] => p.models.map((m) => ({ id: m.id, name: m.name, providerId: p.id, free: false, supportsTools: true }))
+  const planModels = (p: PlanInfo): ModelInfo[] => p.models.map((m) => ({ id: m.id, name: m.name, providerId: p.id, free: false, supportsTools: true, ...(m.apiPricing && { apiPricing: m.apiPricing }) }))
   const favSet = new Set(favorites.map(key))
 
   const savePicker = (patch: Partial<typeof picker>) =>
@@ -129,7 +135,9 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, pla
       const priced = all.some((m) => m.pricing)
       const shown = sortModels(all.filter((m) => passes(m, priced) && match(m) && !pinned.has(key(refOf(m)))), picker.sort)
       // Hide empty groups unless they have something to say (loading, error, missing key).
-      if (!shown.length && (terms.length || (app.ready[p.id] && !loading[p.id] && !errors[p.id] && all.length))) continue
+      // One whose models are all paid stays, with how many "free only" hides, so its key doesn't seem to do nothing.
+      const hidden = picker.freeOnly && !all.some((m) => pinned.has(key(refOf(m))))
+      if (!shown.length && (terms.length || (app.ready[p.id] && !loading[p.id] && !errors[p.id] && all.length && !hidden))) continue
       // Folded groups open up while searching, so matches are never hidden.
       const collapsed = !terms.length && picker.collapsed.includes(p.id)
       out.push({ header: p.name, providerId: p.id, shown: shown.length, total: all.length, collapsed })
@@ -266,6 +274,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, pla
                   {id && (
                     <>
                       {r.total ? <span className="muted small">{r.shown === r.total ? r.total : t('chat.picker.shownOf', { shown: r.shown ?? 0, total: r.total })}</span> : null}
+                      {onPlan(id) && <span className="muted small">{t('chat.picker.planNote')}</span>}
                       {loading[id] && <span className="muted small">{t('chat.picker.loading')}</span>}
                       {errors[id] && <span className="warn small">{errors[id]}</span>}
                       <button className="link small" hidden={isPlan(id)} onClick={() => load(id, true)}>
@@ -293,6 +302,7 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, pla
             }
             const m = r.model
             const isFav = favSet.has(key(refOf(m)))
+            const cost = price(m, onPlan(m.providerId), t)
             const isCur = current && current.providerId === m.providerId && current.modelId === m.id
             return (
               <div
@@ -327,8 +337,8 @@ export function ModelPicker({ app, onClose, onState, onError, onPick, title, pla
                   )}
                 </span>
                 <span className="muted">{m.contextLength ? tokens(lang, m.contextLength) : '—'}</span>
-                <span className={m.free ? 'okc' : 'muted'} title={!m.pricing && m.apiPricing ? t('chat.picker.apiPriceHint') : undefined}>
-                  {isPlan(m.providerId) ? t('chat.picker.onPlan') : price(m, t('chat.picker.free'))}
+                <span className={m.free ? 'okc' : 'muted'} title={cost.hint}>
+                  {cost.text}
                 </span>
               </div>
             )
