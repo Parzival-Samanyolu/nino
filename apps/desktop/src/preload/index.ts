@@ -62,6 +62,7 @@ const api: HarnessApi = {
     undo: call('agent.undo') as any,
     editMessage: call('agent.editMessage') as any,
   },
+  works: { stop: call('works.stop') as any, read: call('works.read') as any, undo: call('works.undo') as any },
   external: {
     signIn: call('external.signIn') as any,
     setOption: call('external.setOption') as any,

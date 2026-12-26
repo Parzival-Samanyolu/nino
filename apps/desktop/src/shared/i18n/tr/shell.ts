@@ -204,4 +204,8 @@ export default {
   'home.reportLess': 'Daha az göster',
   'shell.quick.inProject': '{name} içinde yeni sohbet',
   'shell.auto.intro': 'Bir sohbette söyleyin, kurulsun. Sonucu ana sohbette söylenir.',
+  'work.running': 'Arka planda çalışıyor',
+  'work.steps': 'Adımlar',
+  'work.files': { one: '{count} dosya değişti', other: '{count} dosya değişti' },
+  'work.undone': 'Değişiklikler geri alındı',
 } satisfies Record<keyof typeof en, Message>

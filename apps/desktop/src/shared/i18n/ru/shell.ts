@@ -204,4 +204,8 @@ export default {
   'home.reportLess': 'Свернуть',
   'shell.quick.inProject': 'Новый чат в {name}',
   'shell.auto.intro': 'Скажите в чате, и всё настроено. Результат придёт в главный чат.',
+  'work.running': 'Работает в фоне',
+  'work.steps': 'Шаги',
+  'work.files': { one: 'Изменён {count} файл', few: 'Изменено {count} файла', many: 'Изменено {count} файлов', other: 'Изменено {count} файла' },
+  'work.undone': 'Изменения отменены',
 } satisfies Record<keyof typeof en, Message>

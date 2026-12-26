@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { compactionSplit, estimateTokens, summarize } from '../context/compact.js'
 import { buildBackground, buildSystemPrompt, gatherEnvironment, type PromptEnvironment, type SystemPromptInput } from '../context/system-prompt.js'
 import { Reminders } from './reminders.js'
-import { answerAside, ASIDE_LATER, ASIDE_NOTE, ASIDE_TAIL, asideRequest, nothingLeft, type Aside } from './aside.js'
+import { answerAside, ASIDE_LATER, ASIDE_TOOLS, ASIDE_NOTE, ASIDE_TAIL, asideRequest, nothingLeft, type Aside } from './aside.js'
 import { asksToContinue, isCodePath } from './askback.js'
 import { RepeatGuard, repeatNudge } from './repetition.js'
 import { runHooks, type HookOutcome } from './hooks.js'
@@ -123,6 +123,8 @@ function fileMtime(abs: string): number | null {
 
 /** How long a turn's next step waits for a reply that is still being written. */
 const ASIDE_WAIT = 20_000
+/** The same once the job is done: nothing else waits for it then. */
+const ASIDE_TAIL_WAIT = 120_000
 export const CHARACTER_NAME = { nino: 'Nino', ali: 'Ali' } as const
 
 /** Share of a model's context the tool definitions may take. */
@@ -378,14 +380,23 @@ export class Agent {
       const text = [aside.text, ...(aside.files ?? []).map(file)].join('\n\n')
       const others = this.session.asides.filter((x) => x !== aside && x.state !== 'later')
       const scene = { name: this.name, language: this.settings.profile.language, messages: this.session.messages, writing: this.writing, working: [...this.busyWith.values()], approval: this.asking, todos: this.session.todos ?? [] }
+      const lookups = this.activeTools().filter((x) => ASIDE_TOOLS.has(x.name) && x.readOnly && (!x.source || x.source === 'builtin'))
       const out = await this.withFallback(this.model, async (provider, ref) => {
         const blind = this.registry.cachedModel(ref.providerId, ref.modelId)?.supportsImages === false || this.noImages.has(modelKey(ref))
         aside.reply = ''
-        const r = await answerAside(provider, ref.modelId, asideRequest(scene, text, blind ? undefined : aside.images, others), abort.signal, this.settings.agent.stallTimeoutSec * 1000, (delta) => {
-          aside.reply += delta
-          this.emit({ type: 'asides', asides: structuredClone(this.session.asides ?? []) })
-        })
-        if (r.usage) this.reportUsage(ref, r.usage)
+        const r = await answerAside(
+          provider,
+          ref.modelId,
+          asideRequest(scene, text, blind ? undefined : aside.images, others, lookups.map(({ name, description, parameters }) => ({ name, description, parameters }))),
+          abort.signal,
+          this.settings.agent.stallTimeoutSec * 1000,
+          (delta) => {
+            aside.reply += delta
+            this.emit({ type: 'asides', asides: structuredClone(this.session.asides ?? []) })
+          },
+          (c) => this.lookUp(aside, lookups.find((x) => x.name === c.name), c, abort.signal),
+        )
+        for (const u of r.usage) this.reportUsage(ref, u)
         return r
       })
       stop = out.stop
@@ -400,22 +411,42 @@ export class Agent {
     else if (stop) this.interrupt()
   }
 
+  /** One look for a reply beside the work. What would need the user's OK is left to the work itself. */
+  private async lookUp(aside: Aside, tool: Tool | undefined, call: ToolCall, signal: AbortSignal): Promise<string> {
+    if (!tool) return `Error: "${call.name}" can't be used here. Say you will do it with the job's next step.`
+    try {
+      const input = tool.parse(call.arguments.trim() ? JSON.parse(call.arguments) : {})
+      const subject = tool.subject(input)
+      if (this.o.permissions.check(tool, subject).decision !== 'allow' || (await this.hooks('pre', tool, subject, input, signal))?.block) return "Error: this needs the user's OK. Say you will do it with the job's next step."
+      aside.looked = [...new Set([...(aside.looked ?? []), tool.name])]
+      // The work hasn't read what this reads, so its own list of read files stays as it is.
+      const result = await untilAborted(tool.execute(input, { ...this.toolContext(call.id, signal), readFiles: new Set(), progress: () => {} }), signal)
+      return truncate(`${result.isError ? 'Error: ' : ''}${result.content}`, 16_000)
+    } catch (e) {
+      if (signal.aborted) throw e
+      return `Error: ${(e as Error).message}`
+    }
+  }
+
   /**
    * Moves what was written during the turn, with its replies, into the history. `wait` first lets a
-   * reply being written finish. Only between steps: a tool call and its result stay together.
+   * reply being written finish; one that takes longer (it looks something up) joins at a later step,
+   * or at the end. Only between steps: a tool call and its result stay together.
    */
   private async takeAsides(wait: AbortSignal | null, tail = false): Promise<boolean> {
     if (!this.session.asides?.length) return false
-    if (wait) await Promise.race([this.answering, sleep(ASIDE_WAIT, wait)])
-    this.answerAbort?.abort()
-    const asides = this.session.asides
+    if (wait) await Promise.race([this.answering, sleep(tail ? ASIDE_TAIL_WAIT : ASIDE_WAIT, wait)])
+    const open = (this.session.asides ?? []).findIndex((a) => a.state === 'answering')
+    const later = wait && !tail && !wait.aborted && open >= 0
+    if (!later) this.answerAbort?.abort()
+    const asides = later ? this.session.asides.slice(0, open) : this.session.asides
     if (!asides?.length) return false
-    this.session.asides = []
+    this.session.asides = later ? this.session.asides.slice(open) : []
     let answered = false
     for (const a of asides) {
       const reply = a.reply.trim()
       this.push({ role: 'user', content: a.text, aside: true, ...(a.files && { files: a.files }), ...(a.images && { images: a.images }), ...(!reply && { note: ASIDE_LATER }) })
-      if (reply) this.push({ role: 'assistant', content: reply })
+      if (reply) this.push({ role: 'assistant', content: reply, ...(a.looked && { looked: a.looked }) })
       answered = !!reply
     }
     // With the turn over, there is no step to tell.
@@ -437,7 +468,8 @@ export class Agent {
   }
 
   /** Who the user talks to: the chat's bot, or the character they chose. */
-  private get name(): string {
+  /** Who answers here: the chat's bot, or the app's character. */
+  get name(): string {
     return this.bot?.name ?? CHARACTER_NAME[this.settings.appearance.character]
   }
 

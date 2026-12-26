@@ -24,6 +24,7 @@ let cancelled = false
 /** What arrived while a turn was running; the turn takes it up. */
 const steered = []
 let busy = null
+let busyIn = ''
 let server = null
 
 /** One call to the tool server the client gave, by address or by starting it. */
@@ -128,7 +129,7 @@ const handlers = {
   logout: () => (gate && fs.rmSync(gate, { force: true }), {}),
   'session/new': ({ mcpServers }) => {
     if (!signedIn()) throw { code: -32000, message: 'Authentication required' }
-    server = mcpServers?.[0] ?? null
+    if (!count || mcpServers?.length) server = mcpServers?.[0] ?? null
     return { sessionId: `s${++count}-${process.pid}`, configOptions: options() }
   },
   'session/load': ({ sessionId, mcpServers }) => {
@@ -139,11 +140,19 @@ const handlers = {
   },
   'session/set_config_option': ({ configId, value }) => ((config[configId] = value), { configOptions: options() }),
   'session/prompt': async ({ sessionId, prompt }) => {
+    // A second conversation beside the running turn.
+    if (busy && sessionId !== busyIn) {
+      if (process.env.ACP_NO_SIDE) throw { code: -32603, message: 'Busy' }
+      const asked = prompt.map((b) => b.text ?? '').join(' ').split('# What the user just wrote').at(-1).trim()
+      for (const part of `On it: ${asked}`.match(/.{1,12}/gs)) (out({ method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: part } } } }), await wait(pace / 8))
+      return { stopReason: 'end_turn', usage: { inputTokens: 100, outputTokens: 10, totalTokens: 110 } }
+    }
     if (busy) {
       if (process.env.ACP_NO_STEER) throw { code: -32603, message: 'Busy' }
       return (steered.push(prompt.map((b) => b.text).join(' ')), { stopReason: await busy })
     }
     cancelled = false
+    busyIn = sessionId
     busy = turn(sessionId, prompt)
     try {
       return { stopReason: await busy, usage: { inputTokens: 1200, outputTokens: 300, cachedReadTokens: 8000, thoughtTokens: 100, totalTokens: 9600 } }
@@ -157,7 +166,7 @@ process.stdout.write('starting up\n') // Stray output a client must skip.
 readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   const m = JSON.parse(line)
   if (!m.method) return void asks.get(m.id)?.(m.result ?? { outcome: { outcome: 'cancelled' } })
-  if (m.method === 'session/cancel') return void (cancelled = true)
+  if (m.method === 'session/cancel') return void (cancelled ||= !busyIn || m.params.sessionId === busyIn)
   try {
     if (!handlers[m.method]) throw { code: -32601, message: 'Unknown method' }
     out({ id: m.id, result: await handlers[m.method](m.params) })

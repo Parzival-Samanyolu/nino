@@ -21,7 +21,7 @@ beforeEach(() => (dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'p
 afterEach(() => {
   for (const c of open) c.dispose()
   open = []
-  for (const k of ['ACP_SIGNED_OUT', 'ACP_NO_HTTP', 'ACP_NO_STEER']) delete process.env[k]
+  for (const k of ['ACP_SIGNED_OUT', 'ACP_NO_HTTP', 'ACP_NO_STEER', 'ACP_NO_SIDE']) delete process.env[k]
 })
 
 function start(o: { mode?: PermissionMode; answer?: PermissionAnswer; session?: Session; background?: string } = {}) {
@@ -97,9 +97,23 @@ describe('a plan as a normal model', () => {
     await chat.send('and the docs')
     expect(session.asides).toMatchObject([{ text: 'and the docs' }])
     expect(await turn).toBe('done')
+    // Answered at once, beside the work, then taken up by it.
+    expect(events.some((e) => e.type === 'asides' && e.asides[0]?.reply === 'On it: and the docs')).toBe(true)
+    expect(session.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'user', 'assistant', 'assistant'])
+    expect(session.messages.at(-2)!.content).toBe('On it: and the docs')
+    expect(last(session)).toMatch(/^Taken up: and the docs \[The user wrote this while you were working, and you answered at once: "On it: and the docs"/)
+    expect(session.asides).toEqual([])
+  })
+
+  it('hands it over unanswered when the program holds one conversation at a time', async () => {
+    process.env.ACP_NO_SIDE = '1'
+    const { chat, session, events } = start()
+    const turn = chat.send('steady')
+    await expect.poll(() => events.some((e) => e.type === 'tool_start')).toBe(true)
+    await chat.send('and the docs')
+    expect(await turn).toBe('done')
     expect(session.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'user', 'assistant'])
     expect(last(session)).toBe('Taken up: and the docs')
-    expect(session.asides).toEqual([])
   })
 
   it('sends it next when the program takes nothing in mid-turn', async () => {

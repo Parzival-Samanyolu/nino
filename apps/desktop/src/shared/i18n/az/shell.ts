@@ -204,4 +204,8 @@ export default {
   'home.reportLess': 'Daha az göstər',
   'shell.quick.inProject': '{name} layihəsində yeni söhbət',
   'shell.auto.intro': 'Söhbətdə deyin, qurulsun. Nəticə əsas söhbətdə deyilir.',
+  'work.running': 'Arxa planda işləyir',
+  'work.steps': 'Addımlar',
+  'work.files': { one: '{count} fayl dəyişdi', other: '{count} fayl dəyişdi' },
+  'work.undone': 'Dəyişikliklər geri qaytarıldı',
 } satisfies Record<keyof typeof en, Message>

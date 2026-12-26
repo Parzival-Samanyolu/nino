@@ -27,7 +27,7 @@ export function boardOf(app: AppState): TaskBoard {
   const chats = [...app.projects.flatMap((p) => p.sessions.map((s) => ({ ...s, projectId: p.id }))), ...app.looseChats.map((s) => ({ ...s, projectId: undefined }))]
   // A bot's threads count only while they're busy: its page keeps the rest.
   const live = bots.filter((x) => app.runningSessions.includes(x.id) || app.awaitingSessions.includes(x.id))
-  return taskBoard({ chats: [...chats, ...live], running: app.runningSessions, awaiting: app.awaitingSessions, questions: app.questions.map((q) => q.sessionId), runs: app.automations.runs, now: Date.now() })
+  return taskBoard({ chats: [...chats, ...live, ...app.works.map((w) => ({ ...w, work: { chat: w.chat } }))], running: app.runningSessions, awaiting: app.awaitingSessions, questions: app.questions.map((q) => q.sessionId), runs: app.automations.runs, now: Date.now() })
 }
 
 const STATE: Record<TaskItem['state'], MessageKey> = {
@@ -62,7 +62,7 @@ export function TasksPage({ app, live, onDismiss, onState, onError, onSettings, 
     api.sessions.open(x.sessionId).then((s) => (onState(s), onChat()), onError)
   }
   const row = (x: TaskItem) => (
-    <li key={x.runId ?? x.sessionId}>
+    <li key={x.runId ?? x.workId ?? x.sessionId}>
       <button onClick={() => open(x)}>
         {x.state === 'working' && show ? <Nino size={30} mood="thinking" move={move} /> : <span className={`task-mark ${waits(x) ? 'needs' : ''}`}><AppIcon name={ICON[x.state]} size={16} /></span>}
         <span className="project-chat-text">

@@ -191,7 +191,7 @@ export function userAsked(messages: readonly ChatMessage[], clean = false): bool
   const at = messages.findLastIndex((m) => m.role === 'user' && !m.synthetic)
   const own = messages[at]
   if (own?.role !== 'user' || summary(own) || own.files?.length || own.images?.length) return false
-  const outside = (m: ChatMessage) => (m.role === 'tool' ? !OWN_TOOLS.has(m.name) : m.role === 'user' ? summary(m) || !!m.files?.length || !!m.images?.length || (!!m.synthetic && m.synthetic !== 'reminder' && m.synthetic !== 'review') : m.role === 'assistant' && (!!m.brief || !!m.auto))
+  const outside = (m: ChatMessage) => (m.role === 'tool' ? !OWN_TOOLS.has(m.name) : m.role === 'user' ? summary(m) || !!m.files?.length || !!m.images?.length || (!!m.synthetic && m.synthetic !== 'reminder' && m.synthetic !== 'review') : m.role === 'assistant' && (!!m.brief || !!m.auto || !!m.looked?.some((n) => !OWN_TOOLS.has(n))))
   if (messages.slice(at + 1).some(outside)) return false
   return asksForLater(own.content) || (clean && !messages.slice(0, at).some(outside))
 }

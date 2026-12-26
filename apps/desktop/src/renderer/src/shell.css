@@ -2205,9 +2205,6 @@ input[type='time'] {
   overflow: hidden;
   mask-image: linear-gradient(#000 70%, transparent);
 }
-.work-card > .link {
-  margin: 6px 0 0 42px;
-}
 .brief-mark {
   display: flex;
   align-items: center;
@@ -2526,4 +2523,127 @@ input[type='time'] {
   .auto-card > :is(.auto-words, footer) {
     padding-left: 16px;
   }
+}
+
+/* Jobs in the background of a chat: a row each over the message box, a line where one began. */
+.work-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: calc(var(--column) + var(--gutter) + 48px);
+  margin: 0 auto 10px;
+  padding: 0 24px;
+}
+.work-row {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+  animation: rise-in 0.24s var(--spring);
+}
+.work-row.asks {
+  border-color: var(--text);
+}
+.work-row > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding-right: 6px;
+}
+.work-head {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 14px;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.work-head > :is(svg, .dots) {
+  flex: none;
+}
+.work-head > b {
+  flex: 0 1 auto;
+  max-width: 45%;
+}
+.work-step-now {
+  flex: 1;
+  min-width: 0;
+}
+.work-clock {
+  font-variant-numeric: tabular-nums;
+}
+.work-stop {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+}
+.work-stop:hover {
+  color: var(--text);
+  background: var(--hover, var(--border));
+}
+.work-row > .approval {
+  padding: 4px 14px 14px;
+}
+.work-steps {
+  max-height: 260px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.work-told {
+  margin: 0 0 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.work-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.work-step > :not(.ellipsis) {
+  flex: none;
+}
+.work-tile .tool-head:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.work-card > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 8px 0 0 42px;
+}
+.work-card > footer:empty {
+  display: none;
+}
+.work-card .work-steps {
+  margin-top: 10px;
+  padding-inline: 0;
+}
+.work-step > .tool-glyph {
+  width: 20px;
+  display: inline-grid;
+  place-items: center;
 }

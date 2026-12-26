@@ -1,0 +1,16 @@
+import type { MessageKey } from '../../../shared/i18n/catalog'
+
+/** Tools whose names would mean nothing to most people, in plain words. */
+export const PLAIN_TOOLS: Record<string, MessageKey> = {
+  overview: 'chat.tool.overview',
+  read_chat: 'chat.tool.readChat',
+  start_work: 'chat.tool.startWork',
+  message_work: 'chat.tool.messageWork',
+  stop_work: 'chat.tool.stopWork',
+  mail_search: 'chat.tool.mailSearch',
+  mail_read: 'chat.tool.mailRead',
+  mail_draft: 'chat.tool.mailDraft',
+  set_automation: 'chat.tool.setAutomation',
+  list_automations: 'chat.tool.listAutomations',
+  remove_automation: 'chat.tool.removeAutomation',
+}

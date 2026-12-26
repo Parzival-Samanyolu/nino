@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { AgentEvent, PermissionRequest, TurnEndReason } from '../loop/agent.js'
-import type { Aside } from '../loop/aside.js'
+import { ASIDE_NOTE, ASIDE_TAIL, asideRequest, nothingLeft, type Aside } from '../loop/aside.js'
 import { mixtureTranscript } from '../moa/mixture.js'
 import type { PermissionAnswer, Permissions } from '../permissions/permissions.js'
 import { titleFrom, type Session } from '../sessions/store.js'
@@ -76,9 +76,14 @@ export interface AcpChatOptions {
   background?: () => string
   /** Nino's own tools for the program, once it says how it connects to servers. `names` are theirs, so they aren't asked about twice. */
   tools?: { names: () => string[]; server: (can: { http: boolean }) => Promise<AcpToolServer | null> }
+  /** Who answers here, for replies beside the work. */
+  name?: () => string
 }
 
 const START_MS = 30_000
+/** How long a reply beside the work may take to begin, and to end. A program that can't give one is not asked again. */
+const SIDE_FIRST_MS = 25_000
+const SIDE_MS = 120_000
 /** How much of what was said elsewhere (on another model) is handed over, in characters. */
 const HANDOVER = 80_000
 const markOf = (m: ChatMessage | undefined) => createHash('sha256').update(m ? `${m.role}:${m.content}` : '').digest('hex').slice(0, 16)
@@ -169,7 +174,15 @@ export class AcpChat {
   /** Index of the message that started the turn, for undo. */
   private turnAt = -1
   /** Messages sent into the running turn. The program takes them up between its steps. */
-  private steers: { prompt: Json[]; sent: Promise<{ r?: Json; e?: Error }> }[] = []
+  private steers: { prompt: Json[]; answered: boolean; sent: Promise<{ r?: Json; e?: Error }> }[] = []
+  /** Replies beside the running turn, one after another, from a second conversation in the program. */
+  private answering: Promise<void> = Promise.resolve()
+  private side: { id: string; hear: (delta: string) => void } | null = null
+  private sideOff = false
+  /** What the turn waits for you to allow. */
+  private asking: string | null = null
+  /** What Nino's own tools had to show, until the program reports their calls as done. */
+  private shown: { name: string; display: ToolDisplay }[] = []
   /** A name only its first line gave: the program may give a better one. */
   private firstTitle = ''
   /** How many messages of the chat the program is given with the next one, from this index on. */
@@ -208,6 +221,7 @@ export class AcpChat {
         exit: (code, detail) => {
           this.client = null
           this.remote = null
+          this.side = null
           this.fail(new Error(detail || `${this.o.program.name} ended${code == null ? '' : ` (code ${code})`}.`))
         },
       })
@@ -417,7 +431,10 @@ export class AcpChat {
       const prompt = [...this.along(this.turnAt), ...this.blocks(message, attach)]
       let r = this.stopped ? { stopReason: 'cancelled' } : await this.prompt(prompt)
       used.push(turnUsage(r))
-      for (let next = this.steers.shift(); next && !this.stopped; next = this.steers.shift()) {
+      for (;;) {
+        await this.answering
+        const next = this.stopped ? undefined : this.steers.shift()
+        if (!next) break
         const { r: answer, e } = await next.sent
         if (answer) {
           // Taken into the same turn, whose tokens its answer may report again.
@@ -426,8 +443,10 @@ export class AcpChat {
           r = answer
         } else if (this.client && !this.stopped && e) {
           // A program that takes nothing in mid-turn gets it as the next message.
+          this.flush()
           r = await this.prompt(next.prompt)
           used.push(turnUsage(r))
+          if (next.answered && nothingLeft(this.pendingText)) this.pendingText = ''
         }
       }
       const why = text(r.stopReason)
@@ -448,6 +467,7 @@ export class AcpChat {
     this.flush()
     this.joinAsides(true)
     this.steers = []
+    this.shown = []
     s.turn = { state: reason, at: Date.now() }
     this.handFrom = s.messages.length
     if (s.meta.acp && this.remote) Object.assign(s.meta.acp, { seen: s.messages.length, mark: markOf(s.messages.at(-1)) })
@@ -461,25 +481,89 @@ export class AcpChat {
     return this.client!.request('session/prompt', { sessionId: this.remote, prompt })
   }
 
+  /** Answers what you write during a turn at once, beside it, then hands it to the turn. */
   private steer(message: string, attach: { files?: FileAttachment[]; images?: ImageAttachment[] }): null {
-    const aside: Aside = { id: `${Date.now()}-${this.steers.length}`, text: message, ...(attach.files?.length && { files: attach.files }), ...(attach.images?.length && { images: attach.images }), state: 'later', reply: '' }
+    const aside: Aside = { id: randomUUID(), text: message, ...(attach.files?.length && { files: attach.files }), ...(attach.images?.length && { images: attach.images }), state: this.sideOff ? 'later' : 'answering', reply: '' }
     ;(this.session.asides ??= []).push(aside)
-    const prompt = this.blocks(message, attach)
-    this.steers.push({ prompt, sent: this.prompt(prompt).then((r) => ({ r }), (e: Error) => ({ e })) })
-    this.joinAsides()
-    this.o.onSave(this.session)
+    const show = () => this.o.onEvent({ type: 'asides', asides: structuredClone(this.session.asides ?? []) })
+    show()
+    this.answering = this.answering.then(async () => {
+      if (aside.state === 'answering') await this.answerBeside(aside, attach, show).catch(() => {})
+      aside.reply = aside.reply.trim()
+      aside.state = aside.reply ? 'answered' : 'later'
+      if (this.stopped || !this.client) return
+      const said = aside.reply ? [{ type: 'text', text: `[The user wrote this while you were working, and you answered at once: "${aside.reply}"\n${this.calls.size || this.pendingText ? ASIDE_NOTE : ASIDE_TAIL}]` }] : []
+      const prompt = [...this.blocks(message, attach), ...said]
+      this.steers.push({ prompt, answered: !!aside.reply, sent: this.prompt(prompt).then((r) => ({ r }), (e: Error) => ({ e })) })
+      this.joinAsides()
+      show()
+      this.o.onSave(this.session)
+    })
     return null
+  }
+
+  /** The reply, from a second conversation the program holds meanwhile. It may only read. */
+  private async answerBeside(aside: Aside, attach: { images?: ImageAttachment[] }, show: () => void): Promise<void> {
+    const client = this.client
+    if (!client || this.stopped) return
+    let first: () => void = () => {}
+    const begun = new Promise<void>((r) => (first = r))
+    const late = (ms: number) => new Promise<never>((_, no) => setTimeout(() => no(new Error('No reply beside the work.')), ms).unref?.())
+    const reply = async () => {
+      if (!this.side) {
+        const made = await client.request('session/new', { cwd: this.session.meta.cwd, mcpServers: [] }, START_MS)
+        this.side = { id: text(made.sessionId), hear: () => {} }
+        const set = async (o: AcpOption | undefined, value: string | undefined) => {
+          if (o && value) await client.request('session/set_config_option', { sessionId: this.side!.id, configId: o.id, value }, START_MS).catch(() => {})
+        }
+        await set(this.option('model'), this.option('model')?.value)
+        await set(this.option('mode'), this.option('mode')?.choices.find((c) => /plan/i.test(c.value))?.value)
+      }
+      this.side.hear = (delta) => {
+        first()
+        aside.reply += delta
+        show()
+      }
+      const scene = { name: this.o.name?.() ?? this.o.program.name, language: '', messages: this.session.messages, writing: this.pendingText, working: [...this.calls.values()].map((c) => this.subject(c)), approval: this.asking, todos: this.session.todos ?? [] }
+      const others = (this.session.asides ?? []).filter((x) => x !== aside && x.state !== 'later')
+      const { messages } = asideRequest(scene, aside.text, undefined, others, [], true)
+      const r = await client.request('session/prompt', { sessionId: this.side.id, prompt: this.blocks(messages.map((m) => m.content).join('\n\n'), { images: attach.images }) })
+      this.o.onUsage?.(this.session.meta.model.modelId, turnUsage(r))
+    }
+    const going = reply()
+    going.catch(() => {})
+    try {
+      await Promise.race([going, begun, late(SIDE_FIRST_MS)])
+      await Promise.race([going, late(SIDE_MS)])
+    } catch (e) {
+      if (this.side) client.notify('session/cancel', { sessionId: this.side.id })
+      if (!aside.reply.trim()) this.sideOff = true
+      throw e
+    } finally {
+      if (this.side) this.side.hear = () => {}
+    }
+  }
+
+  /** Something one of Nino's own tools has to show for a call the program made. */
+  showResult(name: string, display: ToolDisplay): void {
+    this.shown.push({ name, display })
   }
 
   /** Puts what you wrote during the turn into the history, once no tool call waits for its result. */
   private joinAsides(end = false) {
-    const asides = this.session.asides ?? []
+    const all = this.session.asides ?? []
+    // One still being answered joins once it is, and what came after it stays behind it.
+    const open = end ? -1 : all.findIndex((a) => a.state === 'answering')
+    const asides = open < 0 ? all : all.slice(0, open)
     if (asides.length && (end || !this.calls.size)) {
       this.flush()
-      this.session.asides = []
-      for (const a of asides) this.push({ role: 'user', content: a.text, aside: true, ...(a.files && { files: a.files }), ...(a.images && { images: a.images }) })
+      this.session.asides = open < 0 ? [] : all.slice(open)
+      for (const a of asides) {
+        this.push({ role: 'user', content: a.text, aside: true, ...(a.files && { files: a.files }), ...(a.images && { images: a.images }) })
+        if (a.reply.trim()) this.push({ role: 'assistant', content: a.reply.trim(), looked: ['reply beside the work'] })
+      }
     }
-    if (asides.length) this.o.onEvent({ type: 'asides', asides: structuredClone(this.session.asides ?? []) })
+    if (all.length) this.o.onEvent({ type: 'asides', asides: structuredClone(this.session.asides ?? []) })
   }
 
   /** Adds a message nobody wrote here (a report from background work, the morning brief). The program gets it with your next one. */
@@ -536,14 +620,19 @@ export class AcpChat {
     this.client?.dispose()
     this.client = null
     this.remote = null
+    this.side = null
     this.state = 'off'
   }
 
   // ---------------------------------------------------------------- what the program reports
 
   private update(params: Json) {
-    if (this.replaying || (this.remote && params.sessionId !== this.remote)) return
     const u = (params.update ?? {}) as Json
+    if (this.side && params.sessionId === this.side.id) {
+      if (u.sessionUpdate === 'agent_message_chunk') this.side.hear(text((u.content as Json | undefined)?.text))
+      return
+    }
+    if (this.replaying || (this.remote && params.sessionId !== this.remote)) return
     switch (u.sessionUpdate) {
       case 'agent_message_chunk':
         return this.chunk(u.content as Json, false)
@@ -689,6 +778,8 @@ export class AcpChat {
   }
 
   private display(c: Call): ToolDisplay | undefined {
+    const own = this.lent(c) ? this.shown.findIndex((x) => c.title.includes(x.name)) : -1
+    if (own >= 0) return this.shown.splice(own, 1)[0].display
     const d = c.content.find((x) => x.type === 'diff')
     return d && text(d.path) ? makeDiff(text(d.path), text(d.oldText), text(d.newText)) : undefined
   }
@@ -723,6 +814,7 @@ export class AcpChat {
       c.denied = true
       return choose(pick('reject_once', 'reject_always'))
     }
+    this.asking = `${name} ${this.subject(c)}`.slice(0, 300)
     const answer = await this.o.askPermission({
       callId: id,
       tool: name,
@@ -732,7 +824,7 @@ export class AcpChat {
       reason: verdict?.reason ?? '',
       suggestedRule: rules ? rules.suggestRule(tool, this.subject(c)) : (always?.name ?? ''),
       ...(!rules && { by: this.o.program.name }),
-    })
+    }).finally(() => (this.asking = null))
     if (this.stopped) return cancelled
     // Never more than was agreed to: "allow" falls back to nothing wider.
     // With Nino's rules, "always" is a rule of this chat; the program goes on asking and gets its answer from that.

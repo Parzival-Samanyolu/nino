@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ChatArchive } from '../src/home/archive.js'
-import { homeTools, workMessage, type HomeHost } from '../src/home/tools.js'
+import { homeTools, workMessage, workTools, type HomeHost } from '../src/home/tools.js'
 import { newSession } from '../src/sessions/store.js'
 import type { ToolContext } from '../src/tools/types.js'
 
@@ -26,6 +26,7 @@ function host(over: Partial<HomeHost> = {}): HomeHost & { started: unknown[]; to
     load: (id) => (id === chat.meta.id ? chat : null),
     automations: () => [{ name: 'Morning brief', enabled: true, next: 0 }],
     mail: () => ['me@example.com'],
+    works: () => [{ id: 'w1', title: 'Build', running: true }],
     start: async (w) => (started.push(w), 'new-id'),
     message: async (id, t) => void told.push([id, t]),
     stop: () => false,
@@ -49,13 +50,28 @@ describe('the main chat', () => {
     expect((await run(h, 'read_chat', { id: 'x' })).isError).toBe(true)
   })
 
-  it('hands work to a chat of its own, in the project you name', async () => {
+  it('starts work in the background, in the project you name', async () => {
     const h = host()
     expect((await run(h, 'start_work', { title: 'Tests', instructions: 'Run them', project: 'shop' })).content).toContain('new-id')
     expect(h.started).toEqual([{ title: 'Tests', instructions: 'Run them', projectId: 'p-1' }])
     await expect(run(h, 'start_work', { title: 'Tests', instructions: 'Run them', project: 'nope' })).rejects.toThrow('Projects: Shop')
     expect((await run(h, 'message_work', { id: 'nope', message: 'hi' })).isError).toBe(true)
     expect(h.told).toEqual([])
+  })
+
+  it('any chat may start work of its own, but not in another project or chat', async () => {
+    const h = host()
+    const tools = workTools(h)
+    const go = (name: string, input: unknown) => {
+      const t = tools.find((x) => x.name === name)!
+      return t.execute(t.parse(input), ctx)
+    }
+    expect(tools.map((t) => t.name)).toEqual(['start_work', 'message_work', 'stop_work'])
+    expect((await go('start_work', { title: 'Tests', instructions: 'Run them', project: 'shop' })).display).toEqual({ kind: 'work', id: 'new-id', title: 'Tests' })
+    expect(h.started).toEqual([{ title: 'Tests', instructions: 'Run them' }])
+    expect((await go('message_work', { id: 'w1', message: 'and lint' })).content).toBe('Sent.')
+    expect((await go('message_work', { id: h.chats()[0].id, message: 'hi' })).isError).toBe(true)
+    expect((await go('stop_work', { id: h.chats()[0].id })).isError).toBe(true)
   })
 
   it('works in the main chat only, and not for its helpers', async () => {

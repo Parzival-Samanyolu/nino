@@ -66,6 +66,9 @@ import {
   acpProgram,
   ChatArchive,
   HOME_PROMPT,
+  WORK_PROMPT,
+  workTools,
+  type WorkHost,
   homeTools,
   LENT_TOOLS,
   ToolLender,
@@ -200,7 +203,7 @@ import {
   computeStats,
 } from '@harness/core'
 import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@harness/core/synapse'
-import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView } from '../shared/ipc'
+import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView, WorkSteps, WorkView } from '../shared/ipc'
 import { LocalModels } from './local-models'
 import type { QuickState } from '../shared/quick'
 import { AppError, appName, mainLanguage, systemLanguages, tm } from './i18n'
@@ -255,6 +258,10 @@ export interface BackgroundNotice {
 }
 
 const DAY_MS = 86_400_000
+/** Background jobs one chat may have at a time. */
+const MAX_WORKS = 8
+/** A job in the background of another chat (`fromMain`: from before they belonged to it). */
+const isWork = (meta: SessionMeta): boolean => !!meta.work || !!meta.fromMain
 
 const BOT_IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' }
 const MAX_AVATAR_BYTES = 1_000_000
@@ -337,8 +344,8 @@ export class AppController {
   private readonly mainArchive: ChatArchive
   /** The main chat said something while another chat was on screen. */
   private unreadMain = false
-  /** Chats whose turn the main chat started; their end is reported there. */
-  private readonly mainWork = new Set<string>()
+  /** Chats whose turn another chat started, and that chat; their end is reported there. */
+  private readonly reportTo = new Map<string, string>()
   /** Chats whose last message couldn't go out because the computer was offline. */
   private readonly offline = new Set<string>()
   private offlineTimer: NodeJS.Timeout | null = null
@@ -1083,7 +1090,7 @@ export class AppController {
   private automationHost(id: string): AutomationHost {
     const chat = () => {
       const s = this.talkOf(id)?.session
-      return s && !this.removed.has(id) && this.isLocalPrimaryChat(s.meta) && !s.meta.fromMain ? s : undefined
+      return s && !this.removed.has(id) && this.isLocalPrimaryChat(s.meta) && !isWork(s.meta) ? s : undefined
     }
     return {
       allowed: () => !!chat(),
@@ -1115,7 +1122,7 @@ export class AppController {
   /** `base` plus the tools for the app's settings and automations when `session` is a chat that may have them. */
   private withSettingsTools(session: SessionMeta, base: Tool[], schedule = false): Tool[] {
     if (schedule || !this.isLocalPrimaryChat(session)) return base
-    const own = [...settingsTools(this.settingsHost(session.id)), ...(session.fromMain ? [] : automationTools(this.automationHost(session.id))), ...(session.main ? homeTools(this.homeHost(session.id)) : [])]
+    const own = [...settingsTools(this.settingsHost(session.id)), ...(isWork(session) ? [] : [...automationTools(this.automationHost(session.id)), ...(session.main ? homeTools(this.homeHost(session.id)) : workTools(this.workHost(session.id)))])]
     return [...base.filter((t) => !own.some((o) => o.name === t.name)), ...own]
   }
 
@@ -1361,7 +1368,7 @@ export class AppController {
 
   private board() {
     const running = this.talks().filter((t) => t.running).map((t) => t.session.meta.id)
-    return taskBoard({ chats: this.plainChats().map((m) => ({ ...m, projectId: this.projectOf(m)?.id })), running, awaiting: [...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId), questions: [...this.questions.values()].map((x) => x.sessionId), runs: this.automations.runs.list(), now: Date.now() })
+    return taskBoard({ chats: [...this.plainChats(), ...this.workMetas()].map((m) => ({ ...m, projectId: this.projectOf(m)?.id })), running, awaiting: [...this.pending.values(), ...this.questions.values()].map((p) => p.sessionId), questions: [...this.questions.values()].map((x) => x.sessionId), runs: this.automations.runs.list(), now: Date.now() })
   }
 
   /** What's on the Tasks page, for the morning brief's prompt. */
@@ -1932,7 +1939,7 @@ export class AppController {
 
   /** Every chat that shows in the sidebar's lists: no bot chats, no group chats, not the main chat. Newest first. */
   private plainChats(): SessionMeta[] {
-    return this.sessionMetas().filter((m) => !this.inBotsTab(m) && !m.lobbyId && !m.main && !m.brief && !m.auto)
+    return this.sessionMetas().filter((m) => !this.inBotsTab(m) && !m.lobbyId && !m.main && !m.brief && !m.auto && !m.work)
   }
 
   /** The saved chats of the project `meta` is in (for a chat with no project: the ones in its folder). */
@@ -2207,7 +2214,7 @@ export class AppController {
         return automations.notesFor(schedule)
       },
       cancelAsks: () => this.cancelPending(id),
-      ...(session.meta.main && { extraPrompt: () => HOME_PROMPT, onArchive: (m) => this.mainArchive.add(m) }),
+      ...(session.meta.main ? { extraPrompt: () => HOME_PROMPT, onArchive: (m) => this.mainArchive.add(m) } : !schedule && this.isLocalPrimaryChat(session.meta) && !isWork(session.meta) ? { extraPrompt: () => WORK_PROMPT } : {}),
       onSave: (s) => this.saveChat(s),
       onEvent: (event) => this.onAgentEvent(id, event),
       askPermission: (request) => this.askPermission(session, request),
@@ -2217,7 +2224,7 @@ export class AppController {
           ? Promise.resolve('Nobody is watching this automation run, so there is no answer. Decide yourself, carry on, and say in your final reply what you chose.')
           : new Promise<string>((resolve) => {
               this.questions.set(`${id}:${request.callId}`, { sessionId: id, request, resolve })
-              if (!this.watched(id)) this.notify({ sessionId: id, kind: 'question', title: this.titleOf(session.meta), body: tm('main.notify.question', { question: request.question }) })
+              if (!this.watched(this.shownIn(session.meta))) this.notify({ sessionId: this.shownIn(session.meta), kind: 'question', title: this.titleOf(session.meta), body: tm('main.notify.question', { question: request.question }) })
               this.gatewayAttention(session.meta, `a question: ${request.question}`)
               this.pushState()
             }),
@@ -2234,7 +2241,7 @@ export class AppController {
       this.pending.set(`${id}:${request.callId}`, { sessionId: id, resolve })
       this.count('feature.approval', { outcome: 'asked' })
       this.send({ type: 'permission', sessionId: id, request })
-      if (!this.watched(id)) this.notify({ sessionId: id, kind: 'approval', title: this.titleOf(session.meta), body: tm('main.notify.approval', { tool: request.tool, subject: request.subject ?? '' }).trim() })
+      if (!this.watched(this.shownIn(session.meta))) this.notify({ sessionId: this.shownIn(session.meta), kind: 'approval', title: this.titleOf(session.meta), body: tm('main.notify.approval', { tool: request.tool, subject: request.subject ?? '' }).trim() })
       this.gatewayAttention(session.meta, `${request.tool} ${request.subject}`)
       this.pushState()
     })
@@ -2263,7 +2270,7 @@ export class AppController {
 
   /** The chat waits for you to approve something or answer. */
   awaiting(sessionId: string): boolean {
-    for (const p of [...this.pending.values(), ...this.questions.values()]) if (p.sessionId === sessionId) return true
+    for (const p of [...this.pending.values(), ...this.questions.values()]) if (p.sessionId === sessionId || this.talkOf(p.sessionId)?.session.meta.work?.chat === sessionId) return true
     return false
   }
 
@@ -2353,11 +2360,15 @@ export class AppController {
       const next = this.nextModel.get(sessionId)
       if (next) this.whenIdle(sessionId, () => this.nextModel.delete(sessionId) && this.switchModel(sessionId, next))
       if (sessionId === this.mainId && !this.watched(sessionId)) this.unreadMain = true
-      const forMain = this.mainWork.delete(sessionId)
-      if (forMain) void this.reportWork(sessionId, event.reason)
+      // Work cut off by the network goes on once it's back, and reports then.
+      const teller = this.offline.has(sessionId) ? undefined : this.reportTo.get(sessionId)
+      if (teller) {
+        this.reportTo.delete(sessionId)
+        void this.reportWork(sessionId, teller, event.reason)
+      }
       // Automation runs tell you about themselves once they end (or not), as each automation says.
       const automationRun = !!this.automations.runs.bySession(sessionId)?.automationId
-      if (!this.watched(sessionId) && !automationRun && !forMain) {
+      if (!this.watched(sessionId) && !automationRun && !this.reportTo.has(sessionId) && !teller) {
         const session = this.talkOf(sessionId)?.session
         const body = tm(({ done: 'main.notify.done', error: 'main.notify.error', aborted: 'main.notify.aborted', max_steps: 'main.notify.maxSteps', budget: 'main.notify.budget', repeating: 'main.notify.repeating' } as const)[event.reason])
         const kind = event.reason === 'done' ? 'finished' : 'failed'
@@ -2395,6 +2406,8 @@ export class AppController {
     const session = this.talkOf(id)?.session ?? this.store.load(id)
     if (!session) throw new AppError('main.error.chatNotFound')
     if (session.meta.lobbyId) return this.showLobby(id, session)
+    // Background work shows in the chat it belongs to.
+    if (session.meta.work) return this.openSession(session.meta.work.chat)
     this.activate(session)
     if (session.meta.main) this.unreadMain = false
     // A chat in another folder switches folders (and that folder's extensions).
@@ -2516,8 +2529,10 @@ export class AppController {
     if (this.index?.get(id)?.main || id === this.mainId) throw new AppError('main.error.chatNotFound')
     const model = this.plainModel()
     const projectId = this.currentProject()?.id
-    this.discard(id)
-    this.store.delete(id)
+    for (const w of [id, ...this.workMetas(id).map((m) => m.id)]) {
+      this.discard(w)
+      this.store.delete(w)
+    }
     if (this.activeId === id) {
       this.activeId = null
       if (this.workspace) this.activate(newSession(this.workspace, model, { projectId }))
@@ -3050,9 +3065,13 @@ export class AppController {
 
   /** Something that arrives there by itself: a report, the morning brief. */
   private async addToMain(message: ChatMessage) {
-    const talk = await this.mainTalk()
+    await this.addTo(this.mainSession().meta.id, message)
+  }
+
+  private async addTo(chat: string, message: ChatMessage) {
+    const talk = await (chat === this.mainId ? this.mainTalk() : this.openQuietly(chat))
     talk.add(message)
-    if (!this.watched(talk.session.meta.id)) this.unreadMain = true
+    if (chat === this.mainId && !this.watched(chat)) this.unreadMain = true
     this.pushState()
   }
 
@@ -3079,8 +3098,95 @@ export class AppController {
     return this.mainArchive.page(Math.max(0, Math.floor(Number(skip)) || 0))
   }
 
+  // ---------- work in the background of a chat ----------
+
+  /** The jobs of one chat, or of all, newest first. */
+  private workMetas(chat?: string): SessionMeta[] {
+    const saved = this.sessionMetas()
+    const ids = new Set(saved.map((m) => m.id))
+    const fresh = this.talks().map((x) => x.session.meta).filter((m) => m.work && !ids.has(m.id) && !this.removed.has(m.id))
+    return [...fresh, ...saved].filter((m) => m.work && (!chat || m.work.chat === chat))
+  }
+
+  /** The chat on screen that shows this one: itself, or for background work the chat it belongs to. */
+  private shownIn(meta: SessionMeta): string {
+    return meta.work?.chat ?? meta.id
+  }
+
+  private works(): WorkView[] {
+    return this.workMetas()
+      .filter((m) => m.work!.chat === this.activeId || Date.now() - m.updatedAt < 7 * DAY_MS)
+      .map((m) => ({
+        id: m.id,
+        chat: m.work!.chat,
+        title: m.title,
+        projectId: this.projectOf(m)?.id,
+        startedAt: this.talkOf(m.id)?.session.turn?.at ?? m.createdAt,
+        updatedAt: m.updatedAt,
+        ended: m.ended,
+        ...(m.work!.undone && { undone: true }),
+      }))
+  }
+
+  private workHost(id: string): WorkHost {
+    return {
+      allowed: () => !!this.talkOf(id) && !this.removed.has(id),
+      works: () => this.workMetas(id).map((m) => ({ id: m.id, title: m.title, running: !!this.talkOf(m.id)?.running })),
+      start: (work) => this.startWork(id, work),
+      message: async (work, text) => {
+        const talk = this.readyTalk(await this.openQuietly(work))
+        this.reportTo.set(work, id)
+        if (talk instanceof Agent && talk.running) talk.interject(text)
+        else void this.runOn(talk, text).catch((e: Error) => this.reportTo.delete(work) && void this.reportWork(work, id, 'error', e.message))
+      },
+      stop: (work) => this.stopWork(work),
+    }
+  }
+
+  /** Stops one job. The chat it belongs to goes on. */
+  private stopWork(id: string): boolean {
+    const talk = this.talkOf(id)
+    this.offline.delete(id)
+    if (!talk?.running) return false
+    this.cancelPending(id)
+    talk.stop()
+    return true
+  }
+
+  endWork(id: string): AppState {
+    if (this.index?.get(id)?.work || this.talkOf(id)?.session.meta.work) this.stopWork(id)
+    return this.state()
+  }
+
+  /** What a job did so far, for its card. */
+  readWork(id: string): WorkSteps | null {
+    const s = this.talkOf(id)?.session ?? this.store.load(id)
+    if (!s?.meta.work) return null
+    return { messages: s.messages, displays: s.displays ?? {}, denied: s.denied ?? [], checkpoints: s.checkpoints ?? [], cwd: s.meta.cwd }
+  }
+
+  /** Puts back every file a job changed, and tells its chat. */
+  async undoWork(id: string): Promise<AppState> {
+    const talk = await this.openQuietly(id)
+    const { meta } = talk.session
+    if (!meta.work) throw new AppError('main.error.nothingToUndo')
+    if (talk.running) throw new AppError('main.error.undoWhileRunning')
+    const turns = (talk.session.checkpoints ?? []).filter((c) => Object.keys(c.files).length).sort((a, b) => b.at - a.at)
+    if (!turns.length) throw new AppError('main.error.nothingToUndo')
+    const files = new Set(turns.flatMap((c) => talk.revert(c.at)))
+    meta.work.undone = true
+    this.saveChat(talk.session)
+    const chat = (await this.openQuietly(meta.work.chat).catch(() => null))?.session
+    if (chat) {
+      chat.pendingNote = [chat.pendingNote, `The user reverted the changes that the background job "${meta.title}" made: ${[...files].join(', ')}.`].filter(Boolean).join('\n')
+      this.saveChat(chat)
+    }
+    return this.state()
+  }
+
   private homeHost(id: string): HomeHost {
     return {
+      ...this.workHost(id),
       allowed: () => id === this.mainId,
       projects: () => this.settings.projects.filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, description: p.description, folder: p.folder })),
       board: () => this.board(),
@@ -3091,56 +3197,48 @@ export class AppController {
         return this.settings.schedules.map((x) => ({ name: x.name, enabled: x.enabled, next: next.get(x.id) ?? null }))
       },
       mail: () => this.automations.accounts().map((a) => `${a.name} (${a.address})`),
-      start: (work) => this.startWork(work),
-      message: async (chat, text) => {
-        const talk = this.readyTalk(await this.openQuietly(chat))
-        this.mainWork.add(chat)
-        const failed = (e: Error) => this.mainWork.delete(chat) && void this.reportWork(chat, 'error', e.message)
-        if (talk instanceof Agent && talk.running) talk.interject(text)
-        else void this.runOn(talk, text).catch(failed)
-      },
-      stop: (chat) => {
-        const talk = this.talkOf(chat)
-        if (!talk?.running) return false
-        this.cancelPending(chat)
-        talk.stop()
-        return true
-      },
     }
   }
 
-  /** Work handed over by the main chat: a chat of its own, in the background, on the main chat's model. */
-  private async startWork({ title, instructions, projectId }: { title: string; instructions: string; projectId: string | null }): Promise<string> {
+  /** Work in the background of `chat`, on its model. From the main chat it may run in a project; otherwise it runs where the chat does. */
+  private async startWork(chat: string, { title, instructions, projectId }: { title: string; instructions: string; projectId?: string | null }): Promise<string> {
+    const from = this.talkOf(chat)?.session.meta
+    if (!from) throw new AppError('main.error.chatNotFound')
+    if (this.workMetas(chat).filter((m) => this.talkOf(m.id)?.running).length >= MAX_WORKS) throw new Error(`${MAX_WORKS} jobs of this chat are running already. Wait until one ends.`)
     const project = projectId ? this.getProject(projectId) : undefined
-    const cwd = project ? this.workDir(project) : looseChatsDir(this.dataDir)
-    if (!project) fs.mkdirSync(cwd, { recursive: true })
+    const cwd = projectId === undefined ? from.cwd : project ? this.workDir(project) : this.looseDir()
     const own = await this.toolsFor(cwd.normalize('NFC'))
-    const session = newSession(cwd.normalize('NFC'), this.mainSession().meta.model, { projectId: project?.id })
+    const session = newSession(cwd.normalize('NFC'), from.model, { projectId: projectId === undefined ? from.projectId : project?.id })
     session.meta.title = title
-    session.meta.fromMain = true
+    session.meta.work = { chat }
     const { id } = session.meta
     const talk = this.open(session, own)
-    this.mainWork.add(id)
-    void this.runOn(talk, instructions).catch((e: Error) => this.mainWork.delete(id) && void this.reportWork(id, 'error', e.message))
+    const by = this.runningOf(chat)?.permissions
+    const rules = this.runningOf(id)?.permissions
+    if (by && rules) (rules.setMode(by.mode), by.afk && rules.setAfk(true))
+    this.reportTo.set(id, chat)
+    void this.runOn(talk, instructions).catch((e: Error) => this.reportTo.delete(id) && void this.reportWork(id, chat, 'error', e.message))
     this.prune()
     this.pushState()
     return id
   }
 
-  /** Tells the main chat how work it started ended. No model is asked; it reads the report with your next message. */
-  private async reportWork(id: string, reason: TurnEndReason, why?: string) {
+  /** Tells a chat how work it started ended. No model is asked; it reads the report with your next message. */
+  private async reportWork(id: string, chat: string, reason: TurnEndReason, why?: string) {
     try {
       const session = this.talkOf(id)?.session ?? this.store.load(id)
-      if (!session) return
+      if (!session || this.removed.has(chat)) return
       const last = [...session.messages].reverse().find((m) => m.role === 'assistant' && m.content.trim())?.content.trim() ?? ''
       const stopped = tm(({ done: 'main.notify.done', error: 'main.notify.error', aborted: 'main.notify.aborted', max_steps: 'main.notify.maxSteps', budget: 'main.notify.budget', repeating: 'main.notify.repeating' } as const)[reason])
       const ok = reason === 'done'
       const report = (ok ? last : [why ?? stopped, last].filter(Boolean).join('\n\n')).slice(0, 8000)
-      const { title } = session.meta
-      await this.addToMain(workMessage({ sessionId: id, title, ok, report }))
-      if (!this.watched(this.mainId!)) this.notify({ sessionId: this.mainId!, kind: ok ? 'finished' : 'failed', title, body: (ok && chatPreview(session.messages, 160)) || stopped })
+      const { title, work } = session.meta
+      const files = work ? new Set((session.checkpoints ?? []).flatMap((c) => Object.keys(c.files))).size : 0
+      await this.addTo(chat, workMessage({ sessionId: id, title, ok, report, ...(files && { files }), ...(reason === 'aborted' && { stopped: true }) }))
+      // You stopped it yourself: nothing to tell.
+      if (!this.watched(chat) && reason !== 'aborted') this.notify({ sessionId: chat, kind: ok ? 'finished' : 'failed', title, body: (ok && chatPreview(session.messages, 160)) || stopped })
     } catch (e) {
-      log.warn('agent', `A report did not reach the main chat: ${(e as Error).message}`)
+      log.warn('agent', `A report did not reach its chat: ${(e as Error).message}`)
     }
   }
 
@@ -3655,6 +3753,7 @@ export class AppController {
       afkPhrase: AFK_PHRASE,
       sandbox: sandboxSupport(),
       running: (this.talkOf(this.activeId) ?? this.lobby)?.running ?? false,
+      works: this.works(),
       runningSessions: [...this.talks().filter((t) => t.running).map((t) => t.session.meta.id), ...[...this.lobbies.entries()].filter(([, l]) => l.running).map(([id]) => id)],
       external: this.external?.view() ?? null,
       quickEntryTaken: this.quickEntryTaken,

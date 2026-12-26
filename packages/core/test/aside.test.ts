@@ -27,7 +27,7 @@ class Two implements Provider {
     return [{ id: 'm', name: 'M', providerId: 'mock', contextLength: this.o.context ?? 100_000, free: false, supportsTools: true }]
   }
   async *chat(req: ChatRequest): AsyncIterable<StreamEvent> {
-    const aside = req.tools?.length === 1 && req.tools[0].name === 'interrupt'
+    const aside = req.tools?.[0]?.name === 'interrupt'
     ;(aside ? this.side : this.main).push(structuredClone({ ...req, signal: undefined }))
     const next = (aside ? this.o.side : this.o.main)?.shift()
     if (!next) throw new Error('script exhausted')
@@ -130,6 +130,24 @@ describe('Writing while it works', () => {
     expect(provider.side[0].messages[1].content).toContain('Waiting for the user to allow: bash echo hi')
     allow({ type: 'allow' })
     expect(await turn).toBe('done')
+  })
+
+  it('looks things up for a question meanwhile, but changes nothing', async () => {
+    const { agent, provider, until, events } = await setup({
+      main: [[call('1', 'bash', { command: 'sleep 0.8' })], [say('All done.')]],
+      side: [[say('Let me look.'), call('a', 'glob', { pattern: '*.nothing' }), call('b', 'write_file', { path: 'x.txt', content: 'x' })], [say('There are none.')]],
+    })
+    const turn = agent.send('build it')
+    await until(() => events.some((e) => e.type === 'tool_start'))
+    agent.interject('any .nothing files here?')
+    await until(() => agent.session.asides?.[0]?.state === 'answered')
+    expect(agent.session.asides![0]).toMatchObject({ reply: 'Let me look.\n\nThere are none.', looked: ['glob'] })
+    const second = provider.side[1].messages.slice(-2)
+    expect(second.map((m) => m.role)).toEqual(['tool', 'tool'])
+    expect(second[1].content).toContain("can't be used here")
+    expect(provider.side[0].tools!.some((x) => x.name === 'bash' || x.name === 'write_file')).toBe(false)
+    expect(await turn).toBe('done')
+    expect(agent.session.messages.find((m) => m.role === 'assistant' && m.looked)).toMatchObject({ looked: ['glob'] })
   })
 
   it('leaves the answer to the next step when none could be made at once', async () => {

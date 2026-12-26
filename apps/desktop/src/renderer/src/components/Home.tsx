@@ -96,14 +96,14 @@ export function HomeStrip({ app, onState, onError }: Acts) {
   return (
     <div className="home-strip" role="group" aria-label={t('home.strip')}>
       {needs.map((x) => (
-        <button key={x.sessionId} className="chip needs" title={x.title} onClick={() => open(x.sessionId)}>
+        <button key={x.workId ?? x.sessionId} className="chip needs" title={x.title} onClick={() => open(x.sessionId)}>
           <AppIcon name={x.state === 'review' ? 'mail' : x.state === 'question' ? 'chats' : 'shield'} size={15} />
           <span className="ellipsis">{x.title}</span>
           <b>{t('home.waits')}</b>
         </button>
       ))}
       {busy.map((x) => (
-        <button key={x.sessionId} className="chip" title={x.title} onClick={() => open(x.sessionId)}>
+        <button key={x.workId ?? x.sessionId} className="chip" title={x.title} onClick={() => open(x.sessionId)}>
           <span className="dots" aria-hidden>
             <i />
             <i />
@@ -114,43 +114,6 @@ export function HomeStrip({ app, onState, onError }: Acts) {
       ))}
       {more > 0 && <span className="muted small">+{more}</span>}
     </div>
-  )
-}
-
-type Work = NonNullable<Extract<ChatMessage, { role: 'user' }>['work']>
-
-/** Work that ended in a chat of its own: what came out, and the way there. */
-export function WorkCard({ work, fresh, chats, onState, onError }: { work: Work; fresh: boolean; /** The chat still exists. */ chats: boolean } & Omit<Acts, 'app'>) {
-  const { t } = useT()
-  const long = work.report.length > 600
-  const [all, setAll] = useState(false)
-  return (
-    <section className={`work-card ${fresh ? 'fresh' : ''} ${work.ok ? '' : 'failed'}`} aria-label={work.title}>
-      <header>
-        <span className={`task-mark ${work.ok ? '' : 'needs'}`}>
-          <AppIcon name={work.ok ? 'check' : 'close'} size={16} />
-        </span>
-        <b className="ellipsis" title={work.title}>
-          {work.title}
-        </b>
-        <span className="muted small">{t(work.ok ? 'common.done' : 'shell.tasks.failed')}</span>
-        {chats && (
-          <button className="btn" onClick={() => void api.sessions.open(work.sessionId).then(onState, onError)}>
-            {t('common.open')}
-          </button>
-        )}
-      </header>
-      {work.report.trim() && (
-        <div className={`work-report ${long && !all ? 'cut' : ''}`}>
-          <Markdown text={work.report} />
-        </div>
-      )}
-      {long && (
-        <button className="link small" onClick={() => setAll(!all)}>
-          {t(all ? 'home.reportLess' : 'home.reportMore')}
-        </button>
-      )}
-    </section>
   )
 }
 

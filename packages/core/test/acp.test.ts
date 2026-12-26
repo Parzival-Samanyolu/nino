@@ -77,7 +77,8 @@ describe('a chat run by another program (ACP)', () => {
     await new Promise((r) => setTimeout(r, 100))
     await chat.send('one more thing')
     await busy
-    expect(used).toEqual([turn, turn])
+    // The reply beside the work is counted too.
+    expect(used).toEqual([turn, ['gemini-3-pro', { promptTokens: 100, completionTokens: 10 }], turn])
   })
 
   it('counts as running from its first event until its last', async () => {

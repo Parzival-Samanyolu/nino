@@ -204,4 +204,8 @@ export default {
   'home.reportLess': 'Show less',
   'shell.quick.inProject': 'New chat in {name}',
   'shell.auto.intro': 'Say it in a chat and it’s set. What comes out is told in the main chat.',
+  'work.running': 'Running in the background',
+  'work.steps': 'Steps',
+  'work.files': { one: '{count} file changed', other: '{count} files changed' },
+  'work.undone': 'Changes undone',
 } as const satisfies Record<string, Message>

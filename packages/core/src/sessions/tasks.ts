@@ -10,6 +10,8 @@ export interface TaskItem {
   sessionId: string
   /** Set when an automation started it. */
   runId?: string
+  /** Set for a job in the background of the chat to open. */
+  workId?: string
   title: string
   projectId?: string
   state: TaskState
@@ -27,7 +29,7 @@ export interface TaskBoard {
 
 export interface TaskSources {
   /** Saved chats, each with its project. */
-  chats: (Pick<SessionMeta, 'id' | 'title' | 'updatedAt' | 'ended'> & { projectId?: string })[]
+  chats: (Pick<SessionMeta, 'id' | 'title' | 'updatedAt' | 'ended' | 'work'> & { projectId?: string })[]
   /** Chats with a turn in progress, waiting for an answer, and of those the ones that asked a question. */
   running: readonly string[]
   awaiting: readonly string[]
@@ -58,7 +60,7 @@ export function taskBoard({ chats, running, awaiting, questions, runs, now }: Ta
   for (const c of chats) {
     if (seen.has(c.id) || runOf.has(c.id)) continue
     const state = busy(c.id) ?? (!c.ended || c.ended === 'done' ? 'done' : c.ended === 'aborted' ? 'stopped' : 'failed')
-    all.push({ sessionId: c.id, title: c.title, projectId: c.projectId, state, at: c.updatedAt })
+    all.push({ sessionId: c.work?.chat ?? c.id, ...(c.work && { workId: c.id }), title: c.title, projectId: c.projectId, state, at: c.updatedAt })
   }
   all.sort((a, b) => b.at - a.at)
   const needs: readonly TaskState[] = ['approval', 'question', 'review']

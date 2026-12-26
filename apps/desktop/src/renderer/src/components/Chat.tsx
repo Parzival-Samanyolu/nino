@@ -21,7 +21,9 @@ import { quickReplies } from '@harness/core/replies'
 import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
 import type { MessageKey } from '../../../shared/i18n/catalog'
-import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello, WorkCard } from './Home'
+import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello } from './Home'
+import { WorkCard, WorkTile } from './Works'
+import { PLAIN_TOOLS } from '../lib/tool-names'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
 import { speakerFor, type SpeakAs } from '../lib/speech'
@@ -273,7 +275,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
           if (m.role === 'user' && m.synthetic === 'work' && m.work) {
             const { work } = m
             const there = [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].some((s) => s.id === work.sessionId)
-            return <WorkCard key={i} work={work} fresh={i >= oldCount} chats={there} onState={onState} onError={onError} />
+            return <WorkCard key={i} work={work} fresh={i >= oldCount} chat={there} onState={onState} onError={onError} />
           }
           if (m.role === 'user')
             return [
@@ -797,21 +799,6 @@ function Thinking({ tools, status }: { tools: Record<string, ToolLive>; status?:
 /** Whether helpers' faces show on their cards (Settings, Appearance). */
 type Faces = 'off' | 'still' | 'move'
 
-/** Steps that aren't about code or files, named in words. */
-const PLAIN_TOOLS: Record<string, MessageKey> = {
-  overview: 'chat.tool.overview',
-  read_chat: 'chat.tool.readChat',
-  start_work: 'chat.tool.startWork',
-  message_work: 'chat.tool.messageWork',
-  stop_work: 'chat.tool.stopWork',
-  mail_search: 'chat.tool.mailSearch',
-  mail_read: 'chat.tool.mailRead',
-  mail_draft: 'chat.tool.mailDraft',
-  set_automation: 'chat.tool.setAutomation',
-  list_automations: 'chat.tool.listAutomations',
-  remove_automation: 'chat.tool.removeAutomation',
-}
-
 type ToolState = 'awaiting' | 'denied' | 'running' | 'error' | 'ok'
 
 /**
@@ -882,6 +869,7 @@ const ToolCard = memo(function ToolCard(props: {
 
   if (call.name === 'todo_write') return null
   if (display?.kind === 'automation' && result) return <AutomationCard id={display.id} name={display.name} change={display.change} />
+  if (display?.kind === 'work' && result) return <WorkTile id={display.id} title={display.title} />
   if (call.name === 'ask_user') return <AskUserCard input={input} result={result} question={question} />
 
   return (

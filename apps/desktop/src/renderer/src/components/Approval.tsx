@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PermissionAnswer, PermissionRequest } from '../../../shared/ipc'
 import { useT } from '../lib/i18n'
 import { AutomationPreview } from './AutomationCard'
+import { focusQuietly } from '../lib/focus'
 import { rich } from '../lib/rich'
 
 /** Reasons that only repeat what the title says; the others (outside the folder, can't be undone) show. */
@@ -13,13 +14,15 @@ interface Props {
   /** Who asks: Nino, a helper of hers, or the bot whose chat this is. */
   who: string
   onAnswer: (a: PermissionAnswer) => void
+  /** Leaves the keyboard where it is: something beside the chat asks. */
+  keepFocus?: boolean
 }
 
 /**
  * Inline approval, shown inside the tool card it's about so the chat and diff stay visible.
  * Keys: Enter allows once, Shift+Enter allows for the session, Esc denies (handled in App).
  */
-export function Approval({ request, who, onAnswer }: Props) {
+export function Approval({ request, who, onAnswer, keepFocus }: Props) {
   const { t } = useT()
   const [note, setNote] = useState('')
   const [noting, setNoting] = useState(false)
@@ -28,7 +31,9 @@ export function Approval({ request, who, onAnswer }: Props) {
 
   useEffect(() => {
     // No scrolling: the chat follows new output only while pinned to the bottom, and leaves a reader's place alone.
-    allowRef.current?.focus({ preventScroll: true })
+    if (!keepFocus) focusQuietly(allowRef.current)
+    // Only when it appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const deny = () => onAnswer({ type: 'deny', feedback: note.trim() || undefined })

@@ -107,6 +107,29 @@ export interface SessionView {
   undone: UndoneTurn[]
 }
 
+/** A job in the background of a chat. */
+export interface WorkView {
+  id: string
+  /** The chat it belongs to. */
+  chat: string
+  title: string
+  projectId?: string
+  /** When its latest turn began (while it runs). */
+  startedAt: number
+  updatedAt: number
+  ended?: SessionMeta['ended']
+  /** Its changes were put back. */
+  undone?: boolean
+}
+
+export interface WorkSteps {
+  messages: ChatMessage[]
+  displays: Record<string, ToolDisplay>
+  denied: string[]
+  checkpoints: Checkpoint[]
+  cwd: string
+}
+
 /** What undoing a turn did. */
 export interface UndoResult {
   state: AppState
@@ -507,6 +530,8 @@ export interface AppState {
   running: boolean
   /** Every chat with a turn in progress, in any folder. */
   runningSessions: string[]
+  /** Jobs in the background of chats: the ones of the chat on screen, and recent ones of others. Newest first. */
+  works: WorkView[]
   /** When another program runs the chat on screen: its state, sign-ins and settings. */
   external: AcpView | null
   /** Every plan whose program can run a chat, and how it stands. */
@@ -782,6 +807,14 @@ export interface HarnessApi {
     undo(at?: number): Promise<UndoResult>
     /** Replaces an earlier message of the chat on screen and runs from there. */
     editMessage(index: number, text: string, revert: boolean): Promise<void>
+  }
+  /** Jobs in the background of a chat. */
+  works: {
+    stop(id: string): Promise<AppState>
+    /** What it did so far; null when it's gone. */
+    read(id: string): Promise<WorkSteps | null>
+    /** Puts back every file it changed. */
+    undo(id: string): Promise<AppState>
   }
   /** Plans whose own program runs the chats on their models, such as Google's. */
   plans: {

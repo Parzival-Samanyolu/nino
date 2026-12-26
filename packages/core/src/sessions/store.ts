@@ -33,8 +33,10 @@ export interface SessionMeta {
   acp?: { program: string; session?: string; seen?: number; mark?: string; context?: string }
   /** The one main chat: tied to no project, never deleted or pruned, and always there. */
   main?: boolean
-  /** Work the main chat handed to this one; its result is reported there. */
+  /** Work the main chat handed to this one; its result is reported there. Only in chats from before `work`. */
   fromMain?: boolean
+  /** A job in the background of another chat, which shows it and gets its report. It isn't listed itself. */
+  work?: { chat: string; /** Its changes were put back. */ undone?: boolean }
   /** A morning brief's own run. The brief itself is told in the main chat, so this isn't listed. */
   brief?: boolean
   /** A run of an automation that tells its result in the main chat; it isn't listed either. */

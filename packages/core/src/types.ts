@@ -20,7 +20,7 @@ export type ChatMessage =
       /** Written by the engine, not the user (e.g. the end-of-turn review). Shown as a note. */
       synthetic?: 'review' | 'reminder' | 'work'
       /** `synthetic: 'work'`: the background chat this reports on (the main chat's cards). */
-      work?: { sessionId: string; title: string; ok: boolean; report: string }
+      work?: { sessionId: string; title: string; ok: boolean; report: string; /** How many files it changed. */ files?: number; /** You stopped it. */ stopped?: boolean }
       /** Written while a turn ran, and taken up by it: it starts no turn of its own. */
       aside?: true
       /** Sent to the model after the text but not shown (e.g. "the user reverted these files"). */
@@ -39,6 +39,8 @@ export type ChatMessage =
       brief?: boolean
       /** What an automation's run (or a reminder) had to say, told in the main chat. */
       auto?: { id: string; name: string; runId: string }
+      /** Written beside a running turn: the tools it looked things up with. */
+      looked?: string[]
       /** Lobbies: the bot that said this (its name when it spoke, in case it's deleted later). */
       speaker?: { id: string; name: string }
     }

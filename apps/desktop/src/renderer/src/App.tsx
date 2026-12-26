@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ChatGptWelcome } from './components/ChatGpt'
 import type { AgentEvent, AppState, MemoryFact, PermissionAnswer, PermissionRequest, UpdateStatus } from '../../shared/ipc'
 import { api } from './lib/api'
@@ -16,6 +16,7 @@ import { CHATS, Rail, areasFor, type Area } from './components/Rail'
 import { Sidebar } from './components/Sidebar'
 import { StatusLine } from './components/StatusLine'
 import { HomeStrip, isHome } from './components/Home'
+import { WorkContext, WorkRows } from './components/Works'
 import { nameModels } from './lib/format'
 import { isBotChat } from '@harness/core/bots'
 import { StatusBar } from './components/StatusBar'
@@ -485,12 +486,12 @@ export function App() {
     if (panels && !panels.rightOpen) savePanels({ rightOpen: true })
   }, [panels, savePanels])
 
-  const answer = (a: PermissionAnswer) => {
-    if (!approval) return
-    const sessionId = activeId(app)
-    setPending((p) => p.filter((r) => !(r.sessionId === sessionId && r.request.callId === approval.callId)))
-    api.agent.respond(sessionId, approval.callId, a)
-  }
+  const respond = useCallback((sessionId: string, callId: string, a: PermissionAnswer) => {
+    setPending((p) => p.filter((r) => !(r.sessionId === sessionId && r.request.callId === callId)))
+    api.agent.respond(sessionId, callId, a)
+  }, [])
+  const answer = (a: PermissionAnswer) => approval && respond(activeId(app), approval.callId, a)
+  const works = useMemo(() => app && { app, lives, pending, onAnswer: respond, onState: setState, onError: fail }, [app, lives, pending, respond, setState, fail])
 
   // Global shortcuts (rebindable ones come from Settings › System › Keyboard shortcuts).
   useEffect(() => {
@@ -670,7 +671,7 @@ export function App() {
             ) : !anyReady && !app.session?.messages.length ? (
               <Welcome app={app} onState={setState} onError={fail} onSettings={openSettings} />
             ) : (
-              <>
+              <WorkContext.Provider value={works}>
                 {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, hidden: home, onBottom: toggleBottom, onRight: toggleRight }} onProject={openProject} bare={bots} />}
                 <Chat
                   key={sessionId}
@@ -694,11 +695,12 @@ export function App() {
                 />
                 <div className="chat-foot">
                   {home && <HomeStrip app={app} onState={setState} onError={fail} />}
+                  <WorkRows />
                   {!bots && <StatusLine app={app} live={live} waiting={approval ? 'approval' : question ? 'question' : null} />}
                   {composer()}
                   <StatusBar app={app} live={live} onUsage={() => openSettings('usage')} onResources={() => openSettings('logs.performance')} onPlan={() => openSettings('providers.keys')} onChanges={showChanges} />
                 </div>
-              </>
+              </WorkContext.Provider>
             )}
           </main>
           {showRight && panels && (

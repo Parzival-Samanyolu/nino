@@ -1,21 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import type { QuestionRequest } from '../../../shared/ipc'
+import { focusQuietly } from '../lib/focus'
 import { useT } from '../lib/i18n'
 
 interface Props {
   request: QuestionRequest
   onAnswer: (text: string) => void
+  /** Leaves the keyboard where it is: something beside the chat asks. */
+  keepFocus?: boolean
 }
 
 /** An ask_user question inside its tool card: pick an option (or several) or write your own answer. */
-export function Question({ request, onAnswer }: Props) {
+export function Question({ request, onAnswer, keepFocus }: Props) {
   const { t } = useT()
   const [picked, setPicked] = useState<string[]>([])
   const [own, setOwn] = useState('')
   const first = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    first.current?.focus({ preventScroll: true })
+    if (!keepFocus) focusQuietly(first.current)
+    // Only when it appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const toggle = (o: string) => setPicked((p) => (p.includes(o) ? p.filter((x) => x !== o) : [...p, o]))
