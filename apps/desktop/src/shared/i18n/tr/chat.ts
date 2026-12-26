@@ -295,8 +295,6 @@ export default {
   'chat.terminal.tabs': 'Terminaller',
   'chat.terminal.title': 'Terminal',
   'chat.terminal.noFolder': 'Terminali kullanmak için bir klasör açın.',
-  'chat.terminal.ended': 'Program sona erdi.',
-  'chat.terminal.run': '{name} çalıştır',
 
   // Panels.tsx
   'chat.panel.label': 'Yan panel',

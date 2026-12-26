@@ -295,8 +295,6 @@ export default {
   'chat.terminal.tabs': 'Terminallar',
   'chat.terminal.title': 'Terminal',
   'chat.terminal.noFolder': 'Terminaldan istifadə etmək üçün qovluq açın.',
-  'chat.terminal.ended': 'Proqram başa çatdı.',
-  'chat.terminal.run': '{name} işə sal',
 
   // Panels.tsx
   'chat.panel.label': 'Yan panel',

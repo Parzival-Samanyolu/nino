@@ -2,7 +2,6 @@ import type { AcpView, AppState, ProgramInfo } from '../../../shared/ipc'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { rich } from '../lib/rich'
-import { runProgram } from '../lib/run-program'
 import { AppIcon } from './icons'
 import { Menu } from './Menu'
 import { ProviderLogo } from './ProviderLogo'
@@ -130,17 +129,16 @@ function ProgramIntro({ program }: { program: ProgramInfo }) {
 /** Settings › Models: a plan you have with the program's maker, and a chat on it. */
 export function ProgramRow({ app, program, onState, onError, onStarted }: Acts & { program: ProgramInfo; onStarted: () => void }) {
   const { t } = useT()
-  const terminal = program.runs === 'terminal'
   return (
     <li className="account">
-      {terminal ? <AppIcon name="terminal" size={22} /> : <ProviderLogo id={program.id} name={program.name} size={22} />}
+      <ProviderLogo id={program.id} name={program.name} size={22} />
       <div className="account-text">
-        <b>{terminal ? t('settings.plans.claude', { name: program.name }) : t('settings.plans.gemini')}</b>
-        <span className="muted small">{terminal ? t('settings.plans.claudeHint', { name: program.name }) : t(program.found ? 'settings.plans.runs' : 'settings.plans.needs', { name: program.name, maker: program.maker })}</span>
+        <b>{t('settings.plans.gemini')}</b>
+        <span className="muted small">{t(program.found ? 'settings.plans.runs' : 'settings.plans.needs', { name: program.name, maker: program.maker })}</span>
       </div>
       {program.found ? (
-        <button className="btn" onClick={() => (terminal ? runProgram(program.id) : void api.external.start(program.id).then((s) => (onState(s), onStarted()), onError))}>
-          {t(terminal ? 'settings.plans.open' : 'settings.plans.chat')}
+        <button className="btn" onClick={() => void api.external.start(program.id).then((s) => (onState(s), onStarted()), onError)}>
+          {t('settings.plans.chat')}
         </button>
       ) : (
         <>

@@ -109,7 +109,6 @@ export default {
   'main.error.providerGone': '“{id}” sağlayıcısı artık yok. Başka bir model seçin (⌘/Ctrl+K).',
   'main.error.providerOff': '{name} kapalı. Ayarlar › Modeller › API anahtarları bölümünden açın ya da başka bir model seçin.',
   'main.error.needsKey': '{name} için bir API anahtarı gerekiyor. Ayarlar › Modeller › API anahtarları bölümünden ekleyin.',
-  'main.error.programMissing': '{name} bu bilgisayarda yok. Nasıl kurulacağı Ayarlar › Modeller › Planlar ve hesaplar bölümünde.',
   'main.error.signInFirst': 'Önce {name} oturumu açın. Düğme sohbette.',
   'main.error.programNotReady': '{name} başlamadığı için hiçbir şey gönderilmedi. Nedeni sohbette yazıyor.',
   'main.error.tooManyAttachments': { one: 'Tek seferde en fazla {count} dosya ekleyebilirsiniz.', other: 'Tek seferde en fazla {count} dosya ekleyebilirsiniz.' },

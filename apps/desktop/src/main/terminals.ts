@@ -61,10 +61,10 @@ export class Terminals {
     return [...this.terms.values()].map((t) => t.pty.pid)
   }
 
-  /** Starts a shell (or `program`) in `cwd`; output arrives as `term_data` events, the end as `term_exit`. */
-  open(cwd: string, cols: number, rows: number, program?: { file: string; args: string[] }): string {
+  /** Starts a shell in `cwd`; output arrives as `term_data` events, the end as `term_exit`. */
+  open(cwd: string, cols: number, rows: number): string {
     const { spawn } = loadPty()
-    const { file, args } = program ?? shellCommand()
+    const { file, args } = shellCommand()
     const id = `t${++this.next}`
     const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Nino' } as Record<string, string>
     // Electron's own variables shouldn't leak into commands run in the terminal.

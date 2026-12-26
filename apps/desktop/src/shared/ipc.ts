@@ -425,8 +425,6 @@ export interface ProgramInfo {
   installUrl: string
   /** What you type in a terminal to run it. */
   command: string
-  /** In chats Nino shows, or in its own window in her terminal. */
-  runs: 'chat' | 'terminal'
   /** It is on this computer. */
   found: boolean
 }
@@ -775,8 +773,8 @@ export interface HarnessApi {
     diff(id: string): Promise<FileChange[]>
   }
   term: {
-    /** Starts a shell, or the terminal program with this id, in `cwd` (an open folder); returns the terminal's id. */
-    open(cwd: string, cols: number, rows: number, programId?: string): Promise<string>
+    /** Starts a shell in `cwd` (an open folder); returns the terminal's id. */
+    open(cwd: string, cols: number, rows: number): Promise<string>
     write(id: string, data: string): void
     resize(id: string, cols: number, rows: number): void
     kill(id: string): void
