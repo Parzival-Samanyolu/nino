@@ -379,3 +379,11 @@ describe('Hooks', () => {
     expect(events.find((e) => e.type === 'notice' && /timed out/.test(e.text))).toBeTruthy()
   })
 })
+
+it('lets the user speak first for the model when a morning brief opened the chat', async () => {
+  const { agent, provider } = await setup([[{ type: 'text', delta: 'Sure.' }]])
+  agent.add({ role: 'assistant', content: 'Good morning. Nothing needs you.', brief: true })
+  await agent.send('Thanks. What is next?')
+  expect(provider.requests[0]!.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
+  expect(agent.session.messages[0]!.role).toBe('assistant')
+})

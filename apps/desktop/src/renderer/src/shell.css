@@ -2246,6 +2246,8 @@ input[type='time'] {
   background: var(--panel);
 }
 .onboard-row > span.inline {
+  flex: none;
+  flex-wrap: nowrap;
   flex-direction: row;
   align-items: center;
   gap: 10px;
@@ -2257,4 +2259,18 @@ input[type='time'] {
 .tool-plain {
   flex: none;
   font-size: 13px;
+}
+@media (max-height: 760px) {
+  .home-hello {
+    margin-top: 1vh;
+  }
+  .home-hello > :is(.nino, .nino-spot) {
+    display: none;
+  }
+  .home-hello .quick-replies {
+    margin: 12px 0 8px;
+  }
+  .empty + .home-offer {
+    margin-top: 10px;
+  }
 }

@@ -46,7 +46,7 @@ export function ToolsListPage({ app, save }: PageProps) {
             </span>
             {tool.source !== 'builtin' && <span className="badge">{sourceText(t, tool.source, tool.plugin)}</span>}
             <span className="muted small tool-desc" title={tool.description}>
-              {tool.description}
+              {tool.description.split('\n')[0]}
             </span>
           </div>
         ))}

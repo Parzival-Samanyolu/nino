@@ -1189,7 +1189,9 @@ export class Agent {
     for (let attempt = 0; ; attempt++) {
       // A model that can't see images gets a text note in their place, so one image doesn't break the chat.
       const blind = info?.supportsImages === false || this.noImages.has(key)
-      const sent = blind && hasImages(this.session.messages) ? withoutImages(this.session.messages) : this.session.messages
+      const history = blind && hasImages(this.session.messages) ? withoutImages(this.session.messages) : this.session.messages
+      // Many models want the user to speak first; in the main chat a morning brief can come before that.
+      const sent: ChatMessage[] = history[0]?.role === 'assistant' ? [{ role: 'user', content: '(The app opened this chat.)' }, ...history] : history
       content = ''
       reasoning = ''
       calls = []

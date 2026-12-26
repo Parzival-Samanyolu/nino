@@ -132,7 +132,7 @@ export default {
   'chat.composer.lobbyRunning': 'Вмешайтесь или нажмите Esc, чтобы остановить их',
   'chat.composer.lobbyIdle': 'Сообщение в {name}. Напишите @имя, чтобы сначала спросить конкретного бота',
   'chat.composer.lobbyIdleUnnamed': 'Сообщение в групповой чат. Напишите @имя, чтобы сначала спросить конкретного бота',
-  'chat.composer.working': 'Пишите дальше: ответ придёт сразу (Esc останавливает работу)',
+  'chat.composer.working': 'Пишите дальше… (Esc останавливает)',
   'chat.composer.messageBot': 'Сообщение для {name}',
   'chat.composer.placeholder': 'Попросите Nino что-нибудь сделать… (/ — команды)',
   'chat.composer.attach': 'Прикрепить файлы',

@@ -100,7 +100,7 @@ export default {
   'chat.composer.lobbyRunning': 'Jump in, or press Esc to stop them',
   'chat.composer.lobbyIdle': 'Message {name}. @name a bot to ask it first',
   'chat.composer.lobbyIdleUnnamed': 'Message the lobby. @name a bot to ask it first',
-  'chat.composer.working': 'Keep writing, you’ll get an answer meanwhile (Esc stops the work)',
+  'chat.composer.working': 'Keep writing… (Esc stops)',
   'chat.composer.messageBot': 'Message {name}',
   'chat.composer.placeholder': 'Ask Nino to do something… (/ for commands)',
   'chat.composer.attach': 'Attach files',

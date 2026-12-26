@@ -103,7 +103,7 @@ export default {
   'chat.composer.lobbyRunning': 'Söhbətə qoşulun və ya onları dayandırmaq üçün Esc basın',
   'chat.composer.lobbyIdle': '{name} üçün mesaj. Bir bota əvvəlcə müraciət etmək üçün @ad yazın',
   'chat.composer.lobbyIdleUnnamed': 'Qrup söhbətinə mesaj. Bir bota əvvəlcə müraciət etmək üçün @ad yazın',
-  'chat.composer.working': 'Yazmağa davam edin, bu arada cavab alacaqsınız (Esc işi dayandırır)',
+  'chat.composer.working': 'Yazmağa davam edin… (Esc dayandırır)',
   'chat.composer.messageBot': '{name} üçün mesaj',
   'chat.composer.placeholder': 'Nino-dan nəsə etməsini istəyin… (əmrlər üçün /)',
   'chat.composer.attach': 'Fayl əlavə et',
