@@ -2,8 +2,7 @@ import { formatDate, formatNumber, makeT, type Lang, type Message, type Vars } f
 import type { Badge, FunFact, UsageStats } from './stats.js'
 
 /**
- * Words for the stats views, shared by the CLI's /stats and the desktop's Settings > Stats so both
- * say the same thing in all four languages. Terms follow apps/desktop/src/shared/i18n/GLOSSARY.md.
+ * Words for Settings > Usage in all four languages. Terms follow apps/desktop/src/shared/i18n/GLOSSARY.md.
  */
 const en = {
   'stats.title': 'Stats',

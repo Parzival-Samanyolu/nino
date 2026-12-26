@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { runHeadless } from '../src/host/headless.js'
 import { Agent, type AgentEvent, type PermissionRequest } from '../src/loop/agent.js'
 import { Permissions } from '../src/permissions/permissions.js'
 import { outsideWriteReason } from '../src/permissions/destructive.js'
@@ -260,75 +259,4 @@ describe('agent loop additions', () => {
     expect((await killJobTool.execute({ job_id: 'job2' }, c)).content).toMatch(/Stopped/)
     jobs.dispose()
   }, 30_000)
-})
-
-describe('headless runs', () => {
-  async function headless(script: ConstructorParameters<typeof MockProvider>[0], format: 'text' | 'json' | 'stream-json', mode: Settings['permissions']['mode'] = 'ask') {
-    const { agent, registry, settings } = await setup([], { mode })
-    const provider = new MockProvider(script)
-    registry.register(provider)
-    let out = ''
-    let err = ''
-    const usage = new UsageTracker(null)
-    const res = await runHeadless({
-      prompt: 'do it',
-      format,
-      agent: { session: newSession(agent.session.meta.cwd, { providerId: 'mock', modelId: 'm' }), registry, tools: builtinTools(), settings, usage, permissions: new Permissions(settings.permissions, agent.session.meta.cwd) },
-      out: (s) => (out += s),
-      err: (s) => (err += s),
-    })
-    return { res, out, err }
-  }
-
-  it('prints the final answer as text and exits 0', async () => {
-    const { res, out } = await headless([[text('Hello'), text(' there'), { type: 'usage', usage: { promptTokens: 10, completionTokens: 2 } }]], 'text')
-    expect(res.exitCode).toBe(0)
-    expect(out).toBe('Hello there\n')
-  })
-
-  it('emits one JSON result with usage and denied approvals', async () => {
-    const { res, out } = await headless(
-      [[call('1', 'bash', { command: 'npm publish' }), { type: 'usage', usage: { promptTokens: 100, completionTokens: 10 } }], [text('Could not publish.')]],
-      'json',
-    )
-    const result = JSON.parse(out.trim())
-    expect(result).toMatchObject({ type: 'result', is_error: false, reason: 'done', result: 'Could not publish.', exit_code: 0 })
-    expect(result.usage.requests).toBe(1)
-    expect(result.usage.prompt_tokens).toBe(100)
-    expect(result.denied).toEqual([expect.objectContaining({ tool: 'bash', subject: 'npm publish' })])
-    expect(res.denied).toHaveLength(1)
-  })
-
-  it('denies destructive commands even in Full auto', async () => {
-    const { res } = await headless([[call('1', 'bash', { command: 'rm -rf src' })], [text('skipped')]], 'json', 'auto')
-    expect(res.denied.map((d) => d.subject)).toEqual(['rm -rf src'])
-  })
-
-  it('streams events as JSON lines', async () => {
-    const { out } = await headless([[text('hi')]], 'stream-json')
-    const lines = out.trim().split('\n').map((l) => JSON.parse(l))
-    expect(lines[0].type).toBe('turn_start')
-    expect(lines.some((l) => l.type === 'text' && l.delta === 'hi')).toBe(true)
-    expect(lines.at(-1).type).toBe('result')
-  })
-
-  it('maps failures to non-zero exit codes', async () => {
-    const { res, out } = await headless([], 'json')
-    expect(res.exitCode).toBe(1)
-    expect(JSON.parse(out.trim()).error).toMatch(/script exhausted/)
-    const steps = await (async () => {
-      const script: ConstructorParameters<typeof MockProvider>[0] = []
-      for (let i = 0; i < 3; i++) script.push([call(`${i}`, 'glob', { pattern: '*' })])
-      const { agent, registry, settings } = await setup([], { mode: 'auto', settings: (s) => (s.agent.maxStepsPerTurn = 3) })
-      registry.register(new MockProvider(script))
-      return runHeadless({
-        prompt: 'x',
-        format: 'text',
-        agent: { session: newSession(agent.session.meta.cwd, { providerId: 'mock', modelId: 'm' }), registry, tools: builtinTools(), settings, usage: new UsageTracker(null), permissions: new Permissions(settings.permissions, agent.session.meta.cwd) },
-        out: () => {},
-        err: () => {},
-      })
-    })()
-    expect(steps.exitCode).toBe(4)
-  })
 })

@@ -25,7 +25,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm build:cli
 
   # Packages the app as a release does, opens it and looks at its first window. Nothing is published.
   package:

@@ -4,7 +4,7 @@ import type { UsageRecord, UsageTotals } from './tracker.js'
 // Nothing from Node: the desktop's renderer loads this file (through @harness/core/stats).
 
 /**
- * The fun numbers behind /stats (CLI) and Settings > Stats (desktop): streaks, a year of days,
+ * The fun numbers behind Settings > Usage: streaks, a year of days,
  * habits, models and records, all from the usage log. Fun facts and badges come back as ids and
  * numbers; each app words them in its own language.
  */

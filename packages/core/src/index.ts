@@ -52,7 +52,6 @@ export { applyImport, findXariProfile, hasOwnChats, importXariProfile, XARI_KEYC
 export { assembleTools } from './host/tools.js'
 export { redactSecrets } from './host/redact.js'
 export { LocalApi, LocalApiError, localApiDescriptorPath, localApiEndpoint, scrubLocalApiEnv, LOCAL_API_FILE, type LocalApiDescriptor, type LocalApiHandlers, type LocalApiOptions } from './host/local-api.js'
-export { runHeadless, exitCodeFor, EXIT, type HeadlessFormat, type HeadlessOptions, type HeadlessResult } from './host/headless.js'
 export { gatherEnvironment, type PromptEnvironment } from './context/system-prompt.js'
 export { destructiveReason, outsideWriteReason } from './permissions/destructive.js'
 export { findFiles } from './tools/fs-walk.js'

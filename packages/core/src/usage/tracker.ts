@@ -59,7 +59,7 @@ function startOfDay(ts: number): number {
 
 /**
  * Records every model request. Persisted as append-only JSONL so totals survive restarts.
- * Pass `file: null` for in-memory only (tests, CLI).
+ * Pass `file: null` for in-memory only (tests).
  */
 export class UsageTracker {
   private records: UsageRecord[] = []

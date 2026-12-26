@@ -2,7 +2,7 @@
 
 # Nino
 
-**An open-source coding agent that speaks Azerbaijani, Turkish and Russian.** It works with any model, including your own Synapse server or a local one, in a desktop app and in the terminal.
+**An open-source coding agent that speaks Azerbaijani, Turkish and Russian.** It works with any model, including your own Synapse server or a local one.
 
 ![The Nino desktop app: a prompt, the reply streaming, and an edit shown as a diff](docs/media/nino-desktop.gif)
 
@@ -10,14 +10,12 @@ Nino grew out of [Xarı](https://github.com/Parzival-Samanyolu/xari-bulbul). It 
 
 ## Why Nino
 
-- **Your language, everywhere.** The desktop app and the terminal CLI both speak English, Azerbaijani, Turkish and Russian.
+- **Your language, everywhere.** The app speaks English, Azerbaijani, Turkish and Russian.
 - **Any model.** OpenRouter, Ollama Cloud, Google AI Studio (Gemini), Anthropic, OpenAI, Mistral, xAI, Groq, Cerebras, NVIDIA, Z.ai, Samanyolu AI Synapse, or any OpenAI-compatible API (local Ollama, LM Studio, vLLM). With a ChatGPT Plus or Pro plan, use **Continue with ChatGPT** instead of an API key. Switch models mid-chat with ⌘/Ctrl+K.
 - **Plans you already pay for.** Connect a Gemini plan and its models join the model list, in any chat. Google's own Antigravity runs them on your computer. Your own Claude Code opens in Nino's terminal. Nino never sees either sign-in.
 - **Projects.** A project keeps its instructions, files, memory and chats together. Its code folder is one setting, and chats work without a project too.
 - **Nino or Ali.** Choose who answers you in **Settings › Appearance**. The logo changes with them where your system allows it: the Dock while the app is open, and its window on Windows and Linux.
 - **You stay in control.** Four permission modes (Ask, Auto-edit, Plan, Full auto). Destructive commands such as `rm` or `git reset --hard` always ask, even in Full auto. You can **undo a turn's changes** in one step.
-- **Desktop and terminal share everything.** The same chats, settings, memory and usage. Start in one, continue in the other.
-- **Runs in CI.** A [GitHub Action](docs/github-action/README.md) reviews pull requests or fixes tests with the same agent.
 - **Your data stays yours.** Chats, files and keys are kept on your computer. What you send goes to the model you pick and the tools you connect. Anonymous usage counts and error reports are on at first, never with your prompts, code or file names. Turn them off during setup or in **Settings › System**.
 - **Open source, MIT.** The engine is small, readable TypeScript with no agent framework and no AI SDK. Built to be owned and extended.
 
@@ -40,29 +38,6 @@ The apps aren't signed by Apple or Microsoft yet, so each system asks the first 
 - **macOS:** open Nino once, close the warning, then go to **System Settings › Privacy & Security** and choose **Open Anyway**. On macOS 14 and older you can also right-click the app and choose **Open**.
 - **Windows:** in the SmartScreen window, click **More info**, then **Run anyway**.
 
-### Terminal (CLI)
-
-![The nino CLI asking to approve an edit](docs/media/nino-cli.gif)
-
-From source (Node 22+ and pnpm 10):
-
-```bash
-pnpm install && pnpm build:cli
-node apps/cli/dist/nino.mjs                              # interactive chat in this folder
-node apps/cli/dist/nino.mjs -p "summarize this repo"     # one answer, then exit
-git diff | node apps/cli/dist/nino.mjs -p "review this" --mode plan
-```
-
-On a Linux server, one command installs Node 22, builds `nino`, adds swap if the machine is small, and asks for an API key:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Parzival-Samanyolu/nino/main/apps/cli/install.sh | sudo bash
-```
-
-Run it again to update. Options, flags, keys and shortcuts are in [apps/cli](apps/cli/README.md).
-
-The CLI's Markdown, code and diff display uses components from [Gemini CLI](https://github.com/google-gemini/gemini-cli) (Apache-2.0). See [apps/cli/THIRD_PARTY_NOTICES.md](apps/cli/THIRD_PARTY_NOTICES.md).
-
 ## Features
 
 <details>
@@ -80,7 +55,7 @@ The CLI's Markdown, code and diff display uses components from [Gemini CLI](http
 - **Always there:** the main chat, first in the bar on the left, belongs to no project and never ends. Ask it anything; longer work goes to a chat of its own and reports back. You can write in any chat while it works and get an answer right away. If a model hits its limit you can go on with another, and what you write offline goes out once you're back. With the window closed, Nino stays in the menu bar or tray (off at first on Linux; **Settings › System**).
 - **Quick entry:** ⌥⇧Space (Alt+Shift+Space) opens a small box over any app. The main chat answers right in it, or it starts a chat in a project. Change it or turn it off in **Settings › System**.
 - **Undo:** put back the files a turn changed, from the chat, with `/undo`, a shortcut or the changes panel.
-- **Stats:** streaks, a calendar of your year, when you work, badges, model by model and fun facts, in **Settings › Usage** or `/stats` in the terminal.
+- **Stats:** streaks, a calendar of your year, when you work, badges, model by model and fun facts, in **Settings › Usage**.
 </details>
 
 <details>
@@ -230,7 +205,6 @@ packages/core/          the engine: no UI, fully tested
   src/media/            pictures, picture edits, speech and video (OpenAI, Google AI Studio, OpenRouter)
   src/settings/         the settings schema (zod) with defaults
 apps/desktop/           Electron app
-apps/cli/               the `nino` terminal app: host, arguments, Ink UI (src/ui), non-interactive mode, install.sh
 bench/                  model benchmark: tasks, runner, published results
 ```
 
@@ -239,7 +213,7 @@ To add a built-in tool, create one file in `packages/core/src/tools/` using `def
 ## Tests
 
 ```bash
-pnpm test         # vitest: engine (mock provider, prompt snapshots, headless runs)
+pnpm test         # vitest: engine (mock provider, prompt snapshots)
 pnpm typecheck
 ```
 
@@ -278,7 +252,7 @@ Measure each workflow on real projects: did the result pass an independent check
 After that, in proposed priority order:
 
 1. **Install a verified desktop build.** Sign Windows installers and notarize macOS releases so users can verify the publisher before opening Nino.
-2. **Keep shell commands inside the workspace.** Add an opt-in sandbox for desktop and CLI. A command should be able to run project tests without gaining write access to unrelated folders.
+2. **Keep shell commands inside the workspace.** Add an opt-in sandbox. A command should be able to run project tests without gaining write access to unrelated folders.
 3. **Connect remote MCP tools without pasting tokens.** For servers that support OAuth, sign in through the browser and disconnect the account from MCP settings.
 4. **Run project checks after edits.** Start hooks with one concrete case: run a project’s formatter after Nino edits a file, under the same shell permissions as a command requested in chat.
 5. **Work while you're away.** Add an AFK mode that never waits for an answer: no approval prompts, not even for destructive commands or writes outside the folder, and no questions to the user. Deny rules still apply. It should ship with the sandbox, so unattended runs stay inside the workspace, and it should report the assumptions it made. Turning it on should be deliberately hard: it is off by default, it is never in the Shift+Tab cycle or the mode picker, and it can't be set from a bot, gateway, automation or imported settings file. You enable it per chat in Settings after reading what it skips and typing a confirmation phrase, and it switches off when the chat ends or the app restarts.
