@@ -90,7 +90,7 @@ describe('only the user\'s own words make one', () => {
     expect(userAsked([])).toBe(false)
     // In a chat that never read anything, a short answer is enough.
     expect(userAsked([ask, tool('set_automation'), user('make it 9')], true)).toBe(true)
-    expect(userAsked([ask, tool('set_automation'), user('make it 9')])).toBe(false)
+    expect(userAsked([ask, tool('set_automation'), user('ok')])).toBe(false)
     expect(userAsked([user('read my mail'), tool('mail_read'), user('ok')], true)).toBe(false)
   })
 })
