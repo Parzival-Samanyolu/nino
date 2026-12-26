@@ -1,13 +1,20 @@
-// AI media: pictures, picture edits, speech and video, through providers the user already set up
-// (OpenAI, Google AI Studio, OpenRouter). No Node imports, so the renderer can use the lists,
-// provider checks and price estimates too.
+// AI media: pictures, picture edits, speech, video, music and sound effects, through accounts and
+// providers the user already set up. No Node imports, so the renderer can use the lists, provider
+// checks and price estimates too.
 
 import type { ProviderConfig } from '../settings/schema.js'
+import { mediaModel, type MediaModel } from './models.js'
 
-export const MEDIA_KINDS = ['image', 'edit', 'speech', 'video'] as const
+export * from './models.js'
+
+export const MEDIA_KINDS = ['image', 'edit', 'speech', 'video', 'music', 'sound'] as const
 export type MediaKind = (typeof MEDIA_KINDS)[number]
 
-export type MediaProviderKind = 'openai' | 'google' | 'openrouter'
+/** Where media comes from: providers with an API key, and two accounts (Google's plan through Antigravity, ElevenLabs). */
+export type MediaProviderKind = 'openai' | 'google' | 'openrouter' | 'antigravity' | 'elevenlabs'
+export type MediaAccount = 'antigravity' | 'elevenlabs'
+export const MEDIA_ACCOUNTS: readonly MediaAccount[] = ['antigravity', 'elevenlabs']
+export const isMediaAccount = (id: string): id is MediaAccount => id === 'antigravity' || id === 'elevenlabs'
 
 /** Which media API a provider speaks, from its address; null when it makes no media. */
 export function mediaProviderKind(p: Pick<ProviderConfig, 'baseUrl' | 'api'>): MediaProviderKind | null {
@@ -24,43 +31,17 @@ export function mediaProviderKind(p: Pick<ProviderConfig, 'baseUrl' | 'api'>): M
   return null
 }
 
-/**
- * Models offered per provider and kind, the default first. Others can be typed in Settings;
- * when a default is retired, the next one is tried.
- */
-export const MEDIA_MODELS: Record<MediaProviderKind, Partial<Record<MediaKind, string[]>>> = {
-  openai: {
-    image: ['gpt-image-1', 'gpt-image-1-mini'],
-    edit: ['gpt-image-1', 'gpt-image-1-mini'],
-    speech: ['gpt-4o-mini-tts', 'tts-1', 'tts-1-hd'],
-    video: ['sora-2', 'sora-2-pro'],
-  },
-  google: {
-    image: ['imagen-4.0-generate-001', 'imagen-4.0-fast-generate-001', 'imagen-4.0-ultra-generate-001', 'gemini-2.5-flash-image'],
-    edit: ['gemini-2.5-flash-image', 'gemini-2.5-flash-image-preview'],
-    speech: ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'],
-    video: ['veo-3.0-fast-generate-001', 'veo-3.0-generate-001', 'veo-3.1-generate-preview', 'veo-2.0-generate-001'],
-  },
-  openrouter: {
-    image: ['google/gemini-2.5-flash-image', 'google/gemini-2.5-flash-image-preview'],
-    edit: ['google/gemini-2.5-flash-image', 'google/gemini-2.5-flash-image-preview'],
-  },
+/** Which source is used when none is chosen: accounts you already pay for first, then keys. */
+export const MEDIA_ORDER: Record<MediaKind, readonly MediaProviderKind[]> = {
+  image: ['antigravity', 'google', 'openai', 'openrouter'],
+  edit: ['antigravity', 'google', 'openai', 'openrouter'],
+  speech: ['elevenlabs', 'google', 'openrouter', 'openai'],
+  video: ['google', 'openrouter'],
+  music: ['elevenlabs'],
+  sound: ['elevenlabs'],
 }
 
-/** Which provider is picked when none is chosen, per kind. */
-export const MEDIA_PROVIDER_ORDER: MediaProviderKind[] = ['openai', 'google', 'openrouter']
-
-export function canMake(kind: MediaProviderKind, media: MediaKind): boolean {
-  return !!MEDIA_MODELS[kind][media]?.length
-}
-
-export const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'] as const
-export const GOOGLE_VOICES = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Leda', 'Orus', 'Zephyr', 'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus'] as const
-
-/** Voices to offer for a provider (any other name is passed through). */
-export function mediaVoices(kind: MediaProviderKind): readonly string[] {
-  return kind === 'openai' ? OPENAI_VOICES : kind === 'google' ? GOOGLE_VOICES : []
-}
+export const canMake = (provider: MediaProviderKind, kind: MediaKind): boolean => MEDIA_ORDER[kind].includes(provider)
 
 export type MediaShape = 'square' | 'landscape' | 'portrait'
 export type MediaQuality = 'low' | 'medium' | 'high'
@@ -71,6 +52,8 @@ export type MediaJob =
   | { kind: 'edit'; prompt: string; images: MediaInput[]; mask?: MediaInput; shape?: MediaShape; quality?: MediaQuality }
   | { kind: 'speech'; text: string; voice?: string; style?: string }
   | { kind: 'video'; prompt: string; image?: MediaInput; seconds?: number; shape?: Exclude<MediaShape, 'square'> }
+  | { kind: 'music'; prompt: string; seconds?: number }
+  | { kind: 'sound'; prompt: string; seconds?: number }
 
 export interface MediaInput {
   name: string
@@ -78,7 +61,7 @@ export interface MediaInput {
   base64: string
 }
 
-/** A provider and model, with the key to call it. */
+/** A source and model, with the key to call it (accounts have none). */
 export interface MediaTarget {
   provider: MediaProviderKind
   providerId: string
@@ -87,6 +70,10 @@ export interface MediaTarget {
   headers?: Record<string, string>
   apiKey: string
   model: string
+  /** What is known of the model: its price, voices and lengths. */
+  info?: MediaModel
+  /** The chosen account can't be used now. It's still what a job goes to, so nothing moves to a paid key by itself. */
+  signedOut?: boolean
 }
 
 export interface MediaOutput {
@@ -100,6 +87,8 @@ export interface MediaOutput {
   seconds?: number
   /** Text the model sent with the picture, if any. */
   note?: string
+  /** Paid by a plan's allowance or an account's credits instead of by the piece. */
+  paid?: 'plan' | 'credits'
 }
 
 export const MEDIA_EXT: Record<string, string> = {
@@ -125,39 +114,22 @@ export function mediaClass(mediaType: string): 'image' | 'audio' | 'video' | nul
   return (m?.[1] as 'image' | 'audio' | 'video' | undefined) ?? null
 }
 
-/** Video lengths each video API accepts (seconds); requests are rounded to the nearest. */
-export function videoSeconds(target: Pick<MediaTarget, 'provider' | 'model'>, wanted = 8): number {
-  const allowed = target.provider === 'openai' ? [4, 8, 12] : /^veo-2/.test(target.model) ? [5, 6, 7, 8] : [4, 6, 8]
+/** The length a video model makes, nearest to the wanted one. Google's Omni chooses its own. */
+export function videoSeconds(target: Pick<MediaTarget, 'info'>, wanted = 8): number {
+  const allowed = target.info?.seconds ?? [4, 6, 8]
   return allowed.reduce((best, s) => (Math.abs(s - wanted) < Math.abs(best - wanted) ? s : best), allowed[0])
 }
 
-/** Rough list prices in USD, for the usage meter when the provider reports no cost. Null = unknown. */
-export function estimateCost(target: Pick<MediaTarget, 'provider' | 'model'>, job: MediaJob, out: { seconds?: number; chars?: number } = {}): number | null {
-  const m = target.model.replace(/^[\w-]+\//, '')
-  if (job.kind === 'image' || job.kind === 'edit') {
-    const q = job.quality ?? 'medium'
-    const big = (job.shape ?? 'square') !== 'square'
-    if (/^gpt-image-1-mini/.test(m)) return { low: 0.005, medium: 0.011, high: 0.036 }[q] * (big ? 1.5 : 1)
-    if (/^gpt-image-1/.test(m)) return { low: 0.011, medium: 0.042, high: 0.167 }[q] * (big ? 1.5 : 1)
-    if (/^imagen-4.0-fast/.test(m)) return 0.02
-    if (/^imagen-4.0-ultra/.test(m)) return 0.06
-    if (/^imagen/.test(m)) return 0.04
-    if (/^gemini-2.5-flash-image/.test(m)) return 0.039
-    return null
-  }
-  if (job.kind === 'speech') {
-    const chars = out.chars ?? job.text.length
-    if (/^tts-1-hd/.test(m)) return (chars / 1e6) * 30
-    if (/^tts-1/.test(m)) return (chars / 1e6) * 15
-    // About 15 characters a second of speech.
-    if (/^gpt-4o-mini-tts/.test(m)) return (chars / 15 / 60) * 0.015
-    return null
-  }
-  const s = out.seconds ?? job.seconds ?? 8
-  if (/^sora-2-pro/.test(m)) return s * 0.3
-  if (/^sora-2/.test(m)) return s * 0.1
-  if (/^veo-3.*fast/.test(m)) return s * 0.15
-  if (/^veo-3/.test(m)) return s * 0.4
-  if (/^veo-2/.test(m)) return s * 0.35
-  return null
+/** About how many characters are read aloud in a minute. */
+const CHARS_A_MINUTE = 900
+
+/** What a job costs at list price in USD, for the meter when the provider reports nothing. Null = unknown, or not paid by the piece. */
+export function estimateCost(target: Pick<MediaTarget, 'provider' | 'model' | 'info'>, job: Pick<MediaJob, 'kind'> & { quality?: MediaQuality; text?: string }, out: { seconds?: number } = {}): number | null {
+  const p = (target.info ?? mediaModel(target.provider, target.model))?.price
+  if (!p) return null
+  const usd = typeof p.usd === 'number' ? p.usd : p.usd[job.quality ?? 'medium']
+  if (p.per === 'image') return usd
+  if (p.per === 'second') return usd * (out.seconds ?? 8)
+  if (p.per === 'chars') return (usd * (job.text?.length ?? 0)) / 1000
+  return usd * (out.seconds ? out.seconds / 60 : (job.text?.length ?? 0) / CHARS_A_MINUTE)
 }

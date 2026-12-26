@@ -9,6 +9,7 @@ import type { WebSearchConfig } from './web-search.js'
 import type { MailAccess } from '../mail/types.js'
 import type { NotesAccess } from '../notes/types.js'
 import type { ImageAttachment, JsonSchema, TodoItem } from '../types.js'
+import type { MediaCallOptions } from '../media/clients.js'
 import type { MediaKind, MediaOutput, MediaQuality, MediaTarget } from '../media/types.js'
 
 export type ToolKind = 'read' | 'edit' | 'exec' | 'network' | 'other'
@@ -68,6 +69,12 @@ export interface MediaAccess {
   defaults: { voice: string; quality: MediaQuality; videoSeconds: number }
   /** Counts a finished job's cost in usage and budgets. */
   record(target: MediaTarget, out: MediaOutput): void
+  /** Runs a job on a signed-in account (Google's plan, ElevenLabs). */
+  accounts?: MediaCallOptions['accounts']
+  /** Keeps a file a tool server sent, outside the project; returns where. */
+  keep?(bytes: Uint8Array, mediaType: string, name: string): string
+  /** A file was made: the Media page lists it. */
+  made?(item: { kind: MediaKind; prompt: string; file: string; out: MediaOutput; provider: string }): void
   fetch?: typeof fetch
   /** How often a video job is checked (tests). */
   pollMs?: number
@@ -104,7 +111,7 @@ export interface SubagentInput {
 export type ToolDisplay =
   | { kind: 'diff'; path: string; patch: string; added: number; removed: number }
   | { kind: 'text'; text: string }
-  | { kind: 'media'; media: 'image' | 'audio' | 'video'; path: string; mediaType: string; bytes: number; model: string; provider: string; cost: number | null; seconds?: number }
+  | { kind: 'media'; media: 'image' | 'audio' | 'video'; path: string; mediaType: string; bytes: number; model: string; provider: string; cost: number | null; seconds?: number; /** From a plan's allowance or an account's credits. */ paid?: 'plan' | 'credits' }
   /** An automation set up or changed by saying so; the card shows it as it is now. */
   | { kind: 'automation'; id: string; name: string; change: 'made' | 'changed' | 'removed' }
   /** A job started in the background of this chat (home/tools.ts); the card shows it as it is now. */

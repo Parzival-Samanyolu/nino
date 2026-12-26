@@ -38,7 +38,7 @@ import { ASK_USER_TOOL } from '../tools/ask-user.js'
 import { MAIL_DRAFT_TOOL, MAIL_TOOLS } from '../tools/mail.js'
 import { NOTES_TOOLS } from '../tools/notes.js'
 import { MEDIA_TOOL_KIND, MEDIA_TOOLS } from '../tools/media.js'
-import { pickMediaTarget } from '../media/index.js'
+import { estimateCost, pickMediaTarget, videoSeconds, type MediaSources } from '../media/index.js'
 import type { MailAccess } from '../mail/types.js'
 import type { NotesAccess } from '../notes/types.js'
 import type { MediaAccess, SessionAccess, SubagentInput, Tool, ToolContext, ToolResult, UserQuestion } from '../tools/types.js'
@@ -181,6 +181,8 @@ export interface AgentOptions {
   onArchive?: (messages: ChatMessage[]) => void
   /** More for the system prompt, read for each request (the main chat's). */
   extraPrompt?: () => string | undefined
+  /** Media beyond the providers' keys: signed-in accounts, OpenRouter's list, and where files go. */
+  media?: { sources(): MediaSources } & Pick<MediaAccess, 'accounts' | 'keep' | 'made'>
   /** For tests: the fetch the media tools use. Their keys come from `secret`. */
   mediaFetch?: typeof fetch
   /** For tests: how often a video job is checked. */
@@ -584,14 +586,30 @@ export class Agent {
     if (!secret || !m.enabled || this.o.subagent) return undefined
     const key = modelKey(this.model)
     return {
-      target: (kind) => pickMediaTarget(this.settings, kind, secret, this.registry.cooldowns),
+      target: (kind) => pickMediaTarget(this.settings, kind, secret, this.registry.cooldowns, this.o.media?.sources()),
       folder: m.folder,
       vision: this.registry.cachedModel(this.model.providerId, this.model.modelId)?.supportsImages !== false && !this.noImages.has(key),
       defaults: { voice: m.voice, quality: m.quality, videoSeconds: m.videoSeconds },
       record: (t, out) => this.reportUsage({ providerId: t.providerId, modelId: t.model }, { promptTokens: 0, completionTokens: 0, ...(out.cost != null && { cost: out.cost }) }),
+      accounts: this.o.media?.accounts,
+      keep: this.o.media?.keep,
+      made: this.o.media?.made,
       fetch: this.o.mediaFetch,
       pollMs: this.o.mediaPollMs,
     }
+  }
+
+  /** Why this asks. For media that is what makes it and what it costs, before it runs. */
+  private askReason(tool: Tool, input: unknown, reason: string): string {
+    const kind = MEDIA_TOOL_KIND[tool.name]
+    const t = kind && this.mediaAccess()?.target(kind)
+    if (!t) return reason
+    const i = input as { text?: string; quality?: 'low' | 'medium' | 'high'; seconds?: number }
+    const m = this.settings.media
+    const cost = estimateCost(t, { kind, text: i.text, quality: i.quality ?? m.quality }, { ...(kind === 'video' && { seconds: videoSeconds(t, i.seconds ?? m.videoSeconds) }) })
+    const pays = t.provider === 'antigravity' ? "on your plan's allowance" : t.provider === 'elevenlabs' ? 'from your credits' : cost == null ? 'price unknown' : cost < 0.01 ? 'under $0.01' : `about $${cost.toFixed(2)}`
+    const by = t.info?.name && t.info.name !== t.providerName ? `${t.providerName}, ${t.info.name}` : (t.info?.name ?? `${t.providerName}, ${t.model}`)
+    return `${by}: ${pays}.${kind === 'video' ? ' Video asks every time.' : ''}`
   }
 
   private get memoryOn(): boolean {
@@ -1595,7 +1613,7 @@ export class Agent {
         kind: tool.kind,
         subject,
         input,
-        reason: verdict.reason,
+        reason: this.askReason(tool, input, verdict.reason),
         suggestedRule: this.o.permissions.suggestRule(tool, subject),
       }).finally(() => (this.asking = null))
       if (signal.aborted) return finish({ content: 'Interrupted by user.', isError: true }, true)
@@ -1643,7 +1661,7 @@ export class Agent {
       const verdict = this.o.permissions.check(tool, subject)
       if (verdict.decision === 'deny') return { content: `Permission denied: ${verdict.reason}`, isError: true }
       if (verdict.decision === 'ask') {
-        const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: verdict.reason, suggestedRule: this.o.permissions.suggestRule(tool, subject) })
+        const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: this.askReason(tool, input, verdict.reason), suggestedRule: this.o.permissions.suggestRule(tool, subject) })
         if (answer.type === 'deny') return { content: `The user denied this action.${answer.feedback?.trim() ? ` Their feedback: ${answer.feedback.trim()}` : ''}`, isError: true }
         if (answer.type === 'allowAlways') this.o.permissions.remember(tool, subject)
       }

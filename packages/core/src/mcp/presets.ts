@@ -11,6 +11,17 @@ export interface McpPreset {
   token?: { hint: string; url: string }
 }
 
+/** The user's ElevenLabs account, for speech, music and sounds. Added when they connect it on the Media page. */
+export const ELEVENLABS_SERVER: McpServerConfig = {
+  id: 'elevenlabs',
+  name: 'ElevenLabs',
+  enabled: true,
+  transport: 'http',
+  url: 'https://api.elevenlabs.io/v1/mcp-creative',
+  headers: {},
+  media: true,
+}
+
 export const MCP_PRESETS: McpPreset[] = [
   {
     id: 'github',

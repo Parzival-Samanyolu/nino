@@ -3,10 +3,16 @@ import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotoc
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { ToolListChangedNotificationSchema, type Tool as McpTool } from '@modelcontextprotocol/sdk/types.js'
+import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
+import type { McpAnswer, McpDoor } from '../media/elevenlabs.js'
+import { mediaClass } from '../media/types.js'
 import type { McpServerConfig } from '../settings/schema.js'
-import { truncate, type Tool, type ToolResult } from '../tools/types.js'
+import { truncate, type Tool, type ToolContext, type ToolResult } from '../tools/types.js'
+import type { ToolSchema } from '../types.js'
+import type { McpOAuth } from './oauth.js'
 
-export type McpState = 'connecting' | 'ready' | 'error' | 'off'
+/** `signIn`: the server wants the user's account there, and there is none or it ended. */
+export type McpState = 'connecting' | 'ready' | 'error' | 'signIn' | 'off'
 
 export interface McpServerStatus {
   id: string
@@ -19,6 +25,8 @@ export interface McpServerStatus {
 export interface McpManagerOptions {
   /** Bearer token for an HTTP server, looked up by server id. */
   secret?: (serverId: string) => string | undefined
+  /** Sign-ins with the user's account at a server. */
+  oauth?: McpOAuth
   /** Called whenever a server's state or tool list changes. */
   onChange?: () => void
   /** Overrides how a transport is created (tests use in-memory transports). */
@@ -33,6 +41,8 @@ interface Entry {
   error?: string
   client?: Client
   tools: Tool[]
+  /** The tools under their own names, for `door`. */
+  raw: ToolSchema[]
   stderr: string
 }
 
@@ -67,7 +77,7 @@ export class McpManager {
     const starts: Promise<void>[] = []
     for (const config of servers) {
       if (this.entries.has(config.id)) continue
-      const entry: Entry = { config, key: this.keyOf(config), state: config.enabled ? 'connecting' : 'off', tools: [], stderr: '' }
+      const entry: Entry = { config, key: this.keyOf(config), state: config.enabled ? 'connecting' : 'off', tools: [], raw: [], stderr: '' }
       this.entries.set(config.id, entry)
       if (config.enabled) starts.push(this.connect(entry))
     }
@@ -79,7 +89,7 @@ export class McpManager {
     const e = this.entries.get(id)
     if (!e) return
     await this.disconnect(e)
-    const fresh: Entry = { ...e, state: e.config.enabled ? 'connecting' : 'off', error: undefined, client: undefined, tools: [], stderr: '' }
+    const fresh: Entry = { ...e, state: e.config.enabled ? 'connecting' : 'off', error: undefined, client: undefined, tools: [], raw: [], stderr: '' }
     this.entries.set(id, fresh)
     this.changed()
     if (fresh.config.enabled) await this.connect(fresh)
@@ -105,7 +115,33 @@ export class McpManager {
   }
 
   tools(): Tool[] {
-    return [...this.entries.values()].flatMap((e) => (e.state === 'ready' ? e.tools : []))
+    return [...this.entries.values()].flatMap((e) => (e.state === 'ready' && !forMedia(e.config) ? e.tools : []))
+  }
+
+  /** One server's tools under their own names, called by the app itself; null while it isn't connected. */
+  door(id: string): McpDoor | null {
+    const e = this.entries.get(id)
+    if (e?.state !== 'ready' || !e.client) return null
+    const client = e.client
+    return {
+      tools: e.raw,
+      call: async (name, args, signal) => {
+        try {
+          return answerOf((await client.callTool({ name, arguments: args }, undefined, { signal, timeout: DOOR_TIMEOUT_MS, resetTimeoutOnProgress: true })) as Parameters<typeof answerOf>[0])
+        } catch (err) {
+          this.lostSignIn(e, err)
+          throw err
+        }
+      },
+    }
+  }
+
+  /** A sign-in that ended in the middle: the server asks for a new one instead of failing each call. */
+  private lostSignIn(e: Entry, err: unknown) {
+    if (!wantsSignIn(e.config, err) || !this.current(e) || e.state !== 'ready') return
+    e.state = 'signIn'
+    e.tools = []
+    this.changed()
   }
 
   async close(): Promise<void> {
@@ -116,7 +152,7 @@ export class McpManager {
 
   private keyOf(config: McpServerConfig): string {
     // A changed token must reconnect too, but the token itself isn't kept.
-    return JSON.stringify(config) + (config.transport === 'http' && this.o.secret?.(config.id) ? '+token' : '')
+    return JSON.stringify(config) + (config.transport !== 'http' ? '' : this.o.secret?.(config.id) ? '+token' : this.o.oauth?.signedIn(config.id, config.url) ? '+account' : '')
   }
 
   private current(entry: Entry): boolean {
@@ -143,7 +179,9 @@ export class McpManager {
     }
     const token = this.o.secret?.(c.id)
     const headers = { ...c.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }
-    return new StreamableHTTPClientTransport(new URL(c.url), { requestInit: { headers } })
+    // A token the user typed wins over a sign-in.
+    const oauth = !token && this.o.oauth?.signedIn(c.id, c.url) ? this.o.oauth : undefined
+    return new StreamableHTTPClientTransport(new URL(c.url), { requestInit: { headers }, ...(oauth && { authProvider: oauth.provider(c.id, c.url), fetch: oauth.fetch }) })
   }
 
   private async connect(entry: Entry): Promise<void> {
@@ -172,6 +210,10 @@ export class McpManager {
       await client?.close().catch(() => {})
       if (!this.current(entry)) return
       entry.client = undefined
+      if (wantsSignIn(entry.config, e) && !this.o.secret?.(entry.config.id)) {
+        entry.state = 'signIn'
+        return this.changed()
+      }
       entry.state = 'error'
       const detail = entry.stderr ? ` ${lastLine(entry.stderr)}` : ''
       entry.error = `${(e as Error).message}${detail}`.slice(0, 500)
@@ -190,17 +232,23 @@ export class McpManager {
 
   private async listTools(entry: Entry, client: Client): Promise<Tool[]> {
     const out: Tool[] = []
+    const raw: ToolSchema[] = []
     let cursor: string | undefined
     do {
       const page = await client.listTools(cursor ? { cursor } : undefined)
-      for (const t of page.tools) out.push(this.adapt(entry, client, t))
+      for (const t of page.tools) {
+        out.push(this.adapt(entry, client, t))
+        raw.push({ name: t.name, description: t.description ?? t.annotations?.title ?? t.name, parameters: t.inputSchema as ToolSchema['parameters'] })
+      }
       cursor = page.nextCursor
     } while (cursor)
+    entry.raw = raw
     return out
   }
 
   private adapt(entry: Entry, client: Client, t: McpTool): Tool {
     const server = entry.config.name
+    const lost = (e: unknown) => this.lostSignIn(entry, e)
     return {
       name: mcpToolName(server, t.name),
       description: `[MCP: ${server}] ${t.description ?? t.annotations?.title ?? t.name}`.slice(0, 1024),
@@ -215,18 +263,74 @@ export class McpManager {
       },
       source: 'mcp',
       async execute(input, ctx): Promise<ToolResult> {
-        const result = await client.callTool({ name: t.name, arguments: input as Record<string, unknown> }, undefined, {
-          signal: ctx.signal,
-          timeout: ctx.bashTimeoutSec * 1000,
-          resetTimeoutOnProgress: true,
-        })
+        const result = await client
+          .callTool({ name: t.name, arguments: input as Record<string, unknown> }, undefined, {
+            signal: ctx.signal,
+            timeout: ctx.bashTimeoutSec * 1000,
+            resetTimeoutOnProgress: true,
+          })
+          .catch((e: unknown) => {
+            lost(e)
+            throw e
+          })
         const content = Array.isArray(result.content) ? result.content : []
-        const text = content.map(renderContent).filter(Boolean).join('\n')
+        const files = keepFiles(content, ctx, server)
+        const text = content.map((c, i) => files.text.get(i) ?? renderContent(c)).filter(Boolean).join('\n')
         const fallback = result.structuredContent ? JSON.stringify(result.structuredContent, null, 2) : '(no output)'
-        return { content: truncate(text || fallback, ctx.toolOutputMaxChars), ...(result.isError ? { isError: true } : {}) }
+        return { content: truncate(text || fallback, ctx.toolOutputMaxChars), ...(result.isError ? { isError: true } : {}), ...files.extra }
       },
     }
   }
+}
+
+const DOOR_TIMEOUT_MS = 10 * 60_000
+const MAX_FILE = 25 * 1024 * 1024
+
+const forMedia = (c: McpServerConfig) => c.transport === 'http' && !!c.media
+
+/** The server refused for want of an account there. */
+function wantsSignIn(c: McpServerConfig, e: unknown): boolean {
+  return c.transport === 'http' && (e instanceof UnauthorizedError || (e as { code?: unknown })?.code === 401)
+}
+
+/** A result's pictures, sounds and videos: what it carries itself. */
+function fileOf(c: any): { mediaType: string; data: string } | null {
+  const f = c?.type === 'image' || c?.type === 'audio' ? { mediaType: c.mimeType, data: c.data } : c?.type === 'resource' && c.resource?.blob ? { mediaType: c.resource.mimeType, data: c.resource.blob } : null
+  return f && typeof f.mediaType === 'string' && typeof f.data === 'string' && mediaClass(f.mediaType) ? f : null
+}
+
+function answerOf(result: { content?: unknown; structuredContent?: unknown; isError?: unknown }): McpAnswer {
+  const content = (Array.isArray(result.content) ? result.content : []) as any[]
+  const text = content.map(renderContent).filter(Boolean).join('\n')
+  const more = result.structuredContent && !text.trim().startsWith('{') ? JSON.stringify(result.structuredContent) : ''
+  return {
+    text: [text, more].filter(Boolean).join('\n'),
+    ...(result.isError ? { isError: true } : {}),
+    media: content.flatMap((c): McpAnswer['media'] => {
+      const f = fileOf(c)
+      if (f) return [{ mediaType: f.mediaType, bytes: new Uint8Array(Buffer.from(f.data, 'base64')) }]
+      return c?.type === 'resource_link' && typeof c.uri === 'string' ? [{ mediaType: String(c.mimeType ?? ''), url: c.uri }] : []
+    }),
+  }
+}
+
+/** Keeps the files a tool sent and shows the first; a model that sees pictures gets them too. */
+function keepFiles(content: any[], ctx: ToolContext, server: string): { text: Map<number, string>; extra: Pick<ToolResult, 'display' | 'images'> } {
+  const text = new Map<number, string>()
+  const extra: Pick<ToolResult, 'display' | 'images'> = {}
+  const keep = ctx.media?.keep
+  if (!keep) return { text, extra }
+  content.forEach((c, i) => {
+    const f = fileOf(c)
+    if (!f || f.data.length > MAX_FILE * 1.4) return
+    const bytes = new Uint8Array(Buffer.from(f.data, 'base64'))
+    const media = mediaClass(f.mediaType)!
+    const file = keep(bytes, f.mediaType, server)
+    text.set(i, `[${media} saved to ${file}]`)
+    extra.display ??= { kind: 'media', media, path: file, mediaType: f.mediaType, bytes: bytes.length, model: '', provider: server, cost: null }
+    if (media === 'image' && ctx.media?.vision && /^image\/(png|jpeg|webp|gif)$/.test(f.mediaType) && bytes.length < 5 * 1024 * 1024) (extra.images ??= []).push({ name: file.split(/[\\/]/).pop()!, mediaType: f.mediaType, data: f.data })
+  })
+  return { text, extra }
 }
 
 function renderContent(c: any): string {

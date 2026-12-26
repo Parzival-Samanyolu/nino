@@ -6,7 +6,6 @@ import {
   creatureSprite,
   generateImage,
   hasAvatarFile,
-  imageFromChat,
   imageProviderKind,
   palette,
   pixelate,
@@ -140,34 +139,27 @@ describe('avatar image generation', () => {
       return new Response(JSON.stringify({ data: [{ b64_json: 'iVBORw0KGgo=' }] }), { status: 200 })
     }) as unknown as typeof fetch
     const img = await generateImage({ kind: 'openai', baseUrl: openai.baseUrl, apiKey: 'k', prompt: 'p', fetch: f })
-    expect(img).toEqual({ mediaType: 'image/png', base64: 'iVBORw0KGgo=', model: 'gpt-image-1' })
+    expect(img).toEqual({ mediaType: 'image/png', base64: 'iVBORw0KGgo=', model: 'gpt-image-2.6-flare' })
     expect(calls[0].url).toBe('https://api.openai.com/v1/images/generations')
-    expect(calls[0].body).toMatchObject({ model: 'gpt-image-1', prompt: 'p' })
+    expect(calls[0].body).toMatchObject({ model: 'gpt-image-2.6-flare', prompt: 'p' })
   })
 
-  it('reads message.images from OpenRouter and skips a retired model', async () => {
+  it('makes it on OpenRouter and skips a retired model', async () => {
     const models: string[] = []
-    const f = (async (_url: string, init: RequestInit) => {
-      const body = JSON.parse(String(init.body)) as { model: string; modalities: string[] }
-      models.push(body.model)
-      expect(body.modalities).toEqual(['image', 'text'])
+    const f = (async (url: string, init: RequestInit) => {
+      expect(url).toBe('https://openrouter.ai/api/v1/images')
+      models.push((JSON.parse(String(init.body)) as { model: string }).model)
       if (models.length === 1) return new Response(JSON.stringify({ error: { message: 'No endpoints found for this model' } }), { status: 404 })
-      return new Response(JSON.stringify({ choices: [{ message: { content: 'here', images: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }] } }] }), { status: 200 })
+      return new Response(JSON.stringify({ data: [{ b64_json: 'AAAA', media_type: 'image/webp' }] }), { status: 200 })
     }) as unknown as typeof fetch
     const img = await generateImage({ kind: 'openrouter', baseUrl: openrouter.baseUrl, apiKey: 'k', prompt: 'p', fetch: f })
-    expect(img).toEqual({ mediaType: 'image/png', base64: 'AAAA', model: models[1] })
-    expect(models).toEqual(['google/gemini-2.5-flash-image', 'google/gemini-2.5-flash-image-preview'])
+    expect(img).toEqual({ mediaType: 'image/webp', base64: 'AAAA', model: models[1] })
   })
 
   it('reports a refused key and a reply without an image', async () => {
     const refused = (async () => new Response(JSON.stringify({ error: { message: 'Incorrect API key' } }), { status: 401 })) as unknown as typeof fetch
     await expect(generateImage({ kind: 'openai', baseUrl: openai.baseUrl, apiKey: 'k', prompt: 'p', fetch: refused })).rejects.toThrow(/refused: Incorrect API key/)
-    const textOnly = (async () => new Response(JSON.stringify({ choices: [{ message: { content: 'I cannot draw' } }] }), { status: 200 })) as unknown as typeof fetch
+    const textOnly = (async () => new Response(JSON.stringify({ data: [] }), { status: 200 })) as unknown as typeof fetch
     await expect(generateImage({ kind: 'openrouter', baseUrl: openrouter.baseUrl, apiKey: 'k', prompt: 'p', fetch: textOnly })).rejects.toThrow(/without an image/)
-  })
-
-  it('finds image parts in content too', () => {
-    expect(imageFromChat({ choices: [{ message: { content: [{ type: 'image_url', imageUrl: { url: 'data:image/webp;base64,BB' } }] } }] })).toBe('data:image/webp;base64,BB')
-    expect(imageFromChat({})).toBeNull()
   })
 })

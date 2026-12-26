@@ -4,32 +4,62 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { activeAccountKey, type AccountCooldowns } from '../providers/accounts.js'
 import type { Settings } from '../settings/schema.js'
-import { canMake, MEDIA_MODELS, MEDIA_PROVIDER_ORDER, mediaProviderKind, type MediaKind, type MediaTarget } from './types.js'
+import { canMake, MEDIA_ACCOUNTS, MEDIA_ORDER, mediaModel, mediaModels, mediaProviderKind, type MediaAccount, type MediaKind, type MediaModel, type MediaTarget } from './types.js'
 
 export * from './types.js'
-export { runMedia, MediaError, modelCandidates, pcmToWav, googleRoot, type MediaCallOptions } from './clients.js'
+export { runMedia, MediaError, modelCandidates, mp4Seconds, pcmToWav, googleRoot, type MediaCallOptions } from './clients.js'
+export { fetchOpenRouterMedia, parsePictures, parseVideos, parseVoices } from './openrouter.js'
+export { antigravityImage, antigravityFolder, newestPicture } from './antigravity.js'
+export { elevenJob, elevenVoices, type McpAnswer, type McpDoor, type ElevenVoice } from './elevenlabs.js'
 
 type KeyGet = (keyId: string) => string | undefined
 
-/** Every enabled provider with a key that can make `kind`, the chosen one first. */
-export function mediaTargets(settings: Pick<Settings, 'providers' | 'media'>, kind: MediaKind, getKey: KeyGet, cooldowns?: AccountCooldowns): MediaTarget[] {
-  const chosen = settings.media[kind]
+/** What isn't in the settings: which accounts are signed in, and OpenRouter's list as it is now. */
+export interface MediaSources {
+  accounts?: Partial<Record<MediaAccount, { name: string; ready: boolean }>>
+  openrouter?: readonly MediaModel[]
+}
+
+type MediaSettings = Pick<Settings, 'providers' | 'media'>
+
+/** The choice for a kind. Edits follow the choice for pictures unless they have their own. */
+export function chosenMedia(settings: MediaSettings, kind: MediaKind) {
+  return settings.media[kind] ?? (kind === 'edit' ? settings.media.image : null)
+}
+
+/** Models of earlier versions that their makers have turned off. A saved choice of one counts as none. */
+const GONE = /^(google\/)?(imagen|veo-|sora-|gpt-image-1|gemini-2\.5-(flash|pro)-preview-tts|gemini-2\.5-flash-image-preview)/
+
+/** Every source that can make `kind` now, the chosen one first. A chosen account that is signed out is still first. */
+export function mediaTargets(settings: MediaSettings, kind: MediaKind, getKey: KeyGet, cooldowns?: AccountCooldowns, sources: MediaSources = {}): MediaTarget[] {
+  const chosen = chosenMedia(settings, kind)
   const out: MediaTarget[] = []
+  const add = (t: Omit<MediaTarget, 'model' | 'info'>) => {
+    const models = mediaModels(t.provider, kind, sources.openrouter)
+    const own = chosen?.providerId === t.providerId && !GONE.test(chosen.modelId) ? chosen.modelId.trim() : ''
+    // A picture model that can't edit, or one its maker turned off, gives way to the default.
+    const known = own ? mediaModel(t.provider, own, sources.openrouter) : undefined
+    const model = own && (!known || models.includes(known)) ? own : models[0]?.id
+    if (model) out.push({ ...t, model, info: mediaModel(t.provider, model, sources.openrouter) })
+  }
+  for (const id of MEDIA_ACCOUNTS) {
+    const a = sources.accounts?.[id]
+    if (!canMake(id, kind) || (!a?.ready && chosen?.providerId !== id)) continue
+    add({ provider: id, providerId: id, providerName: a?.name ?? (id === 'antigravity' ? 'Gemini' : 'ElevenLabs'), baseUrl: '', apiKey: '', ...(!a?.ready && { signedOut: true }) })
+  }
   for (const p of settings.providers) {
     const provider = mediaProviderKind(p)
     if (!p.enabled || p.auth !== 'key' || !provider || !canMake(provider, kind)) continue
     const apiKey = activeAccountKey(p, getKey, cooldowns)
-    if (!apiKey) continue
-    const model = chosen?.providerId === p.id && chosen.modelId.trim() ? chosen.modelId.trim() : MEDIA_MODELS[provider][kind]![0]
-    out.push({ provider, providerId: p.id, providerName: p.name, baseUrl: p.baseUrl, headers: p.headers, apiKey, model })
+    if (apiKey) add({ provider, providerId: p.id, providerName: p.name, baseUrl: p.baseUrl, headers: p.headers, apiKey })
   }
-  const rank = (t: MediaTarget) => (t.providerId === chosen?.providerId ? -1 : MEDIA_PROVIDER_ORDER.indexOf(t.provider))
+  const rank = (t: MediaTarget) => (t.providerId === chosen?.providerId ? -1 : MEDIA_ORDER[kind].indexOf(t.provider))
   return out.sort((a, b) => rank(a) - rank(b))
 }
 
-/** The provider and model a job of this kind uses, or null when no provider with a key makes it. */
-export function pickMediaTarget(settings: Pick<Settings, 'providers' | 'media'>, kind: MediaKind, getKey: KeyGet, cooldowns?: AccountCooldowns): MediaTarget | null {
-  return mediaTargets(settings, kind, getKey, cooldowns)[0] ?? null
+/** What a job of this kind goes to, or null when nothing set up makes it. */
+export function pickMediaTarget(settings: MediaSettings, kind: MediaKind, getKey: KeyGet, cooldowns?: AccountCooldowns, sources?: MediaSources): MediaTarget | null {
+  return mediaTargets(settings, kind, getKey, cooldowns, sources)[0] ?? null
 }
 
 /** A short file name from the prompt: `sunset-over-baku-mh3k2a.png`. */

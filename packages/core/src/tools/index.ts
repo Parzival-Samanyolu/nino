@@ -15,10 +15,10 @@ import { webSearchTool } from './web-search.js'
 import { writeFileTool } from './write-file.js'
 import { mailDraftTool, mailReadTool, mailSearchTool } from './mail.js'
 import { notesReadTool, notesSearchTool } from './notes.js'
-import { editImageTool, generateImageTool, generateSpeechTool, generateVideoTool } from './media.js'
+import { editImageTool, generateImageTool, generateMusicTool, generateSoundTool, generateSpeechTool, generateVideoTool } from './media.js'
 
 export function builtinTools(): Tool[] {
-  return [readFileTool, writeFileTool, editFileTool, multiEditTool, listDirTool, globTool, grepTool, bashTool, bashOutputTool, killJobTool, webSearchTool, webFetchTool, browserTool, browserReadTool, todoTool, askUserTool, taskTool, rememberTool, forgetTool, skillTool, saveSkillTool, sessionSearchTool, mailSearchTool, mailReadTool, mailDraftTool, notesSearchTool, notesReadTool, generateImageTool, editImageTool, generateSpeechTool, generateVideoTool]
+  return [readFileTool, writeFileTool, editFileTool, multiEditTool, listDirTool, globTool, grepTool, bashTool, bashOutputTool, killJobTool, webSearchTool, webFetchTool, browserTool, browserReadTool, todoTool, askUserTool, taskTool, rememberTool, forgetTool, skillTool, saveSkillTool, sessionSearchTool, mailSearchTool, mailReadTool, mailDraftTool, notesSearchTool, notesReadTool, generateImageTool, editImageTool, generateSpeechTool, generateVideoTool, generateMusicTool, generateSoundTool]
 }
 
 export * from './types.js'

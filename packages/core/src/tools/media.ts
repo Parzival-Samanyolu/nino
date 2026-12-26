@@ -3,7 +3,7 @@ import path from 'node:path'
 import { z } from 'zod'
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '../attachments/load.js'
 import { freePath, mediaFileName } from '../media/index.js'
-import { runMedia } from '../media/clients.js'
+import { MediaError, runMedia } from '../media/clients.js'
 import { extFor, mediaClass, type MediaInput, type MediaJob, type MediaKind, type MediaOutput, type MediaTarget } from '../media/types.js'
 import { defineTool, isInside, resolvePath, toPosix, type ToolContext, type ToolResult } from './types.js'
 
@@ -11,13 +11,17 @@ export const GENERATE_IMAGE_TOOL = 'generate_image'
 export const EDIT_IMAGE_TOOL = 'edit_image'
 export const GENERATE_SPEECH_TOOL = 'generate_speech'
 export const GENERATE_VIDEO_TOOL = 'generate_video'
-export const MEDIA_TOOLS = [GENERATE_IMAGE_TOOL, EDIT_IMAGE_TOOL, GENERATE_SPEECH_TOOL, GENERATE_VIDEO_TOOL]
+export const GENERATE_MUSIC_TOOL = 'generate_music'
+export const GENERATE_SOUND_TOOL = 'generate_sound'
+export const MEDIA_TOOLS = [GENERATE_IMAGE_TOOL, EDIT_IMAGE_TOOL, GENERATE_SPEECH_TOOL, GENERATE_VIDEO_TOOL, GENERATE_MUSIC_TOOL, GENERATE_SOUND_TOOL]
 /** The tool for each kind, to hide the ones no provider makes. */
 export const MEDIA_TOOL_KIND: Record<string, MediaKind> = {
   [GENERATE_IMAGE_TOOL]: 'image',
   [EDIT_IMAGE_TOOL]: 'edit',
   [GENERATE_SPEECH_TOOL]: 'speech',
   [GENERATE_VIDEO_TOOL]: 'video',
+  [GENERATE_MUSIC_TOOL]: 'music',
+  [GENERATE_SOUND_TOOL]: 'sound',
 }
 
 /** Input pictures for edits and videos may be larger than chat attachments. */
@@ -60,24 +64,27 @@ function outputPath(ctx: ToolContext, asked: string | undefined, text: string, e
   return freePath(abs)
 }
 
-const money = (n: number | null) => (n == null ? '' : n < 0.01 ? ', under $0.01' : `, about $${n.toFixed(2)}`)
+const money = ({ cost: n, paid }: MediaOutput) => (paid ? (paid === 'plan' ? ", on the user's plan" : ", from the user's credits") : n == null ? '' : n < 0.01 ? ', under $0.01' : `, about $${n.toFixed(2)}`)
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
 
 async function make(ctx: ToolContext, kind: MediaKind, job: MediaJob, text: string, asked: string | undefined): Promise<ToolResult> {
   const media = ctx.media
-  if (!media) return { content: 'No provider that makes media has an API key. Add an OpenAI, Google AI Studio or OpenRouter key in Settings › Models.', isError: true }
+  if (!media) return { content: 'Nothing that makes media is set up. The user can connect an account or add a key on the Media page.', isError: true }
   const target: MediaTarget | null = media.target(kind)
   if (!target) {
-    const what = { image: 'pictures', edit: 'picture edits', speech: 'speech', video: 'video' }[kind]
-    return { content: `None of the providers with a key makes ${what}. ${kind === 'speech' || kind === 'video' ? 'Add an OpenAI or Google AI Studio key' : 'Add an OpenAI, Google AI Studio or OpenRouter key'} in Settings › Models.`, isError: true }
+    const what = { image: 'pictures', edit: 'picture edits', speech: 'speech', video: 'video', music: 'music', sound: 'sounds' }[kind]
+    return { content: `Nothing set up makes ${what}. The user can connect an account or add a key on the Media page.`, isError: true }
   }
-  ctx.progress(`${target.providerName} · ${target.model}`)
+  ctx.progress(`${target.providerName} · ${target.info?.name ?? target.model}`)
   let out: MediaOutput
   try {
-    out = await runMedia(target, job, { signal: ctx.signal, fetch: media.fetch, progress: ctx.progress, pollMs: media.pollMs })
+    out = await runMedia(target, job, { signal: ctx.signal, fetch: media.fetch, progress: ctx.progress, pollMs: media.pollMs, accounts: media.accounts })
   } catch (e) {
     if (ctx.signal.aborted) return { content: 'Interrupted by user.', isError: true }
-    return { content: (e as Error).message, isError: true }
+    const code = e instanceof MediaError ? e.code : undefined
+    // Another source could cost money, so that is the user's choice.
+    const next = code === 'limit' ? ' Do not try again and do not draw it another way by yourself. Tell the user when it comes back, and that they can pick another model on the Media page.' : code === 'signIn' ? ' Tell the user to sign in again; do not try another way by yourself.' : ''
+    return { content: (e as Error).message + next, isError: true }
   }
   media.record({ ...target, model: out.model }, out)
   const ext = extFor(out.mediaType)
@@ -90,15 +97,16 @@ async function make(ctx: ToolContext, kind: MediaKind, job: MediaJob, text: stri
     return { content: `Made the file but couldn't save it: ${(e as Error).message}`, isError: true }
   }
   ctx.checkpoint?.(abs, null)
+  media.made?.({ kind, prompt: text, file: abs, out, provider: target.providerName })
   const rel = toPosix(path.relative(ctx.cwd, abs))
   const cls = mediaClass(out.mediaType) ?? 'image'
-  const lines = [`Saved ${cls === 'audio' ? 'audio' : cls} to ${rel} (${size(out.bytes.length)}${out.seconds ? `, ${out.seconds} s` : ''}; ${out.model} via ${target.providerName}${money(out.cost)}).`]
+  const lines = [`Saved ${cls === 'audio' ? 'audio' : cls} to ${rel} (${size(out.bytes.length)}${out.seconds ? `, ${out.seconds} s` : ''}; ${out.model} via ${target.providerName}${money(out)}).`]
   if (out.note) lines.push(`The model said: ${short(out.note, 500)}`)
   if (cls === 'image') lines.push(media.vision ? 'The picture is attached so you can check it.' : 'Describe it to the user only from the prompt: this model cannot see images.')
   const showImage = cls === 'image' && media.vision && out.bytes.length <= MAX_IMAGE_BYTES
   return {
     content: lines.join('\n'),
-    display: { kind: 'media', media: cls, path: abs, mediaType: out.mediaType, bytes: out.bytes.length, model: out.model, provider: target.providerName, cost: out.cost, ...(out.seconds && { seconds: out.seconds }) },
+    display: { kind: 'media', media: cls, path: abs, mediaType: out.mediaType, bytes: out.bytes.length, model: out.model, provider: target.providerName, cost: out.cost, ...(out.seconds && { seconds: out.seconds }), ...(out.paid && { paid: out.paid }) },
     ...(showImage && { images: [{ name: path.basename(abs), mediaType: out.mediaType, data: Buffer.from(out.bytes).toString('base64') }] }),
   }
 }
@@ -115,7 +123,7 @@ export const generateImageTool = defineTool({
     prompt: z.string().min(1).max(4000).describe('What the picture shows, in detail'),
     shape: shape.default('square'),
     quality: quality.optional().describe('Omit for the user’s default; low is cheapest'),
-    transparent: z.boolean().optional().describe('Transparent background (OpenAI only), for icons and sprites'),
+    transparent: z.boolean().optional().describe('Transparent background (OpenAI models only), for icons and sprites'),
     path: pathField,
   }),
   kind: 'network',
@@ -160,12 +168,12 @@ export const editImageTool = defineTool({
 export const generateSpeechTool = defineTool({
   name: GENERATE_SPEECH_TOOL,
   description:
-    'Turn text into spoken audio with an AI voice and save it (MP3 from OpenAI, WAV from Google). Use it for voiceovers, narration, announcements and pronunciations. ' +
+    'Turn text into spoken audio with an AI voice and save it. Use it for voiceovers, narration, announcements and pronunciations. ' +
     'The text is read exactly as written, so write it the way it should be said.',
   input: z.object({
     text: z.string().min(1).max(4000).describe('The words to say'),
-    voice: z.string().max(60).optional().describe('A voice name (OpenAI: alloy, coral, nova, onyx, sage…; Google: Kore, Puck, Charon, Aoede…). Omit for the default'),
-    style: z.string().max(600).optional().describe('How to say it: tone, pace, accent, emotion (gpt-4o-mini-tts and Gemini)'),
+    voice: z.string().max(60).optional().describe('A voice name, only when the user asked for one by name. Omit for the voice they picked'),
+    style: z.string().max(600).optional().describe('How to say it: tone, pace, accent, emotion'),
     path: pathField,
   }),
   kind: 'network',
@@ -178,7 +186,7 @@ export const generateSpeechTool = defineTool({
 export const generateVideoTool = defineTool({
   name: GENERATE_VIDEO_TOOL,
   description:
-    'Create a short video clip (4–12 seconds, MP4) from a text description, optionally starting from a picture, with an AI video model (OpenAI Sora or Google Veo). ' +
+    'Create a short video clip (a few seconds, MP4) from a text description, optionally starting from a picture, with an AI video model. ' +
     'It is slow (minutes) and expensive, and the user approves every call: make one clip only when asked. Describe the scene, the motion, the camera and the sound.',
   input: z.object({
     prompt: z.string().min(1).max(4000).describe('The scene, what moves, the camera, the sound'),
@@ -201,3 +209,22 @@ export const generateVideoTool = defineTool({
     return make(ctx, 'video', { kind: 'video', prompt: i.prompt, image, seconds: i.seconds ?? ctx.media?.defaults.videoSeconds, shape: i.shape }, i.prompt, i.path)
   },
 })
+
+const audio = (name: string, kind: 'music' | 'sound', description: string, prompt: string, askReason: string) =>
+  defineTool({
+    name,
+    description: `${description} It spends the user's credits, so make one at a time and only when asked.`,
+    input: z.object({
+      prompt: z.string().min(1).max(2000).describe(prompt),
+      seconds: z.number().int().min(1).max(300).optional().describe('How long, when the user said'),
+      path: pathField,
+    }),
+    kind: 'network',
+    readOnly: false,
+    askReason,
+    subject: (i) => short(i.prompt),
+    execute: (i, ctx) => make(ctx, kind, { kind, prompt: i.prompt, seconds: i.seconds }, i.prompt, i.path),
+  })
+
+export const generateMusicTool = audio(GENERATE_MUSIC_TOOL, 'music', 'Make a piece of music from a description and save it.', 'Style, mood, tempo, instruments, and the lyrics if it is sung', 'Makes music with your credits.')
+export const generateSoundTool = audio(GENERATE_SOUND_TOOL, 'sound', 'Make a sound effect from a description and save it.', 'The sound: what makes it, where, how near', 'Makes a sound with your credits.')

@@ -8,8 +8,8 @@ export type ImageProviderKind = 'openai' | 'openrouter'
 
 /** Image models tried per provider, in order (a retired model id falls through to the next). */
 export const IMAGE_MODELS: Record<ImageProviderKind, string[]> = {
-  openai: ['gpt-image-1'],
-  openrouter: ['google/gemini-2.5-flash-image', 'google/gemini-2.5-flash-image-preview'],
+  openai: ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst'],
+  openrouter: ['google/gemini-nano-banana-2.1', 'black-forest-labs/flux.2-pro'],
 }
 
 /** Which image API a provider speaks, from its address; null when it can't make images. */
@@ -74,19 +74,6 @@ async function errorText(res: Response): Promise<string> {
 /** A model that doesn't exist (any more): try the next one. */
 const missingModel = (status: number, text: string) => status === 404 || (status === 400 && /model/i.test(text) && /(not|no|invalid|unknown|exist|support)/i.test(text))
 
-/** The first image in an OpenRouter chat completion: `message.images[].image_url.url`, or an image part in `content`. */
-export function imageFromChat(body: unknown): string | null {
-  const msg = (body as { choices?: { message?: Record<string, unknown> }[] })?.choices?.[0]?.message
-  if (!msg) return null
-  const parts = [...(Array.isArray(msg.images) ? msg.images : []), ...(Array.isArray(msg.content) ? msg.content : [])] as Record<string, unknown>[]
-  for (const p of parts) {
-    const ref = (p?.image_url ?? p?.imageUrl) as { url?: string } | string | undefined
-    const url = typeof ref === 'string' ? ref : ref?.url
-    if (typeof url === 'string' && url) return url
-  }
-  return null
-}
-
 async function toImage(url: string, f: typeof fetch, signal?: AbortSignal): Promise<{ mediaType: string; base64: string }> {
   const m = DATA_URL.exec(url)
   if (m) return { mediaType: m[1], base64: m[2] }
@@ -115,11 +102,11 @@ export async function generateImage(req: ImageRequest): Promise<GeneratedImage> 
             signal: req.signal,
             body: JSON.stringify({ model, prompt: req.prompt, n: 1, size: '1024x1024', quality: 'low', background: 'transparent', output_format: 'png' }),
           })
-        : await f(`${base}/chat/completions`, {
+        : await f(`${base}/images`, {
             method: 'POST',
             headers,
             signal: req.signal,
-            body: JSON.stringify({ model, modalities: ['image', 'text'], messages: [{ role: 'user', content: req.prompt }] }),
+            body: JSON.stringify({ model, prompt: req.prompt, aspect_ratio: '1:1' }),
           })
     if (!res.ok) {
       last = await errorText(res)
@@ -127,15 +114,10 @@ export async function generateImage(req: ImageRequest): Promise<GeneratedImage> 
       throw new Error(res.status === 401 || res.status === 403 ? `The API key was refused: ${last}` : last)
     }
     const body = (await res.json()) as unknown
-    if (req.kind === 'openai') {
-      const item = (body as { data?: { b64_json?: string; url?: string }[] }).data?.[0]
-      if (item?.b64_json) return { mediaType: 'image/png', base64: item.b64_json, model }
-      if (item?.url) return { ...(await toImage(item.url, f, req.signal)), model }
-      throw new Error('The provider returned no image.')
-    }
-    const url = imageFromChat(body)
-    if (!url) throw new Error(`${model} answered without an image. Try again, or change the prompt.`)
-    return { ...(await toImage(url, f, req.signal)), model }
+    const item = (body as { data?: { b64_json?: string; url?: string; media_type?: string }[] }).data?.[0]
+    if (item?.b64_json) return { mediaType: item.media_type || 'image/png', base64: item.b64_json, model }
+    if (item?.url) return { ...(await toImage(item.url, f, req.signal)), model }
+    throw new Error(`${model} answered without an image. Try again, or change the prompt.`)
   }
   throw new Error(last)
 }

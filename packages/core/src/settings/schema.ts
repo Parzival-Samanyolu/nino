@@ -232,6 +232,8 @@ export const McpServerSchema = z.discriminatedUnion('transport', [
     url: z.string().url(),
     /** Non-secret headers. A bearer token is stored with the API keys instead. */
     headers: z.record(z.string(), z.string()).default({}),
+    /** An account that makes media (ElevenLabs): the media tools use it, and its own tools stay out of chats. */
+    media: z.boolean().optional(),
   }),
 ])
 export type McpServerConfig = z.infer<typeof McpServerSchema>
@@ -858,18 +860,20 @@ export const SettingsSchema = z.object({
     })
     .prefault({}),
 
-  /** AI pictures, picture edits, speech and video (the media tools and the Media tab), through providers with keys. */
+  /** AI pictures, speech, video, music and sounds (the media tools and the Media page), through accounts and providers with keys. */
   media: z
     .object({
       /** Offers the media tools to the agent. The Media tab works either way. */
       enabled: z.boolean().default(true),
       /** Where the tools save files, relative to the project folder. */
       folder: z.string().max(200).default('media'),
-      /** The model for each kind; null = the first provider with a key that makes it (OpenAI, Google AI Studio, OpenRouter), with its default model. */
+      /** The model for each kind; null = the first account or provider that makes it (media/types.ts), with its default model. Accounts: 'antigravity', 'elevenlabs'. */
       image: ModelRefSchema.nullable().default(null),
       edit: ModelRefSchema.nullable().default(null),
       speech: ModelRefSchema.nullable().default(null),
       video: ModelRefSchema.nullable().default(null),
+      music: ModelRefSchema.nullable().default(null),
+      sound: ModelRefSchema.nullable().default(null),
       /** The speech voice; empty = the provider's default. */
       voice: z.string().max(100).default(''),
       /** Picture quality where the model takes one (OpenAI): low is cheapest. */
