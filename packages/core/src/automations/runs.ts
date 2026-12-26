@@ -131,7 +131,8 @@ export class RunStore {
     if (!r) throw new Error('That run is gone.')
     const draft: MailDraft = { ...d, id: `d-${this.now().toString(36)}-${r.drafts.length}`, status: 'pending', createdAt: this.now() }
     r.drafts.push(draft)
-    r.read = false
+    // An email written in a chat shows there; it counts here only while it waits.
+    r.read = !r.automationId
     this.save()
     return draft
   }

@@ -269,3 +269,14 @@ describe('mail and notes tools', () => {
     expect(both).toEqual(expect.arrayContaining(['mail_search', 'mail_read', 'mail_draft', 'notes_search', 'notes_read']))
   })
 })
+
+it('counts an email written in a chat only while it waits', () => {
+  const store = new RunStore(path.join(tmpDir(), 'runs.json'))
+  const run = store.start({ automationId: '', name: 'Chat', sessionId: 's', trigger: 'chat' })
+  store.finish(run.id, { status: 'done' })
+  store.markRead(run.id)
+  const d = store.addDraft(run.id, { account: 'm', to: ['a@b.co'], cc: [], subject: 's', body: 'b', disclose: false })
+  expect(store.unread()).toBe(1)
+  store.updateDraft(run.id, d.id, { status: 'sent' })
+  expect(store.unread()).toBe(0)
+})
