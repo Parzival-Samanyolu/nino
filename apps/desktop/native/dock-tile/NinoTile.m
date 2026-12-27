@@ -33,8 +33,9 @@ static NSString *const kApp = @"io.github.parzival-samanyolu.nino";
   CFPreferencesAppSynchronize(app);
   id who = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("Character"), app));
   NSImage *image = nil;
-  if ([who isEqual:@"ali"]) image = [[NSBundle bundleForClass:self.class] imageForResource:@"ali"];
-  // Without a picture of its own the tile shows the app's icon, Nino.
+  // Nino too, once you came back to her: the Dock may have kept Ali as the app's own icon.
+  if ([who isEqual:@"ali"] || [who isEqual:@"nino"]) image = [[NSBundle bundleForClass:self.class] imageForResource:who];
+  // Never chosen: the tile shows the app's icon.
   tile.contentView = image ? [NSImageView imageViewWithImage:image] : nil;
   [tile display];
 }

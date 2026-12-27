@@ -147,6 +147,7 @@ async function mac() {
   await tiles('4-back')
   const same = (a, b) => fs.readFileSync(tileFile(a)).equals(fs.readFileSync(tileFile(b)))
   console.log(`    the Dock's picture: Ali ${same('1-nino', '2-ali') ? 'is Nino' : 'differs'}, after its restart ${same('2-ali', '3-dock-restarted') ? 'the same' : 'another'}, back ${same('1-nino', '4-back') ? 'to Nino' : 'to another'}`)
+  check('and the Dock shows Nino again', !same('3-dock-restarted', '4-back'))
   await open(NINO)
   await run(`(async () => { const { settings } = await window.harness.getState(); settings.app.launchAtLogin = true; settings.appearance.character = 'ali'; await window.harness.settings.set(settings) })()`)
   await until('Ali’s icon again', () => icon(NINO))

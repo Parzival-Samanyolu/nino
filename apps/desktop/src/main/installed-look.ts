@@ -68,8 +68,11 @@ const SET_ICON = `ObjC.import('AppKit'); function run(a) { const image = a[1] ? 
 async function macIcon(id: CharacterId) {
   const at = bundle()
   // For the Dock's plug-in, which reads it when it hears about it and each time the Dock starts.
-  systemPreferences.setUserDefault('Character', 'string', id)
-  systemPreferences.postNotification(`${APP_ID}.look`, {}, true)
+  // Until you choose Ali for the first time, the Dock just shows the app's icon.
+  if (id === 'ali' || systemPreferences.getUserDefault('Character', 'string')) {
+    systemPreferences.setUserDefault('Character', 'string', id)
+    systemPreferences.postNotification(`${APP_ID}.look`, {}, true)
+  }
   // Opened from the disk image, or from the read-only copy macOS makes of a downloaded app.
   if (!macRename(at, 'x', os.homedir())) return
   const has = fs.existsSync(path.join(at, 'Icon\r'))

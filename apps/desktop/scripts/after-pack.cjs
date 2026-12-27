@@ -22,7 +22,7 @@ function addDockTile(app) {
   fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true })
   fs.mkdirSync(path.join(contents, 'Resources'), { recursive: true })
   fs.copyFileSync(path.join(from, 'Info.plist'), path.join(contents, 'Info.plist'))
-  fs.copyFileSync(path.join(__dirname, '..', 'src', 'main', 'icons', 'ali.png'), path.join(contents, 'Resources', 'ali.png'))
+  for (const icon of ['nino.png', 'ali.png']) fs.copyFileSync(path.join(__dirname, '..', 'src', 'main', 'icons', icon), path.join(contents, 'Resources', icon))
   execFileSync('/usr/bin/xcrun', ['clang', '-bundle', '-fobjc-arc', '-Os', '-Wall', '-Werror', '-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=12.0', '-framework', 'Cocoa', '-o', path.join(contents, 'MacOS', 'NinoTile'), path.join(from, 'NinoTile.m')], { stdio: 'inherit' })
   // electron-builder signs what it knows inside the app, and not this. A release signs it again (self-sign.cjs).
   execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', path.join(contents, '..')], { stdio: 'inherit' })
