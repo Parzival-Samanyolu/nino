@@ -15,22 +15,47 @@ export function macRename(bundle: string, name: string, home: string): string | 
   return `${folder}/${name}.app`
 }
 
-/** An .ico of PNG pictures, which Windows reads since Vista. */
-export function icoFrom(images: { size: number; png: Buffer }[]): Buffer {
+/** One size of an icon: a PNG, or plain pixels (BGRA, premultiplied, top row first). */
+export interface IconImage {
+  size: number
+  png?: Buffer
+  pixels?: Buffer
+}
+
+/** The classic form of an icon picture, which every part of Windows reads: rows from the bottom up, then an empty mask. */
+function iconBitmap(size: number, pixels: Buffer): Buffer {
+  const head = Buffer.alloc(40)
+  head.writeUInt32LE(40, 0)
+  head.writeInt32LE(size, 4)
+  head.writeInt32LE(size * 2, 8) // the picture and its mask
+  head.writeUInt16LE(1, 12)
+  head.writeUInt16LE(32, 14)
+  head.writeUInt32LE(size * size * 4, 20)
+  const out = Buffer.alloc(size * size * 4)
+  for (let y = 0; y < size; y++) pixels.copy(out, (size - 1 - y) * size * 4, y * size * 4, (y + 1) * size * 4)
+  for (let i = 0; i < out.length; i += 4) {
+    const a = out[i + 3]!
+    if (a && a < 255) for (let c = 0; c < 3; c++) out[i + c] = Math.min(255, Math.round((out[i + c]! * 255) / a))
+  }
+  return Buffer.concat([head, out, Buffer.alloc((Math.ceil(size / 32) * 4) * size)])
+}
+
+export function icoFrom(images: IconImage[]): Buffer {
+  const parts = images.map(({ size, png, pixels }) => png ?? iconBitmap(size, pixels!))
   const head = Buffer.alloc(6 + 16 * images.length)
   head.writeUInt16LE(1, 2)
   head.writeUInt16LE(images.length, 4)
   let at = head.length
-  images.forEach(({ size, png }, i) => {
+  images.forEach(({ size }, i) => {
     const o = 6 + 16 * i
     head[o] = head[o + 1] = size % 256 // 0 stands for 256
     head.writeUInt16LE(1, o + 4)
     head.writeUInt16LE(32, o + 6)
-    head.writeUInt32LE(png.length, o + 8)
+    head.writeUInt32LE(parts[i]!.length, o + 8)
     head.writeUInt32LE(at, o + 12)
-    at += png.length
+    at += parts[i]!.length
   })
-  return Buffer.concat([head, ...images.map((x) => x.png)])
+  return Buffer.concat([head, ...parts])
 }
 
 /** The name electron-builder's installer uses for its registry key: a version 5 UUID of the app's id. */

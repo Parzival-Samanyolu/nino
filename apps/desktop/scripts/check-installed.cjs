@@ -58,7 +58,11 @@ async function mac() {
   }
   const whole = (app) => check(`${path.basename(app)} is still signed and whole`, sh('codesign', '--verify', '--deep', app).status === 0, sh('codesign', '--verify', '--deep', '--verbose=2', app).stderr)
   const icon = (app) => fs.existsSync(path.join(app, 'Icon\r'))
-  const picture = (file) => sh('screencapture', '-x', path.join(shots, file))
+  const picture = (file) => {
+    const at = path.join(shots, file)
+    sh('screencapture', '-x', at)
+    if (process.env.PICTURES_IN_LOG) (sh('sips', '-Z', '1100', '-s', 'format', 'jpeg', '-s', 'formatOptions', '55', at, '--out', `${at}.jpg`), console.log(`PIC ${file} ${fs.readFileSync(`${at}.jpg`).toString('base64')}`))
+  }
   // The Dock through accessibility, as a person sees it. What it says is printed: another macOS may word its menu differently.
   const dock = (...lines) => { const r = sh('osascript', '-e', 'tell application "System Events" to tell process "Dock"', ...lines.flatMap((l) => ['-e', l]), '-e', 'end tell'); return (r.status ? r.stderr : r.stdout).trim() }
   const tiles = (when) => (console.log(`    Dock ${when}: ${dock('get name of every UI element of list 1')}`), picture(`darwin-dock-${when.replace(/\W+/g, '-')}.png`))
@@ -133,7 +137,9 @@ async function windows() {
   check('the Start menu and the desktop show Ali after the app ends', links('Ali').every((l) => l.target === exe) && links('Nino').every((l) => !l), JSON.stringify([links('Ali'), links('Nino')]))
   const ico = links('Ali')[0].icon.replace(/,\d+$/, '')
   ps(`Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Icon]::new('${ico}', 128, 128); $i.ToBitmap().Save('${path.join(shots, 'win32-installed-ali-icon.png')}')`)
-  check('Windows reads the icon', fs.existsSync(path.join(shots, 'win32-installed-ali-icon.png')))
+  ps(`Add-Type -AssemblyName System.Drawing; [System.Drawing.Icon]::ExtractAssociatedIcon('${path.join(start, 'Ali.lnk')}').ToBitmap().Save('${path.join(shots, 'win32-installed-ali-shortcut.png')}')`)
+  check('Windows reads the icon', ['icon', 'shortcut'].every((x) => fs.statSync(path.join(shots, `win32-installed-ali-${x}.png`)).size > 300))
+  if (process.env.PICTURES_IN_LOG) for (const x of ['icon', 'shortcut']) console.log(`PIC ${x} ${fs.readFileSync(path.join(shots, `win32-installed-ali-${x}.png`)).toString('base64')}`)
   // An update runs the installer again.
   install()
   check('the installer brings Nino’s name back, with no second shortcut', links('Nino').every(Boolean) && links('Ali').every((l) => !l), JSON.stringify([links('Ali'), links('Nino')]))

@@ -109,8 +109,8 @@ function windowsShortcuts(id: CharacterId) {
   if (id === 'ali') {
     fs.mkdirSync(dir, { recursive: true })
     icon = path.join(dir, 'ali.ico')
-    const image = characterIcon('ali')
-    fs.writeFileSync(icon, icoFrom([16, 24, 32, 48, 64, 128, 256].map((size) => ({ size, png: image.resize({ width: size, height: size, quality: 'best' }).toPNG() }))))
+    const at = (size: number) => characterIcon('ali').resize({ width: size, height: size, quality: 'best' })
+    fs.writeFileSync(icon, icoFrom([...[16, 24, 32, 48, 64, 128].map((size) => ({ size, pixels: at(size).toBitmap() })), { size: 256, png: at(256).toPNG() }]))
   }
   const names = [EDITION.name, characterName('ali')]
   const name = characterName(id)

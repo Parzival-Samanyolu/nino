@@ -51,6 +51,9 @@ jobs:
           $run node apps/desktop/scripts/check-packaged.cjs
       - name: Install it and change the character
         shell: bash
+        env:
+          # Small copies of the pictures in the log, for trying out a branch.
+          PICTURES_IN_LOG: ${{ github.ref_name != 'main' && '1' || '' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; else run=; fi
           $run node apps/desktop/scripts/check-installed.cjs

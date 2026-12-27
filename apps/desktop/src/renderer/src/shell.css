@@ -2685,7 +2685,7 @@ input[type='time'] {
   /* Her size, and how far down the chat stays clear for her: alone, and with her words. */
   --n: 80px;
   --clear: 98px;
-  --clear-says: 122px;
+  --clear-says: 126px;
 }
 .with-top > .main-head {
   position: absolute;
@@ -2871,7 +2871,7 @@ input[type='time'] {
 /* While her words show, the chat fades out below them, so they never cover a line. */
 .with-top:has(.top-nino-says) > .main-head::before {
   height: var(--clear-says);
-  background: linear-gradient(var(--bg) 78%, color-mix(in srgb, var(--bg) 70%, transparent) 90%, transparent);
+  background: linear-gradient(var(--bg) 90%, transparent);
 }
 /* A narrow or low chat: she fits in the title's row and says it with her face and the dot alone. */
 @container (max-width: 600px) {

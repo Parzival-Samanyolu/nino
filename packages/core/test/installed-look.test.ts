@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 interface Files {
   APP_ID: string
   macRename(bundle: string, name: string, home: string): string | null
-  icoFrom(images: { size: number; png: Buffer }[]): Buffer
+  icoFrom(images: { size: number; png?: Buffer; pixels?: Buffer }[]): Buffer
   installerKey(appId: string): string
   ownLauncher(text: string): boolean
   launcherFor(installed: string, name: string, icon: string): string
@@ -23,14 +23,20 @@ describe('the installed app follows the character', () => {
   })
 
   it('writes an icon file that Windows reads', () => {
-    const images = [16, 256].map((size) => ({ size, png: Buffer.from(`picture ${size}`) }))
-    const ico = look.icoFrom(images)
+    // Half see-through red in the top left corner, and nothing else.
+    const pixels = Buffer.alloc(16 * 16 * 4)
+    pixels.set([0, 0, 128, 128])
+    const png = Buffer.from('picture')
+    const ico = look.icoFrom([{ size: 16, pixels }, { size: 256, png }])
     expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)]).toEqual([0, 1, 2])
     expect([ico[6], ico[22]]).toEqual([16, 0])
-    images.forEach((x, i) => {
-      const at = 6 + 16 * i
-      expect(ico.subarray(ico.readUInt32LE(at + 12), ico.readUInt32LE(at + 12) + ico.readUInt32LE(at + 8))).toEqual(x.png)
-    })
+    const part = (i: number) => ico.subarray(ico.readUInt32LE(18 + 16 * i), ico.readUInt32LE(18 + 16 * i) + ico.readUInt32LE(14 + 16 * i))
+    expect(part(1)).toEqual(png)
+    const small = part(0)
+    expect(small.length).toBe(40 + 16 * 16 * 4 + 16 * 4)
+    expect([small.readUInt32LE(0), small.readInt32LE(4), small.readInt32LE(8), small.readUInt16LE(14)]).toEqual([40, 16, 32, 32])
+    // The top row comes last, in full color with its transparency beside it.
+    expect([...small.subarray(40 + 15 * 64, 40 + 15 * 64 + 8)]).toEqual([0, 0, 255, 128, 0, 0, 0, 0])
   })
 
   it('finds the installer’s notes the way the installer names them', () => {
