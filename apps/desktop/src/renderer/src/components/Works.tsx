@@ -226,7 +226,7 @@ export function WorkMessage({ work, fresh, onState, onError }: { work: Work; fre
   const text = [work.ok || work.stopped ? '' : t('work.failed', { title: work.title }), work.stopped ? '' : work.report.trim()].filter(Boolean).join('\n\n')
   return (
     <>
-      <div className={`assistant ${fresh ? 'fresh' : ''}`}>
+      <div className={`assistant from-work ${fresh ? 'fresh' : ''}`}>
         <Markdown text={text || t('common.done')} />
       </div>
       {!!work.files && mine && (

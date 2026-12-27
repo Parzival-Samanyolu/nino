@@ -1,0 +1,191 @@
+// Installs the app that `pnpm dist` packaged on this (throwaway) computer, picks Ali, quits, and looks
+// at what the system shows then: the app's icon and name. Then back to Nino, and Windows' uninstaller.
+// Only for test machines: it changes /Applications, the Start menu and the desktop.
+const { execFileSync, spawn, spawnSync } = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+
+if (!process.env.CI) throw new Error('This installs and removes the app. Run it on a test machine, with CI=1.')
+const { version } = require('../package.json')
+const release = path.join(__dirname, '..', 'release', version)
+const shots = path.join(__dirname, '..', 'release', 'check')
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const PORT = 9361
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'nino-installed-'))
+const data = path.join(work, 'data')
+
+async function until(what, fn, ms = 40_000) {
+  for (const end = Date.now() + ms; ; await sleep(300)) {
+    const v = await Promise.resolve().then(fn).catch(() => null)
+    if (v) return v
+    if (Date.now() > end) throw new Error(`Waited too long for ${what}`)
+  }
+}
+const check = (what, ok, more = '') => {
+  if (!ok) throw new Error(`${what} ${more}`)
+  console.log(`ok  ${what}`)
+}
+const logs = () => (fs.existsSync(path.join(data, 'logs')) ? fs.readdirSync(path.join(data, 'logs')).map((f) => fs.readFileSync(path.join(data, 'logs', f), 'utf8')).join('') : '')
+
+async function run(expression) {
+  const page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page' && !/quick|panel/.test(t.url))
+  const ws = new WebSocket(page.webSocketDebuggerUrl)
+  await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)))
+  const answer = new Promise((ok) => (ws.onmessage = (m) => ok(JSON.parse(m.data).result?.result?.value)))
+  ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
+  return Promise.race([answer, sleep(15_000)]).finally(() => ws.close())
+}
+const env = () => {
+  const e = { ...process.env, HARNESS_DATA_DIR: data, XB_TELEMETRY: '0' }
+  delete e.ELECTRON_RUN_AS_NODE
+  return e
+}
+const opened = () => until('the window', () => run(`!!window.harness && !!document.querySelector('.rail')`))
+const pick = (id) => run(`(async () => { const { settings } = await window.harness.getState(); settings.appearance.character = '${id}'; await window.harness.settings.set(settings); return true })()`)
+const closed = () => until('the app to end', async () => !(await fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false)))
+
+async function mac() {
+  const NINO = '/Applications/Nino.app'
+  const ALI = '/Applications/Ali.app'
+  const sh = (...a) => spawnSync(a[0], a.slice(1), { encoding: 'utf8', timeout: 60_000 })
+  const open = async (app) => (sh('open', '-n', '--env', `HARNESS_DATA_DIR=${data}`, '--env', 'XB_TELEMETRY=0', '-a', app, '--args', `--remote-debugging-port=${PORT}`), opened())
+  const quit = async (app) => {
+    const r = sh('osascript', '-e', `tell application "${app}" to quit`)
+    if (r.status) console.log(`    quit: ${r.stderr.trim()}`)
+    await closed()
+    await sleep(1500)
+  }
+  const whole = (app) => check(`${path.basename(app)} is still signed and whole`, sh('codesign', '--verify', '--deep', app).status === 0, sh('codesign', '--verify', '--deep', '--verbose=2', app).stderr)
+  const icon = (app) => fs.existsSync(path.join(app, 'Icon\r'))
+  const picture = (file) => sh('screencapture', '-x', path.join(shots, file))
+  // The Dock through accessibility, as a person sees it. What it says is printed: another macOS may word its menu differently.
+  const dock = (...lines) => { const r = sh('osascript', '-e', 'tell application "System Events" to tell process "Dock"', ...lines.flatMap((l) => ['-e', l]), '-e', 'end tell'); return (r.status ? r.stderr : r.stdout).trim() }
+  const tiles = (when) => (console.log(`    Dock ${when}: ${dock('get name of every UI element of list 1')}`), picture(`darwin-dock-${when.replace(/\W+/g, '-')}.png`))
+  sh('ditto', path.join(release, 'mac-universal/Nino.app'), NINO)
+  await open(NINO)
+  const tile = 'UI element "Nino" of list 1'
+  dock(`perform action "AXShowMenu" of ${tile}`, 'delay 1', `click menu item "Options" of menu 1 of ${tile}`, 'delay 1', `click menu item "Keep in Dock" of menu 1 of menu item "Options" of menu 1 of ${tile}`)
+  await sleep(1000)
+  tiles('kept')
+  check('Nino starts with the icon of the app', !icon(NINO))
+  await pick('ali')
+  await until('Ali’s icon', () => icon(NINO))
+  await quit(NINO)
+  check('after quitting it is Ali.app', fs.existsSync(ALI) && !fs.existsSync(NINO), logs().split('\n').filter((l) => l.includes('"look"')).join('\n'))
+  whole(ALI)
+  tiles('after Ali')
+  console.log(`    pressed: ${dock(`perform action "AXPress" of ${tile}`)}`)
+  await sleep(8000)
+  console.log(`    the kept tile opened: ${sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout.trim() || 'nothing'}`)
+  sh('osascript', '-e', `tell application "${ALI}" to quit`)
+  await sleep(4000)
+  await open(ALI)
+  await sleep(3000)
+  picture('darwin-installed-ali.png')
+  check('Ali.app opens and stays Ali', icon(ALI))
+  await quit(ALI)
+  check('and keeps its name', fs.existsSync(ALI))
+  await open(ALI)
+  await pick('nino')
+  await until('Nino’s icon', () => !icon(ALI))
+  await quit(ALI)
+  check('back to Nino.app', fs.existsSync(NINO) && !fs.existsSync(ALI))
+  whole(NINO)
+  check('with nothing left behind', sh('codesign', '--verify', '--deep', '--strict', NINO).status === 0)
+  tiles('back to Nino')
+  await open(NINO)
+  await run(`(async () => { const { settings } = await window.harness.getState(); settings.app.launchAtLogin = true; settings.appearance.character = 'ali'; await window.harness.settings.set(settings) })()`)
+  await until('Ali’s icon again', () => icon(NINO))
+  const login = () => sh('sudo', '-n', 'sfltool', 'dumpbtm').stdout.split(/\n(?= #\d+:)/).filter((x) => /nino/i.test(x)).join('\n').slice(0, 1500)
+  console.log(`    open at login, before: ${login()}`)
+  await quit(NINO)
+  console.log(`    open at login, after: ${login()}`)
+  await open(ALI)
+  console.log(`    the app then says: ${await run(`window.harness.getState().then((s) => s.settings.app.launchAtLogin)`)}`)
+  await quit(ALI)
+  tiles('at the end')
+}
+
+async function windows() {
+  const ps = (code) => execFileSync('powershell.exe', ['-NoProfile', '-Command', code], { encoding: 'utf8' }).trim()
+  const start = ps(`[Environment]::GetFolderPath('Programs')`)
+  const desktop = ps(`[Environment]::GetFolderPath('Desktop')`)
+  const link = (file) => (fs.existsSync(file) ? JSON.parse(ps(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${file}'); ConvertTo-Json @{ target = $s.TargetPath; icon = $s.IconLocation }`)) : null)
+  const links = (name) => [start, desktop].map((d) => link(path.join(d, `${name}.lnk`)))
+  const setup = path.join(release, fs.readdirSync(release).find((f) => /win.*\.exe$/.test(f)))
+  const install = () => execFileSync(setup, ['/S', '/currentuser'], { timeout: 240_000 })
+  install()
+  const [first] = await until('the Start menu shortcut', () => links('Nino')[0] && links('Nino'))
+  const exe = first.target
+  console.log(`    installed: ${exe}, icon ${first.icon}`)
+  const open = async () => (spawn(exe, [`--remote-debugging-port=${PORT}`], { env: env(), stdio: 'ignore', detached: true }).unref(), opened())
+  const quit = async () => {
+    // Closing the window leaves the app in the tray, so end it as the system would.
+    spawnSync('taskkill', ['/IM', path.basename(exe), '/F', '/T'])
+    await closed()
+    await sleep(1500)
+  }
+  await open()
+  await pick('ali')
+  await until('Ali’s shortcuts', () => links('Ali').every((l) => l && /ali\.ico/i.test(l.icon)))
+  await quit()
+  check('the Start menu and the desktop show Ali after the app ends', links('Ali').every((l) => l.target === exe) && links('Nino').every((l) => !l), JSON.stringify([links('Ali'), links('Nino')]))
+  const ico = links('Ali')[0].icon.replace(/,\d+$/, '')
+  ps(`Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Icon]::new('${ico}', 128, 128); $i.ToBitmap().Save('${path.join(shots, 'win32-installed-ali-icon.png')}')`)
+  check('Windows reads the icon', fs.existsSync(path.join(shots, 'win32-installed-ali-icon.png')))
+  // An update runs the installer again.
+  install()
+  check('the installer brings Nino’s name back, with no second shortcut', links('Nino').every(Boolean) && links('Ali').every((l) => !l), JSON.stringify([links('Ali'), links('Nino')]))
+  await open()
+  await until('Ali’s shortcuts again', () => links('Ali').every((l) => l && /ali\.ico/i.test(l.icon)) && links('Nino').every((l) => !l))
+  console.log('ok  and the updated app puts Ali’s back')
+  await pick('nino')
+  await until('Nino’s shortcuts', () => links('Nino').every((l) => l && !/ali\.ico/i.test(l.icon)) && links('Ali').every((l) => !l))
+  console.log('ok  back to Nino')
+  await pick('ali')
+  await until('Ali’s shortcuts', () => links('Ali').every(Boolean))
+  await quit()
+  execFileSync(path.join(path.dirname(exe), 'Uninstall Nino.exe'), ['/S', '/currentuser'], { timeout: 120_000 })
+  await until('the shortcuts to go with the app', () => [...links('Ali'), ...links('Nino')].every((l) => !l))
+  console.log('ok  uninstalling takes Ali’s shortcuts along')
+}
+
+async function linux() {
+  const own = path.join(work, 'share')
+  process.env.XDG_DATA_HOME = own
+  const file = path.join(own, 'applications/nino.desktop')
+  const installed = '/usr/share/applications/nino.desktop'
+  // What the Arch package puts there.
+  const entry = path.join(work, 'nino.desktop')
+  fs.writeFileSync(entry, '[Desktop Entry]\nName=Nino\nExec=/usr/bin/nino %U\nTerminal=false\nType=Application\nIcon=nino\nStartupWMClass=Nino\nCategories=Development;\n')
+  const root = process.getuid() === 0 ? [] : ['sudo', '-n']
+  const as = (...a) => execFileSync([...root, ...a][0], [...root, ...a].slice(1))
+  as('install', '-Dm644', entry, installed)
+  try {
+    const child = spawn(path.join(release, 'linux-unpacked/nino'), [`--remote-debugging-port=${PORT}`, '--no-sandbox'], { env: env(), stdio: 'ignore' })
+    await opened()
+    await pick('ali')
+    await until('Ali’s launcher', () => fs.existsSync(file) && /^Name=Ali$/m.test(fs.readFileSync(file, 'utf8')))
+    const icon = /^Icon=(.*)$/m.exec(fs.readFileSync(file, 'utf8'))[1]
+    check('the launcher shows Ali', fs.statSync(icon).size > 1000)
+    await pick('nino')
+    await until('Nino’s launcher', () => !fs.existsSync(file))
+    console.log('ok  back to Nino')
+    child.kill()
+    await closed()
+  } finally {
+    as('rm', '-f', installed)
+  }
+}
+
+fs.mkdirSync(shots, { recursive: true })
+fs.mkdirSync(data)
+fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ app: { onboarded: true, layoutChosen: true }, appearance: { language: 'en' } }))
+;({ darwin: mac, win32: windows, linux })[process.platform]().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(`FAILED  ${e.message}\n${logs().split('\n').filter((l) => /"look"|"level":"(warn|error)"/.test(l)).join('\n').slice(-3000)}`)
+    process.exit(1)
+  },
+)

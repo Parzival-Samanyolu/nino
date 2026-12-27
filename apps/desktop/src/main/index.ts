@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
 import { applyImport, LocalApi, LocalApiError, network, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl, quietUntil } from '@harness/core'
 import { characterIcon, showCharacter } from './character-icon'
+import { installedSettled, nameInstalled, showInstalled } from './installed-look'
 import { QuickEntry } from './quick-entry'
 import { IPC_EVENT, type RendererError, type TrackEvent, type UiEvent } from '../shared/ipc'
 import { encodeAppError } from '../shared/app-error'
@@ -17,7 +18,7 @@ import type { PanelAct } from '../shared/panel'
 import { errText, log } from './logger'
 import { sampleResources } from './resources'
 import { loadShellPath } from './shell-path'
-import { initUpdater, checkForUpdates, installUpdate } from './updater'
+import { initUpdater, checkForUpdates, installUpdate, updatePending } from './updater'
 
 let win: BrowserWindow | null = null
 
@@ -144,6 +145,7 @@ function applyDesktopSettings() {
   keepAwake(controller.state().runningSessions.length > 0)
   if (s.onboarded) quick?.apply()
   showCharacter(controller.getSettings().appearance.character, win)
+  showInstalled(controller.getSettings().appearance.character, app.getPath('userData'))
   if (win && !win.isDestroyed()) win.setTitle(appName())
   tray.apply()
 }
@@ -839,8 +841,11 @@ app.on('before-quit', (e) => {
   panel?.close()
   tray.dispose()
   const done = () => app.quit()
-  Promise.race([Promise.all([controller.dispose(), telemetry?.flush(), localApi?.stop()]), new Promise((r) => setTimeout(r, 2000))]).then(done, done)
+  Promise.race([Promise.all([controller.dispose(), telemetry?.flush(), localApi?.stop(), installedSettled()]), new Promise((r) => setTimeout(r, 2000))]).then(done, done)
 })
+
+// After everything has closed: the app's file may take the name of the character you chose.
+app.on('will-quit', () => nameInstalled(updatePending()))
 
 // Helper processes (GPU, network, utilities) that crash or are killed.
 app.on('child-process-gone', (_e, d) => {

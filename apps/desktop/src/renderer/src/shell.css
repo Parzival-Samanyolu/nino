@@ -2636,6 +2636,10 @@ input[type='time'] {
   place-items: center;
 }
 
+/* What came of a job, as a message of hers: as much room after it as after any reply. */
+.assistant.from-work:not(:has(+ .revert-bar)) {
+  margin-bottom: 22px;
+}
 /* In the main chat Nino asks for the job herself: only what it is about, and her question. */
 .work-row.plain > p {
   margin: 0;

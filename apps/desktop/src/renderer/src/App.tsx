@@ -658,7 +658,7 @@ export function App() {
             onMedia={(area, project) => setPage({ kind: 'media', area, project })}
             update={update}
           />}
-          <main className={`main ${!page && !bots && app.settings.appearance.nino.show ? 'with-top' : ''} ${home && app.settings.appearance.nino.show ? 'home-chat' : ''}`}>
+          <main className={`main ${!page && !bots && app.settings.appearance.nino.show ? 'with-top' : ''} ${home ? 'home-chat' : ''}`}>
             {page?.kind === 'media' ? (
               <MediaPage
                 app={app}

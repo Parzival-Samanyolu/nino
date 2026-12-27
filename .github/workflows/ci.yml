@@ -49,6 +49,11 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; else run=; fi
           $run node apps/desktop/scripts/check-packaged.cjs
+      - name: Install it and change the character
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; else run=; fi
+          $run node apps/desktop/scripts/check-installed.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

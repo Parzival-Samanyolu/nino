@@ -1,6 +1,5 @@
-// The logo follows the character you choose (Settings › Appearance), where the system lets a running
-// app change it: the Dock on macOS while it's open, and its window on Windows and Linux. The icon of
-// the installed app itself (Finder, Start menu, a closed app in the Dock) is part of the signed app.
+// The logo follows the character you choose (Settings › Appearance) while the app is open: the Dock on
+// macOS, and its window on Windows and Linux. What shows after you quit is in installed-look.ts.
 import { app, nativeImage, type BrowserWindow, type NativeImage } from 'electron'
 import ali from './icons/ali.png?asset'
 import nino from './icons/nino.png?asset'
