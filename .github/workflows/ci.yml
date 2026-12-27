@@ -1,6 +1,6 @@
-name: Xarı updates itself
+name: Mac Dock
 
-# Installs the published Xarı 5.14.0 on a real Mac and lets it take the published 5.15.0. Publishes nothing.
+# Tries on a real Mac how a kept Dock icon can follow the character. Publishes nothing.
 on:
   push:
     branches: ['next/self-update']
@@ -11,21 +11,10 @@ permissions:
 jobs:
   mac:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install 5.14.0
-        run: |
-          base=https://github.com/Parzival-Samanyolu/xari-bulbul/releases/download
-          curl -fsSL -o /tmp/old.dmg $base/v5.14.0/XariBulbul-5.14.0-mac-universal.dmg
-          curl -fsSL -o /tmp/new.dmg $base/v5.15.0/XariBulbul-5.15.0-mac-universal.dmg
-          for v in old new; do hdiutil attach -nobrowse -mountpoint /tmp/$v /tmp/$v.dmg; done
-          ls /tmp/old /tmp/new
-          for v in old new; do codesign --verify --deep --strict --verbose=2 /tmp/$v/*.app 2>&1 | tail -2; codesign -d -r- /tmp/$v/*.app; done
-          app=$(basename /tmp/old/*.app)
-          ditto "/tmp/old/$app" "/Applications/$app"
-          echo "APP=/Applications/$app" >> $GITHUB_ENV
-      - run: node scripts/self-update-any.cjs 5.14.0 5.15.0 "$APP"
+      - run: node scripts/mac-dock.cjs
