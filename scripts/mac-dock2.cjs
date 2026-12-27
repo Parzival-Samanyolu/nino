@@ -37,24 +37,26 @@ const step = async (name, fn) => { console.log(`\n===== ${name}`); try { await f
     const r = dock('perform action "AXPress" of (first UI element of list 1 whose name is "Nino" or name is "Ali")')
     await sleep(3000); const a = run(); await sleep(6000); const b = run(); await sleep(6000)
     console.log(`PRESS ${why}: 3s ${a} | 9s ${b} | 15s ${run()} (${r.slice(0, 90)})`)
-    if (/NOTHING/.test(b)) { await shot(pic); console.log('LOG ' + sh(`log show --last 25s --style compact --predicate 'process == "Dock" OR process == "CoreServicesUIAgent" OR process == "syspolicyd" OR process == "lsd"' | grep -iE 'nino|ali\\.app|launch|error|denied|bookmark' | cut -c1-330 | tail -25`, true).out) }
+    if (/NOTHING/.test(b)) { await shot(pic); console.log('LOG ' + sh(`sudo -n log show --last 25s --style compact --predicate 'process == "Dock" OR process == "CoreServicesUIAgent" OR process == "syspolicyd" OR process == "lsd"' | grep -iE 'nino|ali\\.app|launch|error|denied|bookmark' | cut -c1-330 | tail -25`, true).out) }
     sh('pkill -9 -f Contents/MacOS/Nino', true); await sleep(2500)
   }
   sh('mkdir -p /tmp/next /tmp/bin')
-  let first = true
+  let made = false
+  const tileData = () => sh(`defaults export com.apple.dock - | plutil -extract persistent-apps json -o - - 2>/dev/null || defaults read com.apple.dock persistent-apps | grep -iE -A14 'nino|ali\\.app' | grep -E 'CFURLString|file-label|mod-date|bundle-id|dock-extra' | head`, true).out.slice(0, 900)
   const fresh = async () => {
     sh(`pkill -9 -f Contents/MacOS/Nino; rm -rf '${A}' '${B}'`, true)
-    install('0.0.5-alpha'); if (first) { sh(`ditto '${A}' '${N}'`); plugIn(N) }
-    nino('/tmp/n1'); await launch(A, '/tmp/n1', 9371); await sleep(3000); if (first) keep(); first = false; await quit(); await sleep(1500)
+    sh('defaults delete com.apple.dock persistent-apps; killall Dock; sleep 5', true)
+    install('0.0.5-alpha'); if (!made) { sh(`ditto '${A}' '${N}'`); plugIn(N); made = true }
+    nino('/tmp/n1'); await launch(A, '/tmp/n1', 9371); await sleep(3000); keep(); await sleep(1000); await quit(); await sleep(1500)
+    console.log('TILE kept ' + tileData())
     sh(`rm -rf '${A}' && ditto '${N}' '${A}'`)
     await launch(A, '/tmp/n1', 9371); await sleep(3000); await quit(); await sleep(1500)
   }
-  const link = () => sh(`mv '${A}' '${B}' && ln -s Ali.app '${A}' && chflags -h hidden '${A}'`)
-  await step('T1 replaced, not renamed', async () => { await fresh(); await look('T1', 't1') })
-  await step('T2 then renamed with a link', async () => { link(); await look('T2', 't2') })
-  await step('T3 replaced and renamed with a link at once', async () => { await fresh(); link(); await look('T3', 't3'); await look('T3 again', 't3b') })
-  await step('T4 without a link', async () => { await fresh(); sh(`mv '${A}' '${B}'`); await look('T4', 't4'); await look('T4 again', 't4b') })
-  await step('T5 registered after the rename', async () => { await fresh(); link(); sh(`${LS} -f '${B}'`, true); await look('T5', 't5') })
-  await step('T6 opened once by name in between', async () => { await fresh(); link(); await launch(B, '/tmp/n1', 9371); await sleep(3000); await quit(); await sleep(1500); await look('T6', 't6') })
+  const link = (hide = true) => sh(`mv '${A}' '${B}' && ln -s Ali.app '${A}' ${hide ? `&& chflags -h hidden '${A}'` : ''}`)
+  await step('T1 renamed with a hidden link', async () => { await fresh(); link(); await look('V1', 'v1'); console.log('TILE ' + tileData()); await launch(B, '/tmp/n1', 9371); await sleep(3000); await quit(); await look('V1 after opening Ali by name', 'v1b'); sh('killall Dock; sleep 6', true); await look('V1 after the Dock restarted', 'v1c') })
+  await step('T2 without a link', async () => { await fresh(); sh(`mv '${A}' '${B}'`); await look('V2', 'v2') })
+  await step('T3 a link that shows', async () => { await fresh(); link(false); await look('V3', 'v3') })
+  await step('T4 link, registered', async () => { await fresh(); link(); sh(`${LS} -f '${B}'; ${LS} -f '${A}'`, true); await look('V4', 'v4') })
+  await step('T5 not renamed', async () => { await fresh(); await look('V5', 'v5'); link(); await look('V5 then renamed', 'v5b') })
   process.exit(0)
 })()
