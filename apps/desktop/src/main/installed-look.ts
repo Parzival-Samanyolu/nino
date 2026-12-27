@@ -88,18 +88,36 @@ async function macIcon(id: CharacterId) {
 /**
  * The last thing before the app ends: its file takes the character's name, for Finder, the Dock and
  * Spotlight. Only then, because macOS and the updater know a running app by where it was opened.
+ * A hidden link stays at the old name: after an update, an icon kept in the Dock only knows the path.
  */
 export function nameInstalled(updating: boolean) {
   if (process.platform !== 'darwin' || !app.isPackaged || updating || busy) return
-  const from = bundle()
+  const from = fs.realpathSync(bundle())
   const to = macRename(from, characterName(wanted), os.homedir())
   if (!to || to === from) return
   try {
-    if (fs.existsSync(to)) return
+    if (linksTo(to, from)) fs.unlinkSync(to)
+    else if (fs.existsSync(to)) return
     fs.renameSync(from, to)
     log.info('look', `The app is called ${path.basename(to)} now`)
   } catch (e) {
     log.warn('look', `The app keeps its name: ${e instanceof Error ? e.message : String(e)}`)
+    return
+  }
+  try {
+    fs.symlinkSync(path.basename(to), from)
+    execFileSync('/usr/bin/chflags', ['-h', 'hidden', from], { timeout: 5000 })
+  } catch (e) {
+    log.warn('look', `The old name does not lead to the app: ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
+
+/** Whether this is the link that an earlier change of name left for that app. */
+function linksTo(link: string, bundle: string): boolean {
+  try {
+    return fs.readlinkSync(link) === path.basename(bundle)
+  } catch {
+    return false
   }
 }
 

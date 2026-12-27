@@ -63,6 +63,9 @@ async function mac() {
   }
   const whole = (app) => check(`${path.basename(app)} is still signed and whole`, sh('codesign', '--verify', '--deep', app).status === 0, sh('codesign', '--verify', '--deep', '--verbose=2', app).stderr)
   const icon = (app) => fs.existsSync(path.join(app, 'Icon\r'))
+  /** The app itself, not the hidden link that leads to it from its other name. */
+  const real = (app) => !!fs.lstatSync(app, { throwIfNoEntry: false })?.isDirectory()
+  const hidden = (app) => /\bhidden\b/.test(sh('ls', '-ldO', app).stdout)
   const picture = (file) => {
     const at = path.join(shots, file)
     sh('screencapture', '-x', at)
@@ -103,12 +106,13 @@ async function mac() {
   await pick('ali')
   await until('Ali’s icon', () => icon(NINO))
   await quit(NINO)
-  check('after quitting it is Ali.app', fs.existsSync(ALI) && !fs.existsSync(NINO), logs().split('\n').filter((l) => l.includes('"look"')).join('\n'))
+  check('after quitting it is Ali.app', real(ALI) && !real(NINO), logs().split('\n').filter((l) => l.includes('"look"')).join('\n'))
+  check('its old name leads to it, unseen', fs.realpathSync(NINO) === ALI && hidden(NINO))
   whole(ALI)
   await tiles('2-ali')
   console.log(`    pressed: ${dock(`perform action "AXPress" of ${tile}`)}`)
   await sleep(8000)
-  console.log(`    the kept tile opened: ${sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout.trim() || 'nothing'}`)
+  check('the icon kept in the Dock opens it', /Ali\.app/.test(sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout))
   // That one has a profile of its own, where Nino is chosen, so it must not end by itself: it would take her name back.
   sh('pkill', '-9', '-f', 'Contents/MacOS/Nino')
   await sleep(3000)
@@ -117,7 +121,7 @@ async function mac() {
   picture('darwin-installed-ali.png')
   check('Ali.app opens and stays Ali', icon(ALI))
   await quit(ALI)
-  check('and keeps its name', fs.existsSync(ALI))
+  check('and keeps its name', real(ALI) && !real(NINO))
   sh('killall', 'Dock')
   await sleep(5000)
   await tiles('3-dock-restarted')
@@ -125,7 +129,7 @@ async function mac() {
   await pick('nino')
   await until('Nino’s icon', () => !icon(ALI))
   await quit(ALI)
-  check('back to Nino.app', fs.existsSync(NINO) && !fs.existsSync(ALI))
+  check('back to Nino.app', real(NINO) && !real(ALI))
   whole(NINO)
   check('with nothing left behind', sh('codesign', '--verify', '--deep', '--strict', NINO).status === 0)
   await tiles('4-back')
