@@ -32,23 +32,29 @@ const step = async (name, fn) => { console.log(`\n===== ${name}`); try { await f
     sh(`mkdir -p '${P}/MacOS' '${P}/Resources' && clang -fobjc-arc -bundle -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -framework Cocoa -o '${P}/MacOS/NinoTile' ${REPO}/dock/NinoTile.m && cp ${ALI} '${P}/Resources/ali.png' && cp ${REPO}/dock/Info.plist '${P}/Info.plist'; /usr/libexec/PlistBuddy -c 'Add :NSDockTilePlugIn string NinoTile.docktileplugin' '${app}/Contents/Info.plist'; codesign --force --sign - '${app}/Contents/PlugIns/NinoTile.docktileplugin'; codesign --force --sign - '${app}'; codesign --verify --deep --strict '${app}' && echo signed`) }
   const N = '/tmp/next/Nino.app'
   sh('mkdir -p /tmp/next /tmp/bin')
-  await step('0.0.5 is kept in the Dock, then an update takes its place', async () => {
-    install('0.0.5-alpha'); sh(`ditto '${A}' '${N}'`); plugIn(N)
-    nino('/tmp/n1'); await launch(A, '/tmp/n1', 9371); await sleep(3000); keep(); await quit(); await near('a0-kept')
-    sh(`mv '${A}' /tmp/bin/old.app && mv '${N}' '${A}'`)
-    await launch(A, '/tmp/n1', 9371); await sleep(3000); tell('ali'); await near('a1-running'); await quit(); await near('a2-quit')
-    await launch(A, '/tmp/n1', 9371); await sleep(3000); await quit(); await near('a3-again')
-    sh(`${LS} -f '${A}'`, true); await near('a4-lsregister'); await launch(A, '/tmp/n1', 9371); await sleep(3000); tell('ali'); await quit(); await near('a5-again')
-    await press('after an update')
-    sh('killall Dock; sleep 6', true); await near('a6-dock-restarted'); tell('nino'); await near('a7-nino'); tell('ali'); await near('a8-ali')
-  })
-  await step('renamed, with a hidden link at the old place', async () => {
-    sh(`mv '${A}' '${B}' && ln -s Ali.app '${A}' && chflags -h hidden '${A}'; ls -lO /Applications | grep -E 'Nino|Ali'`); await near('b1'); await press('renamed with a link'); await near('b2')
-    sh('killall Dock; sleep 6', true); await near('b3-dock-restarted'); await press('renamed with a link, Dock restarted'); await near('b4')
-    sh(`codesign --verify --deep --strict '${B}' && echo whole; open -b ${ID}; sleep 6; pgrep -fl 'Contents/MacOS/Nino$'; pkill -9 -f Contents/MacOS/Nino; open -R '${B}'; sleep 4`); await shot('finder')
-    sh(`osascript -e 'tell application "Finder" to close every window'`, true)
-  })
-  await step('and back', async () => { sh(`rm '${A}' && mv '${B}' '${A}'`); tell('nino'); await near('c1'); await press('back to Nino.app'); await near('c2') })
-  await step('renamed without a link', async () => { sh(`mv '${A}' '${B}'`); await near('d1'); await press('renamed, no link'); sh('killall Dock; sleep 6', true); await near('d2'); await press('renamed, no link, Dock restarted') })
+  const run = () => sh("pgrep -fl 'Contents/MacOS/Nino$'", true).out || 'NOTHING'
+  const look = async (why, pic) => {
+    const r = dock('perform action "AXPress" of (first UI element of list 1 whose name is "Nino" or name is "Ali")')
+    await sleep(3000); const a = run(); await sleep(6000); const b = run(); await sleep(6000)
+    console.log(`PRESS ${why}: 3s ${a} | 9s ${b} | 15s ${run()} (${r.slice(0, 90)})`)
+    if (/NOTHING/.test(b)) { await shot(pic); console.log('LOG ' + sh(`log show --last 25s --style compact --predicate 'process == "Dock" OR process == "CoreServicesUIAgent" OR process == "syspolicyd" OR process == "lsd"' | grep -iE 'nino|ali\\.app|launch|error|denied|bookmark' | cut -c1-330 | tail -25`, true).out) }
+    sh('pkill -9 -f Contents/MacOS/Nino', true); await sleep(2500)
+  }
+  sh('mkdir -p /tmp/next /tmp/bin')
+  let first = true
+  const fresh = async () => {
+    sh(`pkill -9 -f Contents/MacOS/Nino; rm -rf '${A}' '${B}'`, true)
+    install('0.0.5-alpha'); if (first) { sh(`ditto '${A}' '${N}'`); plugIn(N) }
+    nino('/tmp/n1'); await launch(A, '/tmp/n1', 9371); await sleep(3000); if (first) keep(); first = false; await quit(); await sleep(1500)
+    sh(`rm -rf '${A}' && ditto '${N}' '${A}'`)
+    await launch(A, '/tmp/n1', 9371); await sleep(3000); await quit(); await sleep(1500)
+  }
+  const link = () => sh(`mv '${A}' '${B}' && ln -s Ali.app '${A}' && chflags -h hidden '${A}'`)
+  await step('T1 replaced, not renamed', async () => { await fresh(); await look('T1', 't1') })
+  await step('T2 then renamed with a link', async () => { link(); await look('T2', 't2') })
+  await step('T3 replaced and renamed with a link at once', async () => { await fresh(); link(); await look('T3', 't3'); await look('T3 again', 't3b') })
+  await step('T4 without a link', async () => { await fresh(); sh(`mv '${A}' '${B}'`); await look('T4', 't4'); await look('T4 again', 't4b') })
+  await step('T5 registered after the rename', async () => { await fresh(); link(); sh(`${LS} -f '${B}'`, true); await look('T5', 't5') })
+  await step('T6 opened once by name in between', async () => { await fresh(); link(); await launch(B, '/tmp/n1', 9371); await sleep(3000); await quit(); await sleep(1500); await look('T6', 't6') })
   process.exit(0)
 })()
