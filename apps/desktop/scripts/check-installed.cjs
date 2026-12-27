@@ -111,8 +111,14 @@ async function mac() {
   whole(ALI)
   await tiles('2-ali')
   console.log(`    pressed: ${dock(`perform action "AXPress" of ${tile}`)}`)
-  await sleep(8000)
-  check('the icon kept in the Dock opens it', /Ali\.app/.test(sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout))
+  const pressed = Date.now()
+  const up = await until('the app from the Dock', () => /Ali\.app/.test(sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout), 45_000).catch(() => false)
+  if (!up) {
+    picture('darwin-dock-pressed.png')
+    console.log(sh('log', 'show', '--last', '55s', '--style', 'compact', '--predicate', 'process == "Dock" OR process == "CoreServicesUIAgent" OR process == "syspolicyd" OR process == "launchservicesd"').stdout.split('\n').filter((l) => /nino|ali\.app|denied|assess/i.test(l)).slice(-40).join('\n'))
+  }
+  check('the icon kept in the Dock opens it', up)
+  console.log(`    after ${Math.round((Date.now() - pressed) / 1000)} s`)
   // That one has a profile of its own, where Nino is chosen, so it must not end by itself: it would take her name back.
   sh('pkill', '-9', '-f', 'Contents/MacOS/Nino')
   await sleep(3000)
