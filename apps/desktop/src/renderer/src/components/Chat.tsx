@@ -25,7 +25,7 @@ import type { MessageKey } from '../../../shared/i18n/catalog'
 import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello } from './Home'
 import { WorkCard, WorkMessage, WorkTile } from './Works'
 import { restAt } from '../lib/chat-rest'
-import { QUIET_TOOLS } from '../lib/nino-status'
+import { isQuiet } from '../lib/quiet-tools'
 import { PLAIN_TOOLS } from '../lib/tool-names'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
@@ -213,7 +213,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
   const settled = (at: number) => !app.running || at !== lastTurn
   // Pending approvals and questions belong to the latest request's tool calls.
   const owned = (i: number, calls: AssistantMessageT['toolCalls']) =>
-    i === lastCalls && calls?.some((c) => !(home && QUIET_TOOLS.has(c.name)) && ((approval && owns(c.id, approval.request)) || question?.request.callId === c.id))
+    i === lastCalls && calls?.some((c) => !(home && isQuiet(c.name, c.arguments)) && ((approval && owns(c.id, approval.request)) || question?.request.callId === c.id))
 
   // In a bot chat, the bot's face and name start each of its replies (the first message after yours).
   const talking = app.running && !!live.streamText
@@ -649,7 +649,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
     )
   }
   const all: Part[] = props.parts ?? (m.toolCalls ?? []).map((call) => ({ kind: 'tool', call }))
-  const parts = props.quiet ? all.filter((p) => p.kind !== 'tool' || !QUIET_TOOLS.has(p.call.name)) : all
+  const parts = props.quiet ? all.filter((p) => p.kind !== 'tool' || (!isQuiet(p.call.name, p.call.arguments) && props.displays[p.call.id]?.kind !== 'work')) : all
   // A message whose reads joined an earlier line has nothing left to show.
   if (!parts.length && !m.content && !m.moa && !(m.reasoning && props.showReasoning)) return null
   return (

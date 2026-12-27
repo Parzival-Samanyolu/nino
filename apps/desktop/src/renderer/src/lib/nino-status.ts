@@ -7,6 +7,7 @@ import { useCast } from './cast'
 import { useT } from './i18n'
 import { useAway, useListening } from './motion'
 import type { NinoMood } from './nino'
+import { isQuiet } from './quiet-tools'
 
 /** How long her words stay after a turn ends, happy or worried; longer when she celebrates. */
 const LINGER = 4000
@@ -80,7 +81,7 @@ export function useNinoStatus(app: AppState, live: LiveState, asked: 'approval' 
     if (!app.running) return t('bots.sidebar.working')
     if (tool && tool.name in MEDIA_TOOL_KIND) return t(MAKING[MEDIA_TOOL_KIND[tool.name]])
     if (tool?.name === 'task' && !home) return t('chat.live.helper', { name: cast.helper.name, count: helping })
-    if (tool && (!home || !QUIET_TOOLS.has(tool.name))) return t('chat.live.running', { tool: tool.name })
+    if (tool && !(home && isQuiet(tool.name, tool.subject))) return t('chat.live.running', { tool: tool.name })
     if (tool) return t('bots.sidebar.working')
     if (live.status) return t(live.status.key, live.status.vars)
     return t(live.streamText ? 'shell.status.writing' : 'shell.status.thinking')
@@ -93,6 +94,3 @@ export function useNinoStatus(app: AppState, live: LiveState, asked: 'approval' 
     helping,
   }
 }
-
-/** Tools of the main chat that hand work on or look around in the app. Nothing about them shows there: it's all her. */
-export const QUIET_TOOLS: ReadonlySet<string> = new Set(['task', 'start_work', 'message_work', 'stop_work', 'overview', 'read_chat'])

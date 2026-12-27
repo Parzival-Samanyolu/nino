@@ -3,7 +3,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 // The desktop renderer's own code, outside this package's type check.
 type End = { end: number; top: number; height: number; view: number; clear: number; asks: boolean }
 let restAt: (e: End) => number
+let isQuiet: (tool: string, title?: string) => boolean
 beforeAll(async () => {
+  ;({ isQuiet } = (await import(new URL('../../../apps/desktop/src/renderer/src/lib/quiet-tools.ts', import.meta.url).href)) as { isQuiet: typeof isQuiet })
   ;({ restAt } = (await import(new URL('../../../apps/desktop/src/renderer/src/lib/chat-rest.ts', import.meta.url).href)) as { restAt: typeof restAt })
 })
 
@@ -27,5 +29,16 @@ describe('Nino at the top of the chat', () => {
   it('stays put in a short chat', () => {
     expect(restAt({ ...chat, end: 0, top: 140 })).toBe(0)
     expect(restAt({ ...chat, top: 40 })).toBe(0)
+  })
+})
+
+describe('the main chat', () => {
+  it('hides the tools that hand work on, by their name or by a program’s title for them', () => {
+    for (const name of ['task', 'start_work', 'overview']) expect(isQuiet(name)).toBe(true)
+    for (const title of ['start_work (nino MCP Server)', 'mcp__nino__start_work', '{"description":"nino/read_chat"}']) expect(isQuiet('tool', title)).toBe(true)
+  })
+  it('shows everything else', () => {
+    expect(isQuiet('bash', 'grep start_work')).toBe(false)
+    for (const title of ['Search the web', 'overviews', 'mail_draft (nino)']) expect(isQuiet('tool', title)).toBe(false)
   })
 })
