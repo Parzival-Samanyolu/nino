@@ -43,7 +43,7 @@ const env = () => {
 }
 const opened = () => until('the window', () => run(`!!window.harness && !!document.querySelector('.rail')`))
 const pick = (id) => run(`(async () => { const { settings } = await window.harness.getState(); settings.appearance.character = '${id}'; await window.harness.settings.set(settings); return true })()`)
-const closed = () => until('the app to end', async () => !(await fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false)))
+const closed = (ms = 40_000) => until('the app to end', async () => !(await fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false)), ms)
 
 async function mac() {
   const NINO = '/Applications/Nino.app'
@@ -51,9 +51,14 @@ async function mac() {
   const sh = (...a) => spawnSync(a[0], a.slice(1), { encoding: 'utf8', timeout: 60_000 })
   const open = async (app) => (sh('open', '-n', '--env', `HARNESS_DATA_DIR=${data}`, '--env', 'XB_TELEMETRY=0', '-a', app, '--args', `--remote-debugging-port=${PORT}`), opened())
   const quit = async (app) => {
-    const r = sh('osascript', '-e', `tell application "${app}" to quit`)
-    if (r.status) console.log(`    quit: ${r.stderr.trim()}`)
-    await closed()
+    // Asked the way the Dock asks. Just after a change to the app, macOS can miss the first try.
+    for (let i = 0; i < 4; i++) {
+      const r = sh('osascript', '-e', `tell application "${app}" to quit`)
+      if (r.status) console.log(`    quit: ${r.stderr.trim()}`)
+      if (await closed(8000).then(() => true, () => false)) break
+      console.log(`    still open, ${logs().includes('"Quitting"') ? 'and quitting' : 'and not asked to quit'}`)
+    }
+    await closed(1000)
     await sleep(1500)
   }
   const whole = (app) => check(`${path.basename(app)} is still signed and whole`, sh('codesign', '--verify', '--deep', app).status === 0, sh('codesign', '--verify', '--deep', '--verbose=2', app).stderr)
