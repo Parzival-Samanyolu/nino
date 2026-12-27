@@ -1,6 +1,6 @@
-name: Self-update
+name: Mac name and icon
 
-# Tries the published releases on a real Mac: 0.0.4-alpha updates itself to 0.0.5-alpha. Publishes nothing.
+# Tries on a real Mac, with the published releases, what may change on an installed app. Publishes nothing.
 on:
   push:
     branches: ['next/self-update']
@@ -11,26 +11,10 @@ permissions:
 jobs:
   mac:
     runs-on: macos-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install 0.0.4-alpha as a person would
-        run: |
-          curl -fsSL -o old.dmg https://github.com/Parzival-Samanyolu/nino/releases/download/v0.0.4-alpha/Nino-0.0.4-alpha-mac-universal.dmg
-          hdiutil attach -nobrowse -mountpoint /tmp/nino-dmg old.dmg
-          ditto /tmp/nino-dmg/Nino.app /Applications/Nino.app
-          hdiutil detach /tmp/nino-dmg
-      - run: node scripts/self-update.cjs 0.0.4-alpha 0.0.5-alpha
-      - name: The new download on its own
-        if: always()
-        run: |
-          curl -fsSL -o new.dmg https://github.com/Parzival-Samanyolu/nino/releases/download/v0.0.5-alpha/Nino-0.0.5-alpha-mac-universal.dmg
-          hdiutil verify new.dmg
-          hdiutil attach -nobrowse -mountpoint /tmp/nino-dmg new.dmg
-          codesign --verify --deep --strict --verbose=2 /tmp/nino-dmg/Nino.app
-          codesign -d -r- /tmp/nino-dmg/Nino.app
-          # Exactly what 0.0.4-alpha asks of an update.
-          codesign --verify --deep -R='identifier "io.github.parzival-samanyolu.nino" and certificate root = H"45c78e045494266845104574b1c4cf1d3474dfdf"' /tmp/nino-dmg/Nino.app && echo "ok  0.0.4-alpha accepts it"
-          hdiutil detach /tmp/nino-dmg
+      - run: node scripts/mac-name.cjs
