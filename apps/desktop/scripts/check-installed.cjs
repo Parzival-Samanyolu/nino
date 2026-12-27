@@ -82,8 +82,9 @@ async function mac() {
   console.log(`    pressed: ${dock(`perform action "AXPress" of ${tile}`)}`)
   await sleep(8000)
   console.log(`    the kept tile opened: ${sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout.trim() || 'nothing'}`)
-  sh('osascript', '-e', `tell application "${ALI}" to quit`)
-  await sleep(4000)
+  // That one has a profile of its own, where Nino is chosen, so it must not end by itself: it would take her name back.
+  sh('pkill', '-9', '-f', 'Contents/MacOS/Nino')
+  await sleep(3000)
   await open(ALI)
   await sleep(3000)
   picture('darwin-installed-ali.png')
