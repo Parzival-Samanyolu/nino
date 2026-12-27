@@ -24,6 +24,8 @@ function addDockTile(app) {
   fs.copyFileSync(path.join(from, 'Info.plist'), path.join(contents, 'Info.plist'))
   fs.copyFileSync(path.join(__dirname, '..', 'src', 'main', 'icons', 'ali.png'), path.join(contents, 'Resources', 'ali.png'))
   execFileSync('/usr/bin/xcrun', ['clang', '-bundle', '-fobjc-arc', '-Os', '-Wall', '-Werror', '-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=12.0', '-framework', 'Cocoa', '-o', path.join(contents, 'MacOS', 'NinoTile'), path.join(from, 'NinoTile.m')], { stdio: 'inherit' })
+  // electron-builder signs what it knows inside the app, and not this. A release signs it again (self-sign.cjs).
+  execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', path.join(contents, '..')], { stdio: 'inherit' })
   console.log('  • added the Dock icon plug-in')
 }
 
