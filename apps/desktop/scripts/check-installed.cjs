@@ -70,11 +70,12 @@ async function mac() {
   }
   // The Dock through accessibility, as a person sees it. What it says is printed: another macOS may word its menu differently.
   const dock = (...lines) => { const r = sh('osascript', '-e', 'tell application "System Events" to tell process "Dock"', ...lines.flatMap((l) => ['-e', l]), '-e', 'end tell'); return (r.status ? r.stderr : r.stdout).trim() }
-  const tile = 'UI element "Nino" of list 1'
+  const tile = '(first UI element of list 1 whose name is "Nino" or name is "Ali")'
   /** The icon in the Dock, small: how dark it is on its left and right tells the two apart, and one Nino from another version of her. */
   const tileFile = (when) => path.join(shots, `darwin-dock-${when}.png`)
   const tiles = async (when) => {
     await sleep(1500)
+    console.log(`    in the Dock it is called ${dock(`get name of ${tile}`)}`)
     const [x, y, w, h] = dock(`get {position, size} of ${tile}`).split(',').map((n) => Math.round(Number(n)))
     sh('screencapture', '-x', `-R${x},${y},${w},${h}`, tileFile(when))
     if (process.env.PICTURES_IN_LOG && fs.existsSync(tileFile(when))) console.log(`PIC dock-${when}.png ${fs.readFileSync(tileFile(when)).toString('base64')}`)
