@@ -70,20 +70,42 @@ async function mac() {
   }
   // The Dock through accessibility, as a person sees it. What it says is printed: another macOS may word its menu differently.
   const dock = (...lines) => { const r = sh('osascript', '-e', 'tell application "System Events" to tell process "Dock"', ...lines.flatMap((l) => ['-e', l]), '-e', 'end tell'); return (r.status ? r.stderr : r.stdout).trim() }
-  const tiles = (when) => (console.log(`    Dock ${when}: ${dock('get name of every UI element of list 1')}`), picture(`darwin-dock-${when.replace(/\W+/g, '-')}.png`))
-  sh('ditto', path.join(release, 'mac-universal/Nino.app'), NINO)
-  await open(NINO)
   const tile = 'UI element "Nino" of list 1'
+  /** The icon in the Dock, small: how dark it is on its left and right tells the two apart, and one Nino from another version of her. */
+  const tileFile = (when) => path.join(shots, `darwin-dock-${when}.png`)
+  const tiles = async (when) => {
+    await sleep(1500)
+    const [x, y, w, h] = dock(`get {position, size} of ${tile}`).split(',').map((n) => Math.round(Number(n)))
+    sh('screencapture', '-x', `-R${x},${y},${w},${h}`, tileFile(when))
+    if (process.env.PICTURES_IN_LOG && fs.existsSync(tileFile(when))) console.log(`PIC dock-${when}.png ${fs.readFileSync(tileFile(when)).toString('base64')}`)
+  }
+  // An older version in the Dock, whose place this one takes, is how most people meet it.
+  if (process.env.UPDATE_FROM) {
+    const dmg = path.join(work, 'old.dmg')
+    const v = process.env.UPDATE_FROM
+    sh('curl', '-fsSL', '-o', dmg, `https://github.com/Parzival-Samanyolu/nino/releases/download/v${v}/Nino-${v}-mac-universal.dmg`)
+    sh('hdiutil', 'attach', '-nobrowse', '-mountpoint', path.join(work, 'dmg'), dmg)
+    sh('ditto', path.join(work, 'dmg/Nino.app'), NINO)
+    sh('hdiutil', 'detach', path.join(work, 'dmg'))
+  } else sh('ditto', path.join(release, 'mac-universal/Nino.app'), NINO)
+  await open(NINO)
   dock(`perform action "AXShowMenu" of ${tile}`, 'delay 1', `click menu item "Options" of menu 1 of ${tile}`, 'delay 1', `click menu item "Keep in Dock" of menu 1 of menu item "Options" of menu 1 of ${tile}`)
   await sleep(1000)
-  tiles('kept')
+  if (process.env.UPDATE_FROM) {
+    await quit(NINO)
+    fs.rmSync(NINO, { recursive: true })
+    sh('ditto', path.join(release, 'mac-universal/Nino.app'), NINO)
+    await open(NINO)
+    console.log(`    ${process.env.UPDATE_FROM} gave its place to ${version}`)
+  }
+  await tiles('1-nino')
   check('Nino starts with the icon of the app', !icon(NINO))
   await pick('ali')
   await until('Ali’s icon', () => icon(NINO))
   await quit(NINO)
   check('after quitting it is Ali.app', fs.existsSync(ALI) && !fs.existsSync(NINO), logs().split('\n').filter((l) => l.includes('"look"')).join('\n'))
   whole(ALI)
-  tiles('after Ali')
+  await tiles('2-ali')
   console.log(`    pressed: ${dock(`perform action "AXPress" of ${tile}`)}`)
   await sleep(8000)
   console.log(`    the kept tile opened: ${sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout.trim() || 'nothing'}`)
@@ -96,6 +118,9 @@ async function mac() {
   check('Ali.app opens and stays Ali', icon(ALI))
   await quit(ALI)
   check('and keeps its name', fs.existsSync(ALI))
+  sh('killall', 'Dock')
+  await sleep(5000)
+  await tiles('3-dock-restarted')
   await open(ALI)
   await pick('nino')
   await until('Nino’s icon', () => !icon(ALI))
@@ -103,7 +128,9 @@ async function mac() {
   check('back to Nino.app', fs.existsSync(NINO) && !fs.existsSync(ALI))
   whole(NINO)
   check('with nothing left behind', sh('codesign', '--verify', '--deep', '--strict', NINO).status === 0)
-  tiles('back to Nino')
+  await tiles('4-back')
+  const same = (a, b) => fs.readFileSync(tileFile(a)).equals(fs.readFileSync(tileFile(b)))
+  console.log(`    the Dock's picture: Ali ${same('1-nino', '2-ali') ? 'is Nino' : 'differs'}, after its restart ${same('2-ali', '3-dock-restarted') ? 'the same' : 'another'}, back ${same('1-nino', '4-back') ? 'to Nino' : 'to another'}`)
   await open(NINO)
   await run(`(async () => { const { settings } = await window.harness.getState(); settings.app.launchAtLogin = true; settings.appearance.character = 'ali'; await window.harness.settings.set(settings) })()`)
   await until('Ali’s icon again', () => icon(NINO))
@@ -114,7 +141,7 @@ async function mac() {
   await open(ALI)
   console.log(`    the app then says: ${await run(`window.harness.getState().then((s) => s.settings.app.launchAtLogin)`)}`)
   await quit(ALI)
-  tiles('at the end')
+  await tiles('5-end')
 }
 
 async function windows() {

@@ -1,6 +1,8 @@
 // electron-builder afterPack hook (runs before signing). node-pty's `spawn-helper` (macOS/Linux)
 // is published without the execute bit, and without it every terminal fails with
 // "posix_spawnp failed". Set it on the unpacked copy inside the app.
+// The Mac app also gets the small plug-in that draws its icon in the Dock while it's closed.
+const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -11,6 +13,18 @@ function walk(dir, found) {
     else if (e.name === 'spawn-helper') found.push(p)
   }
   return found
+}
+
+/** Compiles native/dock-tile for both kinds of Mac. The app's Info.plist names it (NSDockTilePlugIn). */
+function addDockTile(app) {
+  const from = path.join(__dirname, '..', 'native', 'dock-tile')
+  const contents = path.join(app, 'Contents', 'PlugIns', 'NinoTile.docktileplugin', 'Contents')
+  fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true })
+  fs.mkdirSync(path.join(contents, 'Resources'), { recursive: true })
+  fs.copyFileSync(path.join(from, 'Info.plist'), path.join(contents, 'Info.plist'))
+  fs.copyFileSync(path.join(__dirname, '..', 'src', 'main', 'icons', 'ali.png'), path.join(contents, 'Resources', 'ali.png'))
+  execFileSync('/usr/bin/xcrun', ['clang', '-bundle', '-fobjc-arc', '-Os', '-Wall', '-Werror', '-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=12.0', '-framework', 'Cocoa', '-o', path.join(contents, 'MacOS', 'NinoTile'), path.join(from, 'NinoTile.m')], { stdio: 'inherit' })
+  console.log('  • added the Dock icon plug-in')
 }
 
 exports.default = async function afterPack(context) {
@@ -25,4 +39,6 @@ exports.default = async function afterPack(context) {
     fs.chmodSync(helper, 0o755)
     console.log(`  • made ${path.relative(resources, helper)} executable`)
   }
+  // The two halves of the universal app are packed first, in folders of their own.
+  if (context.electronPlatformName === 'darwin' && !context.appOutDir.endsWith('-temp')) addDockTile(path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`))
 }

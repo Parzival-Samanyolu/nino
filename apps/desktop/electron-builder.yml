@@ -45,6 +45,8 @@ mac:
   # Only the display name may be non-ASCII: Electron finds its helper apps via CFBundleName.
   extendInfo:
     CFBundleDisplayName: Nino
+    # Draws the icon in the Dock while the app is closed (native/dock-tile, added in after-pack.cjs).
+    NSDockTilePlugIn: NinoTile.docktileplugin
     # Shown when voice input first asks for the microphone.
     NSMicrophoneUsageDescription: Nino uses the microphone when you dictate a message.
   target:

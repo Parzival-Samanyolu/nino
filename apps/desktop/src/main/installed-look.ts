@@ -3,7 +3,8 @@
 // Nino's own icon and name outside its window.
 //
 // macOS    the app gets a custom icon, as when you paste one in Finder's Get Info, and its file is
-//          called Ali.app. The signature covers what is in Contents, so it stays valid.
+//          called Ali.app. The signature covers what is in Contents, so it stays valid. The Dock
+//          doesn't look at that icon again, so a plug-in of ours draws it there (native/dock-tile).
 // Windows  the Start menu, desktop and taskbar shortcuts change. The name goes through the value the
 //          installer keeps in the registry, so an update or uninstall still finds them.
 // Linux    a launcher of your own covers the one a package installed. An AppImage installs nothing.
@@ -12,7 +13,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { app, shell } from 'electron'
+import { app, shell, systemPreferences } from 'electron'
 import { EDITION } from '../shared/edition'
 import { characterIcon, type CharacterId } from './character-icon'
 import { APP_ID, icoFrom, installerKey, launcherFor, macRename, ownLauncher } from './installed-look-files'
@@ -66,6 +67,9 @@ const SET_ICON = `ObjC.import('AppKit'); function run(a) { const image = a[1] ? 
 
 async function macIcon(id: CharacterId) {
   const at = bundle()
+  // For the Dock's plug-in, which reads it when it hears about it and each time the Dock starts.
+  systemPreferences.setUserDefault('Character', 'string', id)
+  systemPreferences.postNotification(`${APP_ID}.look`, {}, true)
   // Opened from the disk image, or from the read-only copy macOS makes of a downloaded app.
   if (!macRename(at, 'x', os.homedir())) return
   const has = fs.existsSync(path.join(at, 'Icon\r'))
