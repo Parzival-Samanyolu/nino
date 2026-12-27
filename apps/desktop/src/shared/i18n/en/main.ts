@@ -172,6 +172,7 @@ export default {
   'main.brief.prompt': 'Write my morning brief in under 150 words. Start with the one thing that needs me most today. Then short bullets: what waits for my answer, what ended since yesterday, and new mail that needs a reply, if you can read my mail. Skip a part that is empty. Use the task list below for the first two. Only read: change no files, run no commands and write no emails.',
   'main.notify.error': 'Stopped with an error.',
   'main.notify.aborted': 'Stopped.',
+  'main.notify.closed': 'The app was closed before I was done.',
   'main.notify.maxSteps': 'Hit the step limit.',
   'main.notify.budget': 'Hit the budget limit.',
   'main.notify.repeating': 'Stopped: it kept repeating itself.',

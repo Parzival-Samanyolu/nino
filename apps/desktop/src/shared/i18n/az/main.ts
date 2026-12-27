@@ -167,6 +167,7 @@ export default {
   'main.brief.prompt': '150 sözdən qısa səhər xülasəmi yaz. Bu gün mənə ən çox ehtiyacı olan bir işlə başla. Sonra qısa bəndlər: cavabımı gözləyənlər, dünəndən bəri bitənlər və poçtumu oxuya bilirsənsə, cavab istəyən yeni məktublar. Boş hissəni burax. İlk ikisi üçün aşağıdakı tapşırıq siyahısından istifadə et. Yalnız oxu: heç bir faylı dəyişmə, əmr işə salma, məktub yazma.',
   'main.notify.error': 'Xəta ilə dayandı.',
   'main.notify.aborted': 'Dayandırıldı.',
+  'main.notify.closed': 'Mən bitirməmiş tətbiq bağlandı.',
   'main.notify.maxSteps': 'Addım limitinə çatdı.',
   'main.notify.budget': 'Büdcə limitinə çatdı.',
   'main.notify.repeating': 'Dayandı: eyni şeyi təkrarlayırdı.',

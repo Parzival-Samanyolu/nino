@@ -167,6 +167,7 @@ export default {
   'main.brief.prompt': '150 kelimeden kısa sabah özetimi yaz. Bugün bana en çok ihtiyacı olan tek işle başla. Sonra kısa maddeler: yanıtımı bekleyenler, dünden beri bitenler ve postamı okuyabiliyorsan yanıt isteyen yeni e-postalar. Boş kalan bölümü atla. İlk ikisi için aşağıdaki görev listesini kullan. Yalnızca oku: dosya değiştirme, komut çalıştırma, e-posta yazma.',
   'main.notify.error': 'Bir hatayla durdu.',
   'main.notify.aborted': 'Durduruldu.',
+  'main.notify.closed': 'Ben bitirmeden uygulama kapandı.',
   'main.notify.maxSteps': 'Adım sınırına ulaştı.',
   'main.notify.budget': 'Bütçe sınırına ulaştı.',
   'main.notify.repeating': 'Durdu: aynı şeyi tekrarlayıp duruyordu.',

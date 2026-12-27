@@ -168,6 +168,19 @@ it('tells a job of the main chat to write to you, and says nothing when you stop
   expect(asked.at(-1)!.all).toContain('The user stopped the work \\"Tidy the shop\\"')
 })
 
+it('says that closing the app ended what she worked on', async () => {
+  const held = new Promise<void>(() => {})
+  answer = (ask, n) => (/tidy it up/.test(ask) ? (n ? { say: 'On it.' } : { call: ['start_work', { title: 'Tidy the shop', instructions: 'HELPER: tidy' }] }) : { say: 'Never said.', wait: held })
+  await start()
+  await nino.sendMessage('tidy it up')
+  await until('the job', () => asked.some((x) => /HELPER/.test(x.ask)))
+  await nino.dispose()
+  await start()
+  const last = (await nino.openMain()).session!.messages.at(-1)
+  expect(last).toMatchObject({ role: 'user', work: { title: 'Tidy the shop', ok: false, report: 'The app was closed before I was done.' } })
+  expect(last).not.toHaveProperty('work.stopped')
+})
+
 it('runs an automation in the main chat while another chat stays on screen', async () => {
   let go = () => {}
   const held = new Promise<void>((r) => (go = r))

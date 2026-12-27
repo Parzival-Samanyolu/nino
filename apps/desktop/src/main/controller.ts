@@ -1315,7 +1315,10 @@ export class AppController {
   }
 
   /** Stops running chats (so partial replies are saved) and MCP servers. */
+  private closing = false
+
   async dispose() {
+    this.closing = true
     if (this.catchUpTimer) clearTimeout(this.catchUpTimer)
     this.media.dispose()
     this.scheduler.dispose()
@@ -3315,6 +3318,8 @@ export class AppController {
       const { title, work } = session.meta
       const files = work ? new Set((session.checkpoints ?? []).flatMap((c) => Object.keys(c.files))).size : 0
       const home = chat === this.mainId
+      // Closing the app ended it, so you find that in the chat when you come back.
+      if (home && this.closing) return await this.addTo(chat, workMessage({ sessionId: id, title, ok, report: ok ? report : tm('main.notify.closed'), ...(files && { files }) }, true))
       // You stopped it yourself: nothing to tell. The main chat only knows it with your next message.
       if (home && reason === 'aborted') return await this.noteTo(chat, `The user stopped the work "${title}" before it was finished.${files ? ` It had changed ${files} file${files === 1 ? '' : 's'}.` : ''}`)
       await this.addTo(chat, workMessage({ sessionId: id, title, ok, report, ...(files && { files }), ...(reason === 'aborted' && { stopped: true }) }, home))
