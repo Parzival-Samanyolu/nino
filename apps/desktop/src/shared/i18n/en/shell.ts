@@ -199,6 +199,8 @@ export default {
   'work.steps': 'Steps',
   'work.files': { one: '{count} file changed', other: '{count} files changed' },
   'work.undone': 'Changes undone',
+  'work.failed': 'I couldn’t finish “{title}”.',
+  'work.calm': 'All calm.',
   'shell.approval.make.image': '{name} wants to make a picture',
   'shell.approval.make.edit': '{name} wants to change a picture',
   'shell.approval.make.speech': '{name} wants to make a voice clip',

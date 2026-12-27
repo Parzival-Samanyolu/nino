@@ -15,10 +15,12 @@ import { NewProjectDialog, ProjectPage, ProjectsPage } from './components/Projec
 import { CHATS, Rail, areasFor, type Area } from './components/Rail'
 import { Sidebar } from './components/Sidebar'
 import { StatusLine } from './components/StatusLine'
+import { TopNino } from './components/TopNino'
 import { HomeStrip, isHome } from './components/Home'
 import { WorkContext, WorkRows } from './components/Works'
 import { nameModels } from './lib/format'
 import { isBotChat } from '@harness/core/bots'
+import type { TaskItem } from '@harness/core/tasks'
 import { StatusBar } from './components/StatusBar'
 import { TasksPage } from './components/TasksPage'
 import { AutomationsPage } from './components/AutomationsPage'
@@ -267,7 +269,7 @@ export function App() {
   /** What the sidebar lists. */
   const [area, setArea] = useState<Area>(CHATS)
   /** What the main area shows in place of the chat: the Media page, every project, or one project's page. */
-  const [page, setPage] = useState<{ kind: 'media'; area: MediaArea; project: string | null } | { kind: 'tasks' } | { kind: 'automations' } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
+  const [page, setPage] = useState<{ kind: 'media'; area: MediaArea; project: string | null } | { kind: 'tasks'; /** Unfolds this job of the main chat. */ work?: string } | { kind: 'automations' } | { kind: 'projects' } | { kind: 'project'; id: string } | null>(null)
   const [newProject, setNewProject] = useState(false)
   const [rightTab, setRightTab] = useState<RightTab>('files')
   /** The empty chat behind a project page's message box. The page stays until something is sent in it. */
@@ -502,6 +504,12 @@ export function App() {
   const answer = (a: PermissionAnswer) => approval && respond(activeId(app), approval.callId, a)
   const works = useMemo(() => app && { app, lives, pending, onAnswer: respond, onState: setState, onError: fail }, [app, lives, pending, respond, setState, fail])
 
+  // From Nino's panel: a job of the main chat opens on the Tasks page, as that chat only shows what came of it.
+  const openTask = (x: TaskItem) => {
+    if (x.workId && x.state === 'working' && x.sessionId === app?.main.id) return (setArea('tasks'), setPage({ kind: 'tasks', work: x.workId }))
+    api.sessions.open(x.sessionId).then(reveal, fail)
+  }
+
   // Global shortcuts (rebindable ones come from Settings › System › Keyboard shortcuts).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -650,7 +658,7 @@ export function App() {
             onMedia={(area, project) => setPage({ kind: 'media', area, project })}
             update={update}
           />}
-          <main className="main">
+          <main className={`main ${!page && !bots && app.settings.appearance.nino.show ? 'with-top' : ''} ${home && app.settings.appearance.nino.show ? 'home-chat' : ''}`}>
             {page?.kind === 'media' ? (
               <MediaPage
                 app={app}
@@ -666,7 +674,9 @@ export function App() {
             ) : page?.kind === 'automations' ? (
               <AutomationsPage app={app} open={autoOpen} onState={setState} onError={fail} onSay={sayInMain} onChat={reveal} />
             ) : page?.kind === 'tasks' ? (
-              <TasksPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onChat={reveal} />
+              <WorkContext.Provider value={works}>
+                <TasksPage key={page.work} app={app} work={page.work} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onChat={reveal} />
+              </WorkContext.Provider>
             ) : page?.kind === 'projects' || (page && !shownProject) ? (
               <ProjectsPage app={app} live={live} onDismiss={dismiss} onState={setState} onError={fail} onSettings={openSettings} onProject={openProject} onNew={() => setNewProject(true)} />
             ) : shownProject ? (
@@ -692,6 +702,7 @@ export function App() {
             ) : (
               <WorkContext.Provider value={works}>
                 {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, hidden: home, onBottom: toggleBottom, onRight: toggleRight }} onProject={openProject} bare={bots} />}
+                {!bots && app.settings.appearance.nino.show && <TopNino key={`top-${sessionId}`} app={app} live={live} waiting={approval ? 'approval' : question ? 'question' : null} onState={setState} onError={fail} onTask={openTask} />}
                 <Chat
                   key={sessionId}
                   app={app}
@@ -715,7 +726,7 @@ export function App() {
                 <div className="chat-foot">
                   {home && <HomeStrip app={app} onState={setState} onError={fail} />}
                   <WorkRows />
-                  {!bots && <StatusLine app={app} live={live} waiting={approval ? 'approval' : question ? 'question' : null} />}
+                  {!bots && !app.settings.appearance.nino.show && <StatusLine app={app} live={live} waiting={approval ? 'approval' : question ? 'question' : null} />}
                   {composer()}
                   <StatusBar app={app} live={live} onUsage={() => openSettings('usage')} onResources={() => openSettings('logs.performance')} onPlan={() => openSettings('providers.keys')} onChanges={showChanges} />
                 </div>

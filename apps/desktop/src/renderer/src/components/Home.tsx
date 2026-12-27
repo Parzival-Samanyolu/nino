@@ -5,10 +5,8 @@ import { api } from '../lib/api'
 import { useCast } from '../lib/cast'
 import { useT } from '../lib/i18n'
 import { Markdown } from '../lib/Markdown'
-import { useAway, useListening } from '../lib/motion'
 import { DraftCard } from './AutomationsPanel'
 import { AppIcon } from './icons'
-import { Nino } from './Nino'
 import { boardOf } from './TasksPage'
 
 // The main chat: one chat that is always there, tied to no project. What it shows besides messages:
@@ -27,9 +25,6 @@ const briefOf = (app: AppState) => app.settings.schedules.find((s) => s.brief)
 /** Before the first message: a hello and a few things to start with. */
 export function HomeHello({ app, onError, onSettings }: Omit<Acts, 'onState'> & { onSettings: (tab: string) => void }) {
   const { t } = useT()
-  const { show, move } = app.settings.appearance.nino
-  const away = useAway()
-  const listening = useListening()
   const name = app.settings.profile.name.trim()
   const hour = new Date().getHours()
   const hello: MessageKey = hour >= 5 && hour < 12 ? 'home.morning' : hour >= 12 && hour < 18 ? 'home.afternoon' : 'home.evening'
@@ -37,7 +32,6 @@ export function HomeHello({ app, onError, onSettings }: Omit<Acts, 'onState'> & 
   const asks = [t('home.ask.plate'), mail ? t('home.ask.mail') : t('home.ask.web'), t('home.ask.work')]
   return (
     <div className="empty home-hello">
-      {show && <Nino size={64} move={move} mood={listening ? 'listening' : away ? 'sleepy' : 'happy'} />}
       <h2>{t(hello, { name: name ? `, ${name}` : '' })}</h2>
       <div className="quick-replies">
         {asks.map((a) => (
@@ -81,37 +75,21 @@ export function BriefOffer({ app, onState, onError }: Acts) {
   )
 }
 
-/** Above the message box: chats that wait for you, and work under way. */
+/** Above the message box: other chats that wait for you. What only runs shows in Nino's panel. */
 export function HomeStrip({ app, onState, onError }: Acts) {
   const { t } = useT()
-  const board = useMemo(() => boardOf(app), [app])
-  const waits = board.needsYou.filter((x) => x.sessionId !== app.main.id)
-  const works = board.working.filter((x) => x.sessionId !== app.main.id)
-  const needs = waits.slice(0, 3)
-  const busy = works.slice(0, 3)
-  if (!needs.length && !busy.length) return null
-  const more = waits.length + works.length - needs.length - busy.length
-  const open = (id: string) => void api.sessions.open(id).then(onState, onError)
+  const waits = useMemo(() => boardOf(app).needsYou.filter((x) => x.sessionId !== app.main.id), [app])
+  if (!waits.length) return null
   return (
     <div className="home-strip" role="group" aria-label={t('home.strip')}>
-      {needs.map((x) => (
-        <button key={x.workId ?? x.sessionId} className="chip needs" title={x.title} onClick={() => open(x.sessionId)}>
+      {waits.slice(0, 3).map((x) => (
+        <button key={x.workId ?? x.sessionId} className="chip needs" title={x.title} onClick={() => void api.sessions.open(x.sessionId).then(onState, onError)}>
           <AppIcon name={x.state === 'review' ? 'mail' : x.state === 'question' ? 'chats' : 'shield'} size={15} />
           <span className="ellipsis">{x.title}</span>
           <b>{t('home.waits')}</b>
         </button>
       ))}
-      {busy.map((x) => (
-        <button key={x.workId ?? x.sessionId} className="chip" title={x.title} onClick={() => open(x.sessionId)}>
-          <span className="dots" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="ellipsis">{x.title}</span>
-        </button>
-      ))}
-      {more > 0 && <span className="muted small">+{more}</span>}
+      {waits.length > 3 && <span className="muted small">+{waits.length - 3}</span>}
     </div>
   )
 }
@@ -144,7 +122,8 @@ export function Earlier({ app, onError }: Omit<Acts, 'onState'>) {
       setPages((cur) => [...p.messages, ...cur])
       setNext(p.more ? p.next : null)
     }, onError)
-  const said = pages.filter((m) => (m.role === 'user' && !m.synthetic && m.content.trim()) || (m.role === 'assistant' && m.content.trim()))
+  // What finished work told you counts as said by Nino.
+  const said = pages.map((m): ChatMessage => (m.role === 'user' && m.work && !m.work.stopped ? { role: 'assistant', content: m.work.report } : m)).filter((m) => (m.role === 'user' && !m.synthetic && m.content.trim()) || (m.role === 'assistant' && m.content.trim()))
   return (
     <div className="earlier">
       {next !== null && (

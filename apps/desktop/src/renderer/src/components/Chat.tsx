@@ -23,7 +23,9 @@ import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello } from './Home'
-import { WorkCard, WorkTile } from './Works'
+import { WorkCard, WorkMessage, WorkTile } from './Works'
+import { restAt } from '../lib/chat-rest'
+import { QUIET_TOOLS } from '../lib/nino-status'
 import { PLAIN_TOOLS } from '../lib/tool-names'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
@@ -122,10 +124,21 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
   const [away, setAway] = useState(false)
   const appearance = app.settings.appearance
 
+  // Where it rests: at its end, with the newest reply below Nino.
+  const endOf = (el: HTMLElement) => {
+    const end = el.scrollHeight - el.clientHeight
+    const main = el.closest('.with-top')
+    const asks = !!el.querySelector('.approval, .question')
+    const last = [...el.querySelectorAll<HTMLElement>(asks ? '.approval, .question' : '.chat-inner > .assistant .md')].at(-1)
+    if (!main || !last) return end
+    const clear = parseFloat(getComputedStyle(main).getPropertyValue('--clear-says')) + 8
+    const top = last.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
+    return restAt({ end, top, height: last.offsetHeight, view: el.clientHeight, clear, asks })
+  }
   const onScroll = () => {
     const el = scroller.current
     if (!el) return
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    const near = Math.abs(endOf(el) - el.scrollTop) < 80 || el.scrollHeight - el.scrollTop - el.clientHeight < 80
     stick.current = near
     setAway(!near)
   }
@@ -134,11 +147,11 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
     if (!el) return
     stick.current = true
     setAway(false)
-    el.scrollTop = el.scrollHeight
+    el.scrollTop = endOf(el)
   }
   useLayoutEffect(() => {
     const el = scroller.current
-    if (el && stick.current) el.scrollTop = el.scrollHeight
+    if (el && stick.current) el.scrollTop = endOf(el)
   })
   useEffect(() => {
     stick.current = true
@@ -151,7 +164,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
     const el = scroller.current
     if (!el || !inner.current) return
     const watcher = new ResizeObserver(() => {
-      if (stick.current) el.scrollTop = el.scrollHeight
+      if (stick.current) el.scrollTop = endOf(el)
     })
     watcher.observe(inner.current)
     return () => watcher.disconnect()
@@ -200,7 +213,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
   const settled = (at: number) => !app.running || at !== lastTurn
   // Pending approvals and questions belong to the latest request's tool calls.
   const owned = (i: number, calls: AssistantMessageT['toolCalls']) =>
-    i === lastCalls && calls?.some((c) => (approval && owns(c.id, approval.request)) || question?.request.callId === c.id)
+    i === lastCalls && calls?.some((c) => !(home && QUIET_TOOLS.has(c.name)) && ((approval && owns(c.id, approval.request)) || question?.request.callId === c.id))
 
   // In a bot chat, the bot's face and name start each of its replies (the first message after yours).
   const talking = app.running && !!live.streamText
@@ -275,6 +288,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
           const bar = end && settled(end.at) && <UndoBar key={`r${end.at}`} turn={end} cwd={session.meta.cwd} running={app.running} onUndo={onUndo} />
           if (m.role === 'user' && m.synthetic === 'work' && m.work) {
             const { work } = m
+            if (home) return <WorkMessage key={i} work={work} fresh={i >= oldCount} onState={onState} onError={onError} />
             const there = [...app.projects.flatMap((p) => p.sessions), ...app.looseChats].some((s) => s.id === work.sessionId)
             return <WorkCard key={i} work={work} fresh={i >= oldCount} chat={there} onState={onState} onError={onError} />
           }
@@ -303,6 +317,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
                 message={m}
                 fresh={i >= oldCount}
                 parts={parts?.get(i)}
+                quiet={home}
                 who={who}
                 faces={faces}
                 index={i}
@@ -328,7 +343,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         {approval && !owned(lastCalls, (session.messages[lastCalls] as AssistantMessageT | undefined)?.toolCalls) && (
           // Fallback: the tool card isn't rendered yet, so show the approval on its own.
           <div className="tool tool-awaiting asking">
-            <Approval key={approval.request.callId} request={approval.request} who={approval.request.callId.includes('/') ? cast.helper.name : who} onAnswer={approval.onAnswer} />
+            <Approval key={approval.request.callId} request={approval.request} who={approval.request.callId.includes('/') && !home ? cast.helper.name : who} onAnswer={approval.onAnswer} />
           </div>
         )}
         {app.running && !approval && !question && (
@@ -388,7 +403,6 @@ function EmptyChat({ app, project }: { app: AppState; project?: string }) {
   const listening = useListening()
   return (
     <div className="empty">
-      {show && <Nino size={64} move={move} mood={listening ? 'listening' : away ? 'sleepy' : 'idle'} />}
       <h2>{project ? t('shell.empty.inProject', { name: project }) : t('chat.empty.title')}</h2>
       {app.workspace && !app.ownFolder && <p className="muted">{rich(t('shell.empty.folder'), { folder: <code>{tilde(app.workspace, app.home)}</code> })}</p>}
       <ul className="tips">
@@ -588,6 +602,8 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   fresh: boolean
   /** Its tool calls as cards and folded reads; left out when every call shows as a card. */
   parts?: Part[]
+  /** The main chat: cards of work she hands on don't show. */
+  quiet?: boolean
   /** Who asks for approvals: Nino, or the chat's bot. */
   who: string
   faces: Faces
@@ -632,7 +648,8 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       />
     )
   }
-  const parts: Part[] = props.parts ?? (m.toolCalls ?? []).map((call) => ({ kind: 'tool', call }))
+  const all: Part[] = props.parts ?? (m.toolCalls ?? []).map((call) => ({ kind: 'tool', call }))
+  const parts = props.quiet ? all.filter((p) => p.kind !== 'tool' || !QUIET_TOOLS.has(p.call.name)) : all
   // A message whose reads joined an earlier line has nothing left to show.
   if (!parts.length && !m.content && !m.moa && !(m.reasoning && props.showReasoning)) return null
   return (

@@ -199,6 +199,8 @@ export default {
   'work.steps': 'Addımlar',
   'work.files': { one: '{count} fayl dəyişdi', other: '{count} fayl dəyişdi' },
   'work.undone': 'Dəyişikliklər geri qaytarıldı',
+  'work.failed': '“{title}” işini bitirə bilmədim.',
+  'work.calm': 'Hər şey sakitdir.',
   'shell.approval.make.image': '{name} şəkil yaratmaq istəyir',
   'shell.approval.make.edit': '{name} şəkli dəyişmək istəyir',
   'shell.approval.make.speech': '{name} səs yazısı yaratmaq istəyir',

@@ -11,15 +11,17 @@ import { RunDialog } from './AutomationsPanel'
 import { AppIcon, type AppIconName } from './icons'
 import { Nino } from './Nino'
 import { Notices } from './Notices'
+import { WorkDetails } from './Works'
 
 interface Props {
   app: AppState
+  /** The job of the main chat that starts unfolded. */
+  work?: string
   live: LiveState
   onDismiss: (id: number) => void
   onState: (s: AppState) => void
   onError: (e: unknown) => void
   onSettings: (tab: string) => void
-  /** Shows the chat on screen. */
   /** Shows the chat that was opened. */
   onChat: (s: AppState) => void
 }
@@ -38,11 +40,12 @@ const ICON: Record<TaskItem['state'], AppIconName> = { approval: 'shield', quest
 const waits = (x: TaskItem) => x.state === 'approval' || x.state === 'question' || x.state === 'review'
 
 /** What needs you, what's being worked on and what's done, in every project. */
-export function TasksPage({ app, live, onDismiss, onState, onError, onSettings, onChat }: Props) {
+export function TasksPage({ app, work, live, onDismiss, onState, onError, onSettings, onChat }: Props) {
   const { t } = useT()
   const fmt = useFormat()
   const cast = useCast()
   const [run, setRun] = useState<string | null>(null)
+  const [unfolded, setUnfolded] = useState<string | null>(work ?? null)
   const board = useMemo(() => boardOf(app), [app])
   const shown = app.automations.runs.find((r) => r.id === run)
   const { show, move } = app.settings.appearance.nino
@@ -56,9 +59,11 @@ export function TasksPage({ app, live, onDismiss, onState, onError, onSettings, 
     }
     api.sessions.open(x.sessionId).then(onChat, onError)
   }
+  // What the main chat works on in the background unfolds here: that chat only shows what came of it.
+  const folds = (x: TaskItem) => !!x.workId && !x.runId && x.sessionId === app.main.id && !waits(x)
   const row = (x: TaskItem) => (
     <li key={x.runId ?? x.workId ?? x.sessionId}>
-      <button onClick={() => open(x)}>
+      <button onClick={() => (folds(x) ? setUnfolded(unfolded === x.workId ? null : x.workId!) : open(x))} aria-expanded={folds(x) ? unfolded === x.workId : undefined}>
         {x.state === 'working' && show ? <Nino size={30} mood="thinking" move={move} /> : <span className={`task-mark ${waits(x) ? 'needs' : ''}`}><AppIcon name={ICON[x.state]} size={16} /></span>}
         <span className="project-chat-text">
           <b>{x.title}</b>
@@ -69,6 +74,7 @@ export function TasksPage({ app, live, onDismiss, onState, onError, onSettings, 
         </span>
         <span className="muted small">{x.state === 'working' ? '' : fmt.ago(x.at)}</span>
       </button>
+      {folds(x) && unfolded === x.workId && <WorkDetails id={x.workId!} onChat={() => open(x)} />}
     </li>
   )
   const list = (title: MessageKey, items: TaskItem[], none: MessageKey, hint?: string) => (

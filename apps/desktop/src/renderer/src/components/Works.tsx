@@ -14,7 +14,8 @@ import { Question } from './Question'
 import { UndoDialog } from './UndoDialog'
 
 // Jobs in the background of a chat: a line where one was started, a row over the message box while
-// it runs (with what it asks you), and its report where it ended.
+// it runs (with what it asks you), and its report where it ended. In the main chat only Nino shows:
+// she asks and tells the result herself, and what a job does is on the Tasks page.
 
 interface WorkCtx {
   app: AppState
@@ -64,19 +65,21 @@ export function WorkRows() {
   const ctx = useContext(WorkContext)
   const { t } = useT()
   if (!ctx) return null
-  const { app } = ctx
-  const rows = app.works.filter((w) => w.chat === app.session?.meta.id && busy(app, w.id))
+  const { app, pending } = ctx
+  const home = app.session?.meta.id === app.main.id
+  const asks = (id: string) => pending.some((p) => p.sessionId === id) || app.questions.some((q) => q.sessionId === id)
+  const rows = app.works.filter((w) => w.chat === app.session?.meta.id && busy(app, w.id) && (!home || asks(w.id)))
   if (!rows.length) return null
   return (
     <div className="work-rows" role="group" aria-label={t('work.running')}>
       {rows.map((w) => (
-        <WorkRow key={w.id} work={w} />
+        <WorkRow key={w.id} work={w} plain={home} />
       ))}
     </div>
   )
 }
 
-function WorkRow({ work }: { work: WorkView }) {
+function WorkRow({ work, plain }: { work: WorkView; /** Nino asks, with nothing about a job around it. */ plain: boolean }) {
   const { app, pending, onAnswer, onState, onError } = useContext(WorkContext)!
   const { t } = useT()
   const cast = useCast()
@@ -86,7 +89,8 @@ function WorkRow({ work }: { work: WorkView }) {
   const question = app.questions.find((q) => q.sessionId === work.id)?.request
   const asks = !!approval || !!question
   return (
-    <section className={`work-row ${asks ? 'asks' : ''}`} aria-label={work.title}>
+    <section className={`work-row ${asks ? 'asks' : ''} ${plain ? 'plain' : ''}`} aria-label={work.title}>
+      {plain ? <p className="muted small ellipsis">{work.title}</p> : (
       <header>
         <button className="work-head" aria-expanded={open} onClick={() => setOpen(!open)}>
           {asks ? <AppIcon name={approval ? 'shield' : 'chats'} size={16} /> : <Dots />}
@@ -97,7 +101,7 @@ function WorkRow({ work }: { work: WorkView }) {
         <button className="work-stop" title={t('common.stop')} aria-label={`${t('common.stop')}: ${work.title}`} onClick={() => void api.works.stop(work.id).then(onState, onError)}>
           <AppIcon name="stop" size={18} />
         </button>
-      </header>
+      </header>)}
       {approval && <Approval keepFocus key={approval.callId} request={approval} who={cast.main.name} onAnswer={(a) => onAnswer(work.id, approval.callId, a)} />}
       {question && <Question keepFocus key={question.callId} request={question} onAnswer={(text) => void api.agent.answer(work.id, question.callId, text).then(onState, onError)} />}
       <Fold open={open && !asks}>
@@ -136,7 +140,7 @@ export function WorkTile({ id, title }: { id: string; title: string }) {
 }
 
 /** Everything a job did so far: what it said and the tools it used. */
-function Steps({ id }: { id: string }) {
+function Steps({ id, onRead }: { id: string; onRead?: (s: WorkSteps | null) => void }) {
   const ctx = useContext(WorkContext)
   const { t } = useT()
   const [got, setGot] = useState<WorkSteps | null>(null)
@@ -146,8 +150,10 @@ function Steps({ id }: { id: string }) {
   const running = !!ctx && busy(ctx.app, id)
   useEffect(() => {
     let on = true
-    api.works.read(id).then((s) => on && setGot(s), () => {})
+    api.works.read(id).then((s) => on && (setGot(s), onRead?.(s)), () => {})
     return () => void (on = false)
+    // Whoever shows them only listens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, done, running])
   if (!got) return null
   const results = new Map(got.messages.flatMap((m) => (m.role === 'tool' ? [[m.toolCallId, m.content] as const] : [])))
@@ -195,7 +201,83 @@ function subjectOf(args: string): string {
   }
 }
 
+/** Undoing what a job changed: `ask` opens the question, with every file it would put back. */
+function useUndoWork(id: string, onState: (s: AppState) => void, onError: (e: unknown) => void) {
+  const [undo, setUndo] = useState<{ checkpoint: Checkpoint; cwd: string } | null>(null)
+  const ask = () =>
+    void api.works.read(id).then((s) => {
+      const turns = (s?.checkpoints ?? []).filter((c) => Object.keys(c.files).length).sort((a, b) => b.at - a.at)
+      if (s && turns.length) setUndo({ checkpoint: { at: 0, files: Object.assign({}, ...turns.map((c) => c.files)) }, cwd: s.cwd })
+    }, onError)
+  const dialog = undo && <UndoDialog checkpoint={undo.checkpoint} cwd={undo.cwd} onCancel={() => setUndo(null)} onConfirm={() => api.works.undo(id).then((s) => (setUndo(null), onState(s)), (e: unknown) => (setUndo(null), onError(e)))} />
+  return { ask, dialog }
+}
+
 type Work = NonNullable<Extract<ChatMessage, { role: 'user' }>['work']>
+
+/** What came of a job of the main chat, as Nino's own message, with the line that takes its changes back. */
+export function WorkMessage({ work, fresh, onState, onError }: { work: Work; fresh: boolean; onState: (s: AppState) => void; onError: (e: unknown) => void }) {
+  const { t } = useT()
+  const ctx = useContext(WorkContext)
+  const mine = ctx?.app.works.find((w) => w.id === work.sessionId)
+  const { ask, dialog } = useUndoWork(work.sessionId, onState, onError)
+  // You stopped it yourself, so there is nothing to tell.
+  if (work.stopped && !work.files) return null
+  const text = [work.ok || work.stopped ? '' : t('work.failed', { title: work.title }), work.stopped ? '' : work.report.trim()].filter(Boolean).join('\n\n')
+  return (
+    <>
+      <div className={`assistant ${fresh ? 'fresh' : ''}`}>
+        <Markdown text={text || t('common.done')} />
+      </div>
+      {!!work.files && mine && (
+        <div className={`revert-bar ${mine.undone ? 'undone' : ''}`}>
+          <span className="muted small">{mine.undone ? t('work.undone') : t('work.files', { count: work.files })}</span>
+          {!mine.undone && (
+            <button className="link small undo-turn" onClick={ask}>
+              <span aria-hidden>↶ </span>
+              {t('chat.undo.button')}
+            </button>
+          )}
+        </div>
+      )}
+      {dialog}
+    </>
+  )
+}
+
+/** On the Tasks page: what a job of the main chat did so far, with a way to stop it or take its changes back. */
+export function WorkDetails({ id, onChat }: { id: string; onChat: () => void }) {
+  const { t } = useT()
+  const ctx = useContext(WorkContext)
+  const { onState, onError } = ctx!
+  const { ask, dialog } = useUndoWork(id, onState, onError)
+  const work = ctx!.app.works.find((w) => w.id === id)
+  const [changed, setChanged] = useState(false)
+  return (
+    <div className="work-details">
+      <Steps id={id} onRead={(s) => setChanged(!!s?.checkpoints.some((c) => Object.keys(c.files).length))} />
+      <footer>
+        <button className="link small" onClick={onChat}>
+          {t('home.openChat')}
+        </button>
+        {busy(ctx!.app, id) ? (
+          <button className="btn small" onClick={() => void api.works.stop(id).then(onState, onError)}>
+            {t('common.stop')}
+          </button>
+        ) : work?.undone ? (
+          <span className="muted small">{t('work.undone')}</span>
+        ) : (
+          changed && work && (
+            <button className="link small" onClick={ask}>
+              {t('chat.undo.button')}
+            </button>
+          )
+        )}
+      </footer>
+      {dialog}
+    </div>
+  )
+}
 
 /** A job that ended: what came out, what it did, and a way to undo its changes. */
 export function WorkCard({ work, fresh, chat, onState, onError }: { work: Work; fresh: boolean; /** It ran in a chat of its own, which still exists. */ chat: boolean; onState: (s: AppState) => void; onError: (e: unknown) => void }) {
@@ -204,13 +286,8 @@ export function WorkCard({ work, fresh, chat, onState, onError }: { work: Work; 
   const long = work.report.length > 600
   const [all, setAll] = useState(false)
   const [steps, setSteps] = useState(false)
-  const [undo, setUndo] = useState<{ checkpoint: Checkpoint; cwd: string } | null>(null)
+  const { ask: askUndo, dialog } = useUndoWork(work.sessionId, onState, onError)
   const mine = useMemo(() => ctx?.app.works.find((w) => w.id === work.sessionId), [ctx?.app.works, work.sessionId])
-  const askUndo = () =>
-    void api.works.read(work.sessionId).then((s) => {
-      const turns = (s?.checkpoints ?? []).filter((c) => Object.keys(c.files).length).sort((a, b) => b.at - a.at)
-      if (s && turns.length) setUndo({ checkpoint: { at: 0, files: Object.assign({}, ...turns.map((c) => c.files)) }, cwd: s.cwd })
-    }, onError)
   return (
     <section className={`work-card ${fresh ? 'fresh' : ''} ${work.ok ? '' : 'failed'}`} aria-label={work.title}>
       <header>
@@ -244,7 +321,7 @@ export function WorkCard({ work, fresh, chat, onState, onError }: { work: Work; 
       <Fold open={steps}>
         <Steps id={work.sessionId} />
       </Fold>
-      {undo && <UndoDialog checkpoint={undo.checkpoint} cwd={undo.cwd} onCancel={() => setUndo(null)} onConfirm={() => api.works.undo(work.sessionId).then((s) => (setUndo(null), onState(s)), (e: unknown) => (setUndo(null), onError(e)))} />}
+      {dialog}
     </section>
   )
 }

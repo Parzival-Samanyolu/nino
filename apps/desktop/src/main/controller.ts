@@ -68,6 +68,7 @@ import {
   ChatArchive,
   HOME_PROMPT,
   WORK_PROMPT,
+  WORK_REPORT_PROMPT,
   workTools,
   type WorkHost,
   homeTools,
@@ -1493,7 +1494,7 @@ export class AppController {
     if (tells) {
       if (error) {
         // A run that keeps failing (no network, no key) says so once.
-        if (before?.status !== 'failed') await this.addToMain(workMessage({ sessionId: session.meta.id, title: name, ok: false, report: error }))
+        if (before?.status !== 'failed') await this.addToMain(workMessage({ sessionId: session.meta.id, title: name, ok: false, report: error }, true))
       } else if (said.text || run.drafts.length) await this.addToMain({ role: 'assistant', content: said.text || tm('main.notify.done'), auto: { id: s.id, name, runId: run.id } })
       runs.markRead(run.id)
       if (found) await this.endAutomation(s.id, 'found')
@@ -1503,7 +1504,7 @@ export class AppController {
       this.automations.runs.markRead(run.id)
       const text = last?.content.trim()
       const work = { sessionId: session.meta.id, title: name, ok: !error, report: error ?? '' }
-      await this.addToMain(text && !error ? { role: 'assistant', content: text, brief: true } : workMessage(work))
+      await this.addToMain(text && !error ? { role: 'assistant', content: text, brief: true } : workMessage(work, true))
     }
     this.pushState()
     await this.afterRun(s, run.id, session.meta.id, error, nothing ? null : tells ? said.text : undefined).catch((e) => log.warn('automations', `After-run action failed: ${(e as Error).message}`))
@@ -2268,7 +2269,7 @@ export class AppController {
         return automations.notesFor(schedule)
       },
       cancelAsks: () => this.cancelPending(id),
-      ...(session.meta.main ? { extraPrompt: () => HOME_PROMPT, onArchive: (m) => this.mainArchive.add(m) } : !schedule && this.isLocalPrimaryChat(session.meta) && !isWork(session.meta) ? { extraPrompt: () => WORK_PROMPT } : {}),
+      ...(session.meta.main ? { extraPrompt: () => HOME_PROMPT, onArchive: (m) => this.mainArchive.add(m) } : this.isMains(session.meta) ? { extraPrompt: () => WORK_REPORT_PROMPT } : !schedule && this.isLocalPrimaryChat(session.meta) && !isWork(session.meta) ? { extraPrompt: () => WORK_PROMPT } : {}),
       onSave: (s) => this.saveChat(s),
       onEvent: (event) => this.onAgentEvent(id, event),
       askPermission: (request) => this.askPermission(session, request),
@@ -3105,8 +3106,14 @@ export class AppController {
     this.pushState()
   }
 
+  /** Who a notification is from: in the main chat it's always the character, also for what works in its background. */
   private titleOf(meta: SessionMeta): string {
-    return meta.main ? appName() : meta.title
+    return meta.main || this.isMains(meta) ? appName() : meta.title
+  }
+
+  /** Background work of the main chat, which the user only hears about from the character. */
+  private isMains(meta: SessionMeta): boolean {
+    return !!meta.work && meta.work.chat === this.mainId
   }
 
   /** Asks the main chat from the quick entry box. The reply comes as that chat's events. Resolves to why it couldn't go out, or null. */
@@ -3245,12 +3252,16 @@ export class AppController {
     const files = new Set(turns.flatMap((c) => talk.revert(c.at)))
     meta.work.undone = true
     this.saveChat(talk.session)
-    const chat = (await this.openQuietly(meta.work.chat).catch(() => null))?.session
-    if (chat) {
-      chat.pendingNote = [chat.pendingNote, `The user reverted the changes that the background job "${meta.title}" made: ${[...files].join(', ')}.`].filter(Boolean).join('\n')
-      this.saveChat(chat)
-    }
+    await this.noteTo(meta.work.chat, `The user reverted the changes that the background job "${meta.title}" made: ${[...files].join(', ')}.`)
     return this.state()
+  }
+
+  /** Something a chat's model learns with your next message. Nothing shows. */
+  private async noteTo(id: string, note: string) {
+    const chat = (await this.openQuietly(id).catch(() => null))?.session
+    if (!chat) return
+    chat.pendingNote = [chat.pendingNote, note].filter(Boolean).join('\n')
+    this.saveChat(chat)
   }
 
   private homeHost(id: string): HomeHost {
@@ -3303,9 +3314,11 @@ export class AppController {
       const report = (ok ? last : [why ?? stopped, last].filter(Boolean).join('\n\n')).slice(0, 8000)
       const { title, work } = session.meta
       const files = work ? new Set((session.checkpoints ?? []).flatMap((c) => Object.keys(c.files))).size : 0
-      await this.addTo(chat, workMessage({ sessionId: id, title, ok, report, ...(files && { files }), ...(reason === 'aborted' && { stopped: true }) }))
-      // You stopped it yourself: nothing to tell.
-      if (!this.watched(chat) && reason !== 'aborted') this.notify({ sessionId: chat, kind: ok ? 'finished' : 'failed', title, body: (ok && chatPreview(session.messages, 160)) || stopped })
+      const home = chat === this.mainId
+      // You stopped it yourself: nothing to tell. The main chat only knows it with your next message.
+      if (home && reason === 'aborted') return await this.noteTo(chat, `The user stopped the work "${title}" before it was finished.${files ? ` It had changed ${files} file${files === 1 ? '' : 's'}.` : ''}`)
+      await this.addTo(chat, workMessage({ sessionId: id, title, ok, report, ...(files && { files }), ...(reason === 'aborted' && { stopped: true }) }, home))
+      if (!this.watched(chat) && reason !== 'aborted') this.notify({ sessionId: chat, kind: ok ? 'finished' : 'failed', title: home ? appName() : title, body: (ok && chatPreview(session.messages, 160)) || stopped })
     } catch (e) {
       log.warn('agent', `A report did not reach its chat: ${(e as Error).message}`)
     }

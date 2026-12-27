@@ -24,6 +24,8 @@ let server: http.Server
 let dir: string
 let nino: Controller
 let events: UiEvent[]
+/** What the model was asked, with everything around it. */
+let asked: { ask: string; system: string; all: string }[]
 
 const chunk = (delta: unknown, finish_reason: string | null = null) => `data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason }] })}\n\n`
 
@@ -56,6 +58,7 @@ const text = (s: AppState) => JSON.stringify(s.session?.messages)
 
 beforeEach(async () => {
   dir = fs.realpathSync(tmpDir())
+  asked = []
   server = http.createServer((req, res) => {
     let body = ''
     req.on('data', (d) => (body += d))
@@ -63,6 +66,7 @@ beforeEach(async () => {
       if (req.method !== 'POST') return res.end('{"data":[{"id":"m"}]}')
       const { messages, tools } = JSON.parse(body) as { messages: { role: string; content: unknown }[]; tools?: unknown[] }
       const last = messages.findLastIndex((m) => m.role === 'user')
+      if (tools?.length) asked.push({ ask: JSON.stringify(messages[last]?.content), system: JSON.stringify(messages.filter((m) => m.role === 'system')), all: body })
       const r = tools?.length ? answer(String(messages[last]?.content), messages.slice(last).filter((m) => m.role === 'tool').length) : { say: 'A title' }
       await r.wait
       res.setHeader('content-type', 'text/event-stream')
@@ -135,11 +139,34 @@ for (const where of ['the main chat', 'a project chat'] as const) {
     go()
     await until('its report', () => text(nino.state()).includes('The shop is tidy.'))
     expect(nino.shownId).toBe(chat)
+    // In the main chat it is her own message, so she isn't asked to tell it again.
+    const report = nino.state().session!.messages.findLast((m) => m.role === 'user' && m.work)!
+    expect(report).toMatchObject({ work: { sessionId: work.id, ok: true, report: 'The shop is tidy.', files: 1 } })
+    expect(/has read what follows as a message from you/.test(String(report.content))).toBe(where === 'the main chat')
     const lists = nino.state()
     expect([...lists.projects.flatMap((p) => p.sessions), ...lists.looseChats].map((s) => s.id)).not.toContain(work.id)
     expect(events.some((e) => e.type === 'state' && (e.show || e.state.session?.meta.id !== chat) && events.indexOf(e) > events.indexOf(ask))).toBe(false)
   })
 }
+
+it('tells a job of the main chat to write to you, and says nothing when you stop it', async () => {
+  const held = new Promise<void>(() => {})
+  answer = (ask, n) => (/tidy it up/.test(ask) ? (n ? { say: 'On it.' } : { call: ['start_work', { title: 'Tidy the shop', instructions: 'HELPER: tidy' }] }) : /HELPER/.test(ask) ? { say: 'Never said.', wait: held } : { say: 'Noted.' })
+  await start()
+  await nino.sendMessage('tidy it up')
+  await until('the job', () => asked.some((x) => /HELPER/.test(x.ask)))
+  expect(asked.find((x) => /HELPER/.test(x.ask))!.system).toContain('as a message from you')
+  expect(asked.find((x) => /tidy it up/.test(x.ask))!.system).toContain('never speak of a job')
+  const [work] = nino.state().works
+  nino.endWork(work.id)
+  await until('the stop', () => !nino.state().runningSessions.length)
+  const said = nino.state().session!.messages
+  expect(said.some((m) => m.role === 'user' && m.work)).toBe(false)
+  // She learns it with your next message.
+  await nino.sendMessage('and now?')
+  await until('her answer', () => text(nino.state()).includes('Noted.'))
+  expect(asked.at(-1)!.all).toContain('The user stopped the work \\"Tidy the shop\\"')
+})
 
 it('runs an automation in the main chat while another chat stays on screen', async () => {
   let go = () => {}

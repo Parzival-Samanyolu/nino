@@ -46,7 +46,7 @@ export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
       {areasFor(app.settings).map((id) => (
         <button key={id} className={`rail-item ${area === id ? 'on' : ''}`} aria-current={area === id ? 'page' : undefined} title={TITLES[id] ? t(TITLES[id]) : undefined} onClick={() => onArea(id)}>
           <span className="rail-tile">
-            {id !== 'home' ? <AppIcon name={id} size={22} /> : app.settings.appearance.nino.show ? <Nino size={30} mood={busy ? 'thinking' : 'idle'} move={app.settings.appearance.nino.move && busy} /> : <AppIcon name="home" size={22} />}
+            {id !== 'home' ? <AppIcon name={id} size={22} /> : app.settings.appearance.nino.show ? <Nino size={30} mood={busy ? 'thinking' : 'idle'} move={app.settings.appearance.nino.move && busy && area !== 'home' && area !== 'chats'} /> : <AppIcon name="home" size={22} />}
             {dot[id] && <span className="rail-dot" role="img" aria-label={dot[id]} />}
           </span>
           <span className="rail-label">{id === 'home' ? cast.main.name : t(LABELS[id])}</span>

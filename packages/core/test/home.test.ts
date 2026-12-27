@@ -59,6 +59,17 @@ describe('the main chat', () => {
     expect(h.told).toEqual([])
   })
 
+  it('hears that the user sees nothing of the work, and an ordinary chat that they see its card', async () => {
+    const h = host()
+    const input = { title: 'Tests', instructions: 'Run them' }
+    const other = workTools(h).find((t) => t.name === 'start_work')!
+    expect((await run(h, 'start_work', input)).content).toContain('The user sees nothing of this')
+    expect((await other.execute(other.parse(input), ctx)).content).toContain('The user sees its card')
+    const work = { sessionId: 'w1', title: 'Tests', ok: true, report: 'All pass.' }
+    expect(workMessage(work, true).content).toContain('do not say it again')
+    expect(workMessage(work).content).not.toContain('do not say it again')
+  })
+
   it('any chat may start work of its own, but not in another project or chat', async () => {
     const h = host()
     const tools = workTools(h)

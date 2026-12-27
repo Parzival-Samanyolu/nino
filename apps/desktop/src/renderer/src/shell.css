@@ -2635,3 +2635,290 @@ input[type='time'] {
   display: inline-grid;
   place-items: center;
 }
+
+/* In the main chat Nino asks for the job herself: only what it is about, and her question. */
+.work-row.plain > p {
+  margin: 0;
+  padding: 10px 16px 0;
+}
+.work-row.plain > .approval {
+  padding-top: 6px;
+}
+/* On the Tasks page a job of the main chat unfolds to what it did. */
+.project-chats .work-details {
+  padding: 0 6px 12px 50px;
+}
+.work-details .work-steps {
+  padding: 0;
+  border: none;
+  max-height: 340px;
+}
+.work-details > footer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 10px;
+}
+.project-chats .work-details li {
+  border: none;
+}
+.project-chats.tasks .work-details button {
+  width: auto;
+}
+.project-chats.tasks .work-details .link {
+  padding: 4px 0;
+}
+.project-chats.tasks .work-details .btn {
+  padding: 5px 14px;
+}
+.project-chats.tasks .work-details button:not(.btn):hover {
+  background: none;
+}
+
+/* ---------- Nino at the top of the chat ---------- */
+.with-top {
+  position: relative;
+  /* Her size, and how far down the chat stays clear for her: alone, and with her words. */
+  --n: 80px;
+  --clear: 98px;
+  --clear-says: 122px;
+}
+.with-top > .main-head {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  border: none;
+  background: none;
+  pointer-events: none;
+}
+.with-top > .main-head > * {
+  pointer-events: auto;
+}
+/* The chat fades out under the title instead of ending at a line. */
+.with-top > .main-head::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 12px auto 0;
+  height: var(--clear);
+  background: linear-gradient(var(--bg) 40%, color-mix(in srgb, var(--bg) 80%, transparent) 66%, transparent);
+}
+.with-top > .main-head .main-head-text {
+  flex: none;
+  max-width: calc(50% - var(--n) / 2 - 42px);
+}
+.with-top > .main-head .head-btn:first-of-type {
+  margin-left: auto;
+}
+.with-top > .chat > .chat-inner {
+  padding-top: calc(var(--clear-says) + 14px);
+}
+.top-nino {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  left: 50%;
+  translate: -50%;
+  display: grid;
+  justify-items: center;
+  -webkit-app-region: no-drag;
+}
+.top-nino-face {
+  position: relative;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--bg);
+  transition: scale 0.3s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.top-nino-face:hover {
+  scale: 1.05;
+}
+.top-nino-face:active {
+  scale: 0.97;
+}
+.top-nino-helper {
+  position: absolute;
+  left: 80%;
+  bottom: -3px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.top-nino-dot {
+  position: absolute;
+  top: calc(var(--n) * 0.02);
+  right: calc(var(--n) * 0.02);
+  width: calc(var(--n) * 0.2);
+  height: calc(var(--n) * 0.2);
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 0 0 3px var(--bg);
+  animation: top-beat 1.8s ease-in-out infinite;
+}
+.top-nino-says {
+  margin-top: 5px;
+  padding: 1px 11px;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.top-nino-card {
+  position: absolute;
+  top: calc(var(--n) + 12px);
+  width: 304px;
+  padding: 6px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.28);
+  transform-origin: 50% 0;
+  animation: top-drop 0.28s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.top-nino-card section + section {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+}
+.top-nino-card h3 {
+  margin: 0;
+  padding: 6px 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.top-nino-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+.top-nino-row:hover {
+  background: var(--panel-2);
+}
+.top-nino-row > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.3;
+}
+.top-nino-row small {
+  color: var(--muted);
+  font-size: 0.86em;
+}
+.top-nino-line {
+  display: flex;
+  align-items: center;
+}
+.top-nino-line > .top-nino-row {
+  flex: 1;
+  min-width: 0;
+}
+.top-nino-card > p {
+  margin: 0;
+  padding: 8px 10px;
+}
+/* Her confetti flies up and to the sides, never over the words under her. */
+.top-nino .nino-party > i {
+  --a: calc(-100deg + (sibling-index() - 1) * 15.4deg) !important;
+}
+.top-nino-beat {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.top-nino-spin {
+  width: 13px;
+  height: 13px;
+  border: 1.6px solid var(--border);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes top-beat {
+  50% {
+    transform: scale(0.78);
+  }
+}
+@keyframes top-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The main chat is Nino's own: she is at the top, so no face or name beside each reply. */
+.home-chat .chat-inner {
+  padding-left: 28px;
+}
+.home-chat .nino-speaker {
+  display: none;
+}
+/* While her words show, the chat fades out below them, so they never cover a line. */
+.with-top:has(.top-nino-says) > .main-head::before {
+  height: var(--clear-says);
+  background: linear-gradient(var(--bg) 78%, color-mix(in srgb, var(--bg) 70%, transparent) 90%, transparent);
+}
+/* A narrow or low chat: she fits in the title's row and says it with her face and the dot alone. */
+@container (max-width: 600px) {
+  .with-top {
+    --clear: 74px;
+    --clear-says: 74px;
+  }
+  .with-top > .top-nino {
+    --n: 56px;
+    top: 4px;
+  }
+  .with-top > .main-head .main-head-text {
+    max-width: calc(50% - 64px);
+  }
+  .top-nino-says {
+    display: none;
+  }
+  .with-top > .main-head::before,
+  .with-top:has(.top-nino-says) > .main-head::before {
+    height: 74px;
+    background: linear-gradient(var(--bg) 78%, transparent);
+  }
+  .with-top > .chat > .chat-inner {
+    padding-top: 84px;
+  }
+}
+@media (max-height: 660px) {
+  .with-top {
+    --clear: 74px;
+    --clear-says: 74px;
+  }
+  .with-top > .top-nino {
+    --n: 56px;
+    top: 4px;
+  }
+  .with-top > .main-head .main-head-text {
+    max-width: calc(50% - 64px);
+  }
+  .top-nino-says {
+    display: none;
+  }
+  .with-top > .main-head::before,
+  .with-top:has(.top-nino-says) > .main-head::before {
+    height: 74px;
+    background: linear-gradient(var(--bg) 78%, transparent);
+  }
+  .with-top > .chat > .chat-inner {
+    padding-top: 84px;
+  }
+}
+.top-nino .top-nino-face > .nino-spot > .nino {
+  width: var(--n);
+  height: var(--n);
+}
