@@ -63,9 +63,6 @@ async function mac() {
   }
   const whole = (app) => check(`${path.basename(app)} is still signed and whole`, sh('codesign', '--verify', '--deep', app).status === 0, sh('codesign', '--verify', '--deep', '--verbose=2', app).stderr)
   const icon = (app) => fs.existsSync(path.join(app, 'Icon\r'))
-  /** The app itself, not the hidden link that leads to it from its other name. */
-  const real = (app) => !!fs.lstatSync(app, { throwIfNoEntry: false })?.isDirectory()
-  const hidden = (app) => /\bhidden\b/.test(sh('ls', '-ldO', app).stdout)
   const picture = (file) => {
     const at = path.join(shots, file)
     sh('screencapture', '-x', at)
@@ -106,28 +103,36 @@ async function mac() {
   await pick('ali')
   await until('Ali’s icon', () => icon(NINO))
   await quit(NINO)
-  check('after quitting it is Ali.app', real(ALI) && !real(NINO), logs().split('\n').filter((l) => l.includes('"look"')).join('\n'))
-  check('its old name leads to it, unseen', fs.realpathSync(NINO) === ALI && hidden(NINO))
+  const named = () => logs().split('\n').filter((l) => l.includes('"look"')).join('\n')
+  // The Dock icon opens the app, whatever it is called now. That copy has a profile of its own, where
+  // Nino is chosen, so it must not end by itself: it would take her name back.
+  const press = async (what) => {
+    console.log(`    pressed: ${dock(`perform action "AXPress" of ${tile}`)}`)
+    const up = await until('the app from the Dock', () => sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout.trim(), 30_000).catch(() => '')
+    if (!up) picture('darwin-dock-pressed.png')
+    check(what, up, named())
+    console.log(`    ${up}`)
+    await sleep(3000)
+    sh('pkill', '-9', '-f', 'Contents/MacOS/Nino')
+    await sleep(3000)
+  }
+  if (fs.existsSync(NINO)) {
+    check('just after an update it keeps its name for the Dock', process.env.UPDATE_FROM, named())
+    await press('the icon kept in the Dock opens it after an update')
+    await open(NINO)
+    await sleep(2000)
+    await quit(NINO)
+  }
+  check('after quitting it is Ali.app', fs.existsSync(ALI) && !fs.existsSync(NINO), named())
   whole(ALI)
   await tiles('2-ali')
-  console.log(`    pressed: ${dock(`perform action "AXPress" of ${tile}`)}`)
-  const pressed = Date.now()
-  const up = await until('the app from the Dock', () => /Ali\.app/.test(sh('pgrep', '-fl', 'Contents/MacOS/Nino$').stdout), 45_000).catch(() => false)
-  if (!up) {
-    picture('darwin-dock-pressed.png')
-    console.log(sh('log', 'show', '--last', '55s', '--style', 'compact', '--predicate', 'process == "Dock" OR process == "CoreServicesUIAgent" OR process == "syspolicyd" OR process == "launchservicesd"').stdout.split('\n').filter((l) => /nino|ali\.app|denied|assess/i.test(l)).slice(-40).join('\n'))
-  }
-  check('the icon kept in the Dock opens it', up)
-  console.log(`    after ${Math.round((Date.now() - pressed) / 1000)} s`)
-  // That one has a profile of its own, where Nino is chosen, so it must not end by itself: it would take her name back.
-  sh('pkill', '-9', '-f', 'Contents/MacOS/Nino')
-  await sleep(3000)
+  await press('the icon kept in the Dock opens Ali.app')
   await open(ALI)
   await sleep(3000)
   picture('darwin-installed-ali.png')
   check('Ali.app opens and stays Ali', icon(ALI))
   await quit(ALI)
-  check('and keeps its name', real(ALI) && !real(NINO))
+  check('and keeps its name', fs.existsSync(ALI) && !fs.existsSync(NINO))
   sh('killall', 'Dock')
   await sleep(5000)
   await tiles('3-dock-restarted')
@@ -135,7 +140,7 @@ async function mac() {
   await pick('nino')
   await until('Nino’s icon', () => !icon(ALI))
   await quit(ALI)
-  check('back to Nino.app', real(NINO) && !real(ALI))
+  check('back to Nino.app', fs.existsSync(NINO) && !fs.existsSync(ALI))
   whole(NINO)
   check('with nothing left behind', sh('codesign', '--verify', '--deep', '--strict', NINO).status === 0)
   await tiles('4-back')

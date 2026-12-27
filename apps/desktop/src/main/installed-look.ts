@@ -85,39 +85,48 @@ async function macIcon(id: CharacterId) {
   log.info('look', `The app in Finder shows ${id}`)
 }
 
+/** Whether every icon of ours that is kept in the Dock leads to where the app is now. */
+const DOCK_FOLLOWS = `ObjC.import('Foundation'); function run(a) {
+  const tiles = $.NSUserDefaults.standardUserDefaults.persistentDomainForName('com.apple.dock').objectForKey('persistent-apps')
+  for (let i = 0; i < (tiles.isNil() ? 0 : tiles.count); i++) {
+    const tile = tiles.objectAtIndex(i).objectForKey('tile-data')
+    if (tile.isNil() || ObjC.unwrap(tile.objectForKey('bundle-identifier')) !== a[0] || tile.objectForKey('book').isNil()) continue
+    const url = $.NSURL.URLByResolvingBookmarkDataOptionsRelativeToURLBookmarkDataIsStaleError(tile.objectForKey('book'), 768, $(), null, null)
+    if (url.isNil() || ObjC.unwrap(url.path) !== a[1]) return 'no'
+  }
+  return 'yes'
+}`
+
 /**
  * The last thing before the app ends: its file takes the character's name, for Finder, the Dock and
  * Spotlight. Only then, because macOS and the updater know a running app by where it was opened.
- * A hidden link stays at the old name: after an update, an icon kept in the Dock only knows the path.
+ * An icon kept in the Dock only knows the path of an app that was just updated, until you open the
+ * app from there once. Until then the app keeps its name, or that icon would open nothing.
  */
 export function nameInstalled(updating: boolean) {
   if (process.platform !== 'darwin' || !app.isPackaged || updating || busy) return
-  const from = fs.realpathSync(bundle())
+  const from = bundle()
   const to = macRename(from, characterName(wanted), os.homedir())
   if (!to || to === from) return
   try {
-    if (linksTo(to, from)) fs.unlinkSync(to)
-    else if (fs.existsSync(to)) return
+    if (fs.existsSync(to)) return
     fs.renameSync(from, to)
-    log.info('look', `The app is called ${path.basename(to)} now`)
   } catch (e) {
     log.warn('look', `The app keeps its name: ${e instanceof Error ? e.message : String(e)}`)
     return
   }
+  let follows = ''
   try {
-    fs.symlinkSync(path.basename(to), from)
-    execFileSync('/usr/bin/chflags', ['-h', 'hidden', from], { timeout: 5000 })
+    follows = execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DOCK_FOLLOWS, APP_ID, to], { encoding: 'utf8', timeout: 10_000 }).trim()
   } catch (e) {
-    log.warn('look', `The old name does not lead to the app: ${e instanceof Error ? e.message : String(e)}`)
+    follows = e instanceof Error ? e.message : String(e)
   }
-}
-
-/** Whether this is the link that an earlier change of name left for that app. */
-function linksTo(link: string, bundle: string): boolean {
+  if (follows === 'yes') return log.info('look', `The app is called ${path.basename(to)} now`)
   try {
-    return fs.readlinkSync(link) === path.basename(bundle)
-  } catch {
-    return false
+    fs.renameSync(to, from)
+    log.info('look', `The app keeps its name, as its icon in the Dock would not find it (${follows.slice(0, 200)})`)
+  } catch (e) {
+    log.warn('look', `The app is called ${path.basename(to)}, and its icon in the Dock may not find it: ${e instanceof Error ? e.message : String(e)}`)
   }
 }
 
