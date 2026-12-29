@@ -38,7 +38,7 @@ import { ASK_USER_TOOL } from '../tools/ask-user.js'
 import { MAIL_DRAFT_TOOL, MAIL_TOOLS } from '../tools/mail.js'
 import { NOTES_TOOLS } from '../tools/notes.js'
 import { MEDIA_TOOL_KIND, MEDIA_TOOLS } from '../tools/media.js'
-import { estimateCost, mediaVoice, pickMediaTarget, videoSeconds, type MediaSources } from '../media/index.js'
+import { estimateCost, mediaVoice, pickMediaTarget, videoSeconds, type MediaSources, type MediaTarget } from '../media/index.js'
 import type { MailAccess } from '../mail/types.js'
 import type { NotesAccess } from '../notes/types.js'
 import type { MediaAccess, SessionAccess, SubagentInput, Tool, ToolContext, ToolResult, UserQuestion } from '../tools/types.js'
@@ -93,7 +93,7 @@ export interface PermissionRequest {
   /** Another program asks (acp/chat.ts), under its own rules: its name. */
   by?: string
   /** For media: what makes it and what it costs, so that is seen before it runs. `usd` null = not known. */
-  media?: { source: string; model: string; pays: 'plan' | 'credits' | 'each'; usd: number | null }
+  media?: { source: string; model: string; pays: 'plan' | 'credits' | 'each'; usd: number | null; /** It can cost more than `usd`. */ from?: boolean }
 }
 
 export interface QuestionRequest extends UserQuestion {
@@ -582,13 +582,13 @@ export class Agent {
   }
 
   /** Pictures, speech and video through the providers' keys; undefined when media is off or for subagents. */
-  private mediaAccess(): MediaAccess | undefined {
+  private mediaAccess(callId?: string): MediaAccess | undefined {
     const secret = this.o.secret
     const m = this.settings.media
     if (!secret || !m.enabled || this.o.subagent) return undefined
     const key = modelKey(this.model)
     return {
-      target: (kind) => pickMediaTarget(this.settings, kind, secret, this.registry.cooldowns, this.o.media?.sources()),
+      target: (kind) => (callId && this.mediaPins.get(callId)) || pickMediaTarget(this.settings, kind, secret, this.registry.cooldowns, this.o.media?.sources()),
       folder: m.folder,
       vision: this.registry.cachedModel(this.model.providerId, this.model.modelId)?.supportsImages !== false && !this.noImages.has(key),
       defaults: { voice: (t) => mediaVoice(this.settings, t)?.id, quality: m.quality, videoSeconds: m.videoSeconds },
@@ -601,15 +601,27 @@ export class Agent {
     }
   }
 
+  /** What each media call goes to, settled before it asks: what the user allows is what runs, at that price. */
+  private readonly mediaPins = new Map<string, MediaTarget>()
+
+  /** The tool as this call is checked: media asks every time, except on the user's own plan, or when it can't run anyway. */
+  private gate(tool: Tool, callId: string): Tool {
+    if (!MEDIA_TOOLS.includes(tool.name)) return tool
+    const t = this.mediaAccess()?.target(MEDIA_TOOL_KIND[tool.name])
+    if (!t) return tool
+    this.mediaPins.set(callId, t)
+    return t.provider === 'antigravity' || t.signedOut ? Object.create(tool, { alwaysAsk: { value: undefined } }) : tool
+  }
+
   /** What makes it and what it costs, for a media tool that asks. */
-  private mediaCost(tool: Tool, input: unknown): PermissionRequest['media'] {
+  private mediaCost(tool: Tool, input: unknown, callId: string): PermissionRequest['media'] {
     const kind = MEDIA_TOOL_KIND[tool.name]
-    const t = kind && this.mediaAccess()?.target(kind)
+    const t = this.mediaPins.get(callId)
     if (!t) return undefined
     const i = input as { text?: string; quality?: 'low' | 'medium' | 'high'; seconds?: number }
     const m = this.settings.media
     const usd = estimateCost(t, { kind, text: i.text, quality: i.quality ?? m.quality }, { ...(kind === 'video' && { seconds: videoSeconds(t, i.seconds ?? m.videoSeconds) }) })
-    return { source: t.providerName, model: t.info?.name ?? t.model, pays: t.provider === 'antigravity' ? 'plan' : t.provider === 'elevenlabs' ? 'credits' : 'each', usd }
+    return { source: t.providerName, model: t.info?.name ?? t.model, pays: t.provider === 'antigravity' ? 'plan' : t.provider === 'elevenlabs' ? 'credits' : 'each', usd, ...(usd != null && t.info?.price?.from && { from: true }) }
   }
 
   private get memoryOn(): boolean {
@@ -1406,7 +1418,7 @@ export class Agent {
       webSearch: this.webSearchConfig(),
       mail: this.o.mail,
       notes: this.o.notes,
-      media: this.mediaAccess(),
+      media: this.mediaAccess(callId),
       runSubagent: this.o.subagent ? undefined : (input) => this.runSubagent(callId, input, signal),
       askUser: this.o.askUser && !this.o.subagent ? (q) => this.o.askUser!({ ...q, callId }) : undefined,
       unattended: (q) => {
@@ -1555,6 +1567,7 @@ export class Agent {
     const tool = this.activeTools().find((t) => t.name === call.name)
     const finish = async (result: ToolResult, denied = false) => {
       this.busyWith.delete(call.id)
+      this.mediaPins.delete(call.id)
       const durationMs = Date.now() - started
       await before
       // Only failures of real work count (not malformed calls), and a later success of the same call clears them.
@@ -1603,7 +1616,8 @@ export class Agent {
     const pre = await this.hooks('pre', tool, subject, input, signal)
     if (pre?.block) return finish({ content: `Blocked by a hook: ${pre.block}`, isError: true }, true)
 
-    const verdict = this.o.permissions.check(tool, subject)
+    const asks = this.gate(tool, call.id)
+    const verdict = this.o.permissions.check(asks, subject)
     if (verdict.decision === 'deny') return finish({ content: `Permission denied: ${verdict.reason}`, isError: true }, true)
     if (verdict.decision === 'ask') {
       this.asking = `${tool.name} ${subject}`.slice(0, 300)
@@ -1614,8 +1628,8 @@ export class Agent {
         subject,
         input,
         reason: verdict.reason,
-        media: this.mediaCost(tool, input),
-        suggestedRule: this.o.permissions.suggestRule(tool, subject),
+        media: this.mediaCost(tool, input, call.id),
+        suggestedRule: this.o.permissions.suggestRule(asks, subject),
       }).finally(() => (this.asking = null))
       if (signal.aborted) return finish({ content: 'Interrupted by user.', isError: true }, true)
       if (answer.type === 'deny') {
@@ -1625,7 +1639,7 @@ export class Agent {
           true,
         )
       }
-      if (answer.type === 'allowAlways') this.o.permissions.remember(tool, subject)
+      if (answer.type === 'allowAlways') this.o.permissions.remember(asks, subject)
     }
 
     // Stop may come while hooks run, or right after an approval.
@@ -1659,18 +1673,21 @@ export class Agent {
       const subject = tool.subject(input)
       const pre = await this.hooks('pre', tool, subject, input, signal)
       if (pre?.block) return { content: `Blocked by a hook: ${pre.block}`, isError: true }
-      const verdict = this.o.permissions.check(tool, subject)
+      const asks = this.gate(tool, callId)
+      const verdict = this.o.permissions.check(asks, subject)
       if (verdict.decision === 'deny') return { content: `Permission denied: ${verdict.reason}`, isError: true }
       if (verdict.decision === 'ask') {
-        const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: verdict.reason, media: this.mediaCost(tool, input), suggestedRule: this.o.permissions.suggestRule(tool, subject) })
+        const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: verdict.reason, media: this.mediaCost(tool, input, callId), suggestedRule: this.o.permissions.suggestRule(asks, subject) })
         if (answer.type === 'deny') return { content: `The user denied this action.${answer.feedback?.trim() ? ` Their feedback: ${answer.feedback.trim()}` : ''}`, isError: true }
-        if (answer.type === 'allowAlways') this.o.permissions.remember(tool, subject)
+        if (answer.type === 'allowAlways') this.o.permissions.remember(asks, subject)
       }
       const result = await untilAborted(tool.execute(input, this.toolContext(callId, signal)), signal)
       const post = await this.hooks('post', tool, subject, input, signal, result)
       return post?.append ? { ...result, content: `${result.content}\n\n${post.append}` } : result
     } catch (e) {
       return { content: signal.aborted ? 'Interrupted by user.' : (e as Error).message, isError: true }
+    } finally {
+      this.mediaPins.delete(callId)
     }
   }
 

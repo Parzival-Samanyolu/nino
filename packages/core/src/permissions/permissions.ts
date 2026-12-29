@@ -155,7 +155,7 @@ export class Permissions {
       return { decision: 'deny', reason: 'Plan mode is read-only. Present a plan instead of making changes.' }
     }
     if (tool.autoAllow) return { decision: 'allow' }
-    // Costly tools (video) ask each time whatever the mode or rules; AFK mode can't ask, so it refuses.
+    // Costly tools (media) ask each time whatever the mode or rules; AFK mode can't ask, so it refuses.
     if (tool.alwaysAsk) {
       return this.afk
         ? { decision: 'deny', reason: `${tool.name} needs the user's approval every time, and nobody is watching. Skip it and say so in your final reply.` }

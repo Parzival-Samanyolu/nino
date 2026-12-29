@@ -17,7 +17,8 @@ type KeyGet = (keyId: string) => string | undefined
 
 /** What isn't in the settings: which accounts are signed in, and OpenRouter's list as it is now. */
 export interface MediaSources {
-  accounts?: Partial<Record<MediaAccount, { name: string; ready: boolean }>>
+  /** `known`: connected here before, so it is what the user makes media with, also while it's signed out. */
+  accounts?: Partial<Record<MediaAccount, { name: string; ready: boolean; known?: boolean }>>
   openrouter?: readonly MediaModel[]
 }
 
@@ -31,7 +32,11 @@ export function chosenMedia(settings: MediaSettings, kind: MediaKind) {
 /** Models of earlier versions that their makers have turned off. A saved choice of one counts as none. */
 const GONE = /^(google\/)?(imagen|veo-|sora-|gpt-image-1|gemini-2\.5-(flash|pro)-preview-tts|gemini-2\.5-flash-image-preview)/
 
-/** Every source that can make `kind` now, the chosen one first. A chosen account that is signed out is still first. */
+/**
+ * Every source that can make `kind` now, the chosen one first. What was chosen, or an account used
+ * here before, keeps its place while it can't be used: a job then stops there instead of moving to
+ * something that costs money.
+ */
 export function mediaTargets(settings: MediaSettings, kind: MediaKind, getKey: KeyGet, cooldowns?: AccountCooldowns, sources: MediaSources = {}): MediaTarget[] {
   const chosen = chosenMedia(settings, kind)
   const out: MediaTarget[] = []
@@ -45,14 +50,14 @@ export function mediaTargets(settings: MediaSettings, kind: MediaKind, getKey: K
   }
   for (const id of MEDIA_ACCOUNTS) {
     const a = sources.accounts?.[id]
-    if (!canMake(id, kind) || (!a?.ready && chosen?.providerId !== id)) continue
+    if (!canMake(id, kind) || (!a?.ready && !a?.known && chosen?.providerId !== id)) continue
     add({ provider: id, providerId: id, providerName: a?.name ?? (id === 'antigravity' ? 'Gemini' : 'ElevenLabs'), baseUrl: '', apiKey: '', ...(!a?.ready && { signedOut: true }) })
   }
   for (const p of settings.providers) {
     const provider = mediaProviderKind(p)
-    if (!p.enabled || p.auth !== 'key' || !provider || !canMake(provider, kind)) continue
-    const apiKey = activeAccountKey(p, getKey, cooldowns)
-    if (apiKey) add({ provider, providerId: p.id, providerName: p.name, baseUrl: p.baseUrl, headers: p.headers, apiKey })
+    if (p.auth !== 'key' || !provider || !canMake(provider, kind)) continue
+    const apiKey = (p.enabled && activeAccountKey(p, getKey, cooldowns)) || ''
+    if (apiKey || chosen?.providerId === p.id) add({ provider, providerId: p.id, providerName: p.name, baseUrl: p.baseUrl, headers: p.headers, apiKey, ...(!apiKey && { signedOut: true }) })
   }
   const rank = (t: MediaTarget) => (t.providerId === chosen?.providerId ? -1 : MEDIA_ORDER[kind].indexOf(t.provider))
   return out.sort((a, b) => rank(a) - rank(b))

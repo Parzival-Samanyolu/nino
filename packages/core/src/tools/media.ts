@@ -13,6 +13,7 @@ export const GENERATE_SPEECH_TOOL = 'generate_speech'
 export const GENERATE_VIDEO_TOOL = 'generate_video'
 export const GENERATE_MUSIC_TOOL = 'generate_music'
 export const GENERATE_SOUND_TOOL = 'generate_sound'
+/** Every one asks each time, in every mode, because it costs money; the agent lets a picture on the user's own plan through (Agent.gate). */
 export const MEDIA_TOOLS = [GENERATE_IMAGE_TOOL, EDIT_IMAGE_TOOL, GENERATE_SPEECH_TOOL, GENERATE_VIDEO_TOOL, GENERATE_MUSIC_TOOL, GENERATE_SOUND_TOOL]
 export { MEDIA_TOOL_KIND }
 
@@ -76,7 +77,7 @@ async function make(ctx: ToolContext, kind: MediaKind, job: MediaJob, text: stri
     if (ctx.signal.aborted) return { content: 'Interrupted by user.', isError: true }
     const code = e instanceof MediaError ? e.code : undefined
     // Another source could cost money, so that is the user's choice.
-    const next = code === 'limit' ? ' Do not try again and do not draw it another way by yourself. Tell the user when it comes back, and that they can pick another model on the Media page.' : code === 'signIn' ? ' Tell the user to sign in again; do not try another way by yourself.' : ''
+    const next = code === 'limit' ? ' Do not try again and do not draw it another way by yourself. Tell the user when it comes back, and that they can pick another model on the Media page.' : code === 'signIn' ? ' Tell the user to sign in again, or to pick another model on the Media page; do not try another way by yourself.' : ''
     return { content: (e as Error).message + next, isError: true }
   }
   media.record({ ...target, model: out.model }, out)
@@ -122,7 +123,7 @@ export const generateImageTool = defineTool({
   }),
   kind: 'network',
   readOnly: false,
-  askReason: 'Creates a picture with a paid AI model.',
+  alwaysAsk: 'Creates a picture with a paid AI model.',
   subject: (i) => short(i.prompt),
   execute: (i, ctx) =>
     make(ctx, 'image', { kind: 'image', prompt: i.prompt, shape: i.shape, quality: i.quality ?? ctx.media?.defaults.quality, transparent: i.transparent }, i.prompt, i.path),
@@ -143,7 +144,7 @@ export const editImageTool = defineTool({
   }),
   kind: 'network',
   readOnly: false,
-  askReason: 'Edits a picture with a paid AI model.',
+  alwaysAsk: 'Edits a picture with a paid AI model.',
   subject: (i) => `${i.images.join(', ')}: ${short(i.prompt, 60)}`,
   async execute(i, ctx) {
     let images: MediaInput[]
@@ -172,7 +173,7 @@ export const generateSpeechTool = defineTool({
   }),
   kind: 'network',
   readOnly: false,
-  askReason: 'Creates audio with a paid AI voice.',
+  alwaysAsk: 'Creates audio with a paid AI voice.',
   subject: (i) => short(i.text),
   execute: (i, ctx) => make(ctx, 'speech', { kind: 'speech', text: i.text, voice: i.voice?.trim() || undefined, style: i.style }, i.text, i.path),
 })
@@ -191,7 +192,7 @@ export const generateVideoTool = defineTool({
   }),
   kind: 'network',
   readOnly: false,
-  alwaysAsk: 'Creates a video with a paid AI model. Videos cost the most, so this asks every time.',
+  alwaysAsk: 'Creates a video with a paid AI model.',
   subject: (i) => short(i.prompt),
   async execute(i, ctx) {
     let image: MediaInput | undefined
@@ -204,7 +205,7 @@ export const generateVideoTool = defineTool({
   },
 })
 
-const audio = (name: string, kind: 'music' | 'sound', description: string, prompt: string, askReason: string) =>
+const audio = (name: string, kind: 'music' | 'sound', description: string, prompt: string, alwaysAsk: string) =>
   defineTool({
     name,
     description: `${description} It spends the user's credits, so make one at a time and only when asked.`,
@@ -215,7 +216,7 @@ const audio = (name: string, kind: 'music' | 'sound', description: string, promp
     }),
     kind: 'network',
     readOnly: false,
-    askReason,
+    alwaysAsk,
     subject: (i) => short(i.prompt),
     execute: (i, ctx) => make(ctx, kind, { kind, prompt: i.prompt, seconds: i.seconds }, i.prompt, i.path),
   })

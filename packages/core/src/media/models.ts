@@ -9,6 +9,8 @@ export interface MediaPrice {
   per: 'image' | 'second' | 'minute' | 'chars'
   /** USD. A model that takes a quality has a price for each. */
   usd: number | Record<MediaQuality, number>
+  /** `usd` is the lowest of several prices, so it can cost more. */
+  from?: boolean
 }
 
 export interface MediaModel {

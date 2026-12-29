@@ -46,7 +46,7 @@ export function parseVideos(raw: unknown): MediaModel[] {
     // The cheapest price for a second: what the smallest size without extras costs.
     const second = Object.entries((m.pricing_skus ?? {}) as Json).filter(([k]) => /second/i.test(k)).map(([, v]) => num(v)).filter((v) => v > 0)
     const seconds = Array.isArray(m.supported_durations) ? m.supported_durations.map(num).filter((n) => n > 0) : []
-    return { id: String(m.id), name: nameOf(m), kinds: ['video' as const], ...(second.length && { price: { per: 'second', usd: Math.min(...second) } satisfies MediaPrice }), ...(seconds.length && { seconds }) }
+    return { id: String(m.id), name: nameOf(m), kinds: ['video' as const], ...(second.length && { price: { per: 'second', usd: Math.min(...second), ...(new Set(second).size > 1 && { from: true }) } satisfies MediaPrice }), ...(seconds.length && { seconds }) }
   })
 }
 

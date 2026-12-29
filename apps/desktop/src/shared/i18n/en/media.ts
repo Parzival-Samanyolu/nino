@@ -59,6 +59,7 @@ export default {
   'media.cost.plan': 'On your Gemini plan',
   'media.cost.credits': 'Uses your ElevenLabs credits',
   'media.cost.about': 'About {cost}',
+  'media.cost.from': 'From {cost}',
   'media.price': 'Price',
   'media.price.plan': 'your plan',
   'media.price.credits': 'credits',

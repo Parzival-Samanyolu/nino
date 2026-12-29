@@ -59,6 +59,7 @@ export default {
   'media.cost.plan': 'Gemini planınızdan',
   'media.cost.credits': 'ElevenLabs kreditlərinizdən',
   'media.cost.about': 'Təxminən {cost}',
+  'media.cost.from': '{cost} və daha çox',
   'media.price': 'Qiymət',
   'media.price.plan': 'planınız',
   'media.price.credits': 'kredit',

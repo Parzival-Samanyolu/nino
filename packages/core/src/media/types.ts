@@ -75,7 +75,7 @@ export interface MediaTarget {
   model: string
   /** What is known of the model: its price, voices and lengths. */
   info?: MediaModel
-  /** The chosen account can't be used now. It's still what a job goes to, so nothing moves to a paid key by itself. */
+  /** The chosen source can't be used now (signed out, off, no key). It's still what a job goes to, so nothing moves to a paid one by itself. */
   signedOut?: boolean
 }
 

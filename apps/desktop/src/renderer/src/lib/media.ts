@@ -111,10 +111,10 @@ export function useMediaWords() {
         // Without a length of its own to go by, the price of a second says more than a guess.
         if (!m.price || (job.kind === 'video' && !timed) || (job.kind === 'speech' && !job.text.trim())) return unit(source, m, job.quality)
         const one = estimateCost({ provider: source.provider, model: m.id, info: m }, { kind: job.kind, quality: job.quality, text: job.text }, { seconds: timed })
-        return one == null ? t('media.price.unknown') : t('media.cost.about', { cost: usd(one * job.count) })
+        return one == null ? t('media.price.unknown') : t(m.price.from ? 'media.cost.from' : 'media.cost.about', { cost: usd(one * job.count) })
       },
       /** What an approval says it will cost. */
-      ask: (x: { pays: 'plan' | 'credits' | 'each'; usd: number | null }) => (x.pays === 'plan' ? t('media.cost.plan') : x.pays === 'credits' ? t('media.cost.credits') : x.usd == null ? t('media.price.unknown') : t('media.cost.about', { cost: usd(x.usd) })),
+      ask: (x: { pays: 'plan' | 'credits' | 'each'; usd: number | null; from?: boolean }) => (x.pays === 'plan' ? t('media.cost.plan') : x.pays === 'credits' ? t('media.cost.credits') : x.usd == null ? t('media.price.unknown') : t(x.from ? 'media.cost.from' : 'media.cost.about', { cost: usd(x.usd) })),
       /** What it cost: "on your plan", "$0.03". */
       paid: (x: { cost: number | null; paid?: 'plan' | 'credits' }) => (x.paid === 'plan' ? t('media.paid.plan') : x.paid === 'credits' ? t('media.paid.credits') : x.cost == null ? '' : usd(x.cost)),
       clock: (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`,

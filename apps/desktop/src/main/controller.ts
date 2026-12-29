@@ -448,6 +448,7 @@ export class AppController {
     this.mediaAccounts = new MediaAccounts({
       dir: path.join(dataDir, 'media'),
       antigravity: () => (this.isReady('antigravity') ? findProgram(acpProgram('antigravity')!.command) : null),
+      knowsAntigravity: () => !!this.plans.get('antigravity')?.view().models.length,
       mcp: this.mcp,
       oauth: this.mcpOAuth,
       hasElevenLabs: () => this.settings.mcp.servers.some((s) => s.id === ELEVENLABS_SERVER.id),
@@ -921,11 +922,14 @@ export class AppController {
       if (config.api === 'anthropic' || /^https:\/\/api\.openai\.com\//.test(config.baseUrl)) {
         return { ok: true, message: tm('main.test.keyAccepted', { count: models.length }), models: models.length }
       }
+      // OpenRouter tells about a key for nothing.
+      if (/^https:\/\/openrouter\.ai\//.test(config.baseUrl)) {
+        const r = await fetch('https://openrouter.ai/api/v1/key', { headers: { authorization: `Bearer ${this.activeKey(providerId) ?? ''}` }, signal: AbortSignal.timeout(20_000) })
+        return r.ok ? { ok: true, message: tm('main.test.keyAccepted', { count: models.length }), models: models.length } : { ok: false, message: `OpenRouter: ${r.status} ${r.statusText}`.trim() }
+      }
       // Elsewhere the model list is often public; a tiny completion proves the key works, on a free model when there is one.
-      const model = this.settings.models.favorites.find((f) => f.providerId === providerId)?.modelId ??
-        (this.settings.models.default.providerId === providerId
-          ? this.settings.models.default.modelId
-          : (models.find((m) => m.free) ?? models[0])?.id)
+      const model = models.find((m) => m.free)?.id ??
+        (this.settings.models.default.providerId === providerId ? this.settings.models.default.modelId : models[0]?.id)
       if (!model) return { ok: true, message: tm('main.test.noModels'), models: 0 }
       const provider = this.registry.get(providerId)
       try {

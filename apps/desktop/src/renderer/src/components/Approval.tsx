@@ -57,7 +57,7 @@ export function Approval({ request, who, onAnswer, keepFocus }: Props) {
   }
 
   return (
-    <div className={`approval${oneTime && !/_automation$/.test(request.tool) ? ' destructive' : ''}`} role="group" aria-label={t('chat.approval.group', { tool: request.tool })} onKeyDown={onKeyDown}>
+    <div className={`approval${oneTime && !/_automation$/.test(request.tool) && !request.media ? ' destructive' : ''}`} role="group" aria-label={t('chat.approval.group', { tool: request.tool })} onKeyDown={onKeyDown}>
       <div className="approval-top">
         <div className="approval-q">
           <b>{wants(t, who, request)}</b>
@@ -77,7 +77,7 @@ export function Approval({ request, who, onAnswer, keepFocus }: Props) {
           </button>
         </div>
       </div>
-      {request.media ? <p className="approval-why">{[request.media.model === request.media.source ? request.media.model : `${request.media.source} · ${request.media.model}`, words.ask(request.media)].join(' · ')}</p> : !PLAIN.has(why) && <p className="approval-why">{request.tool === 'set_automation' || request.tool === 'remove_automation' ? t('auto.ask.why') : why}</p>}
+      {request.media ? <p className="approval-why">{request.media.model === request.media.source ? request.media.model : `${request.media.source} · ${request.media.model}`} · <b>{words.ask(request.media)}</b></p> : !PLAIN.has(why) && <p className="approval-why">{request.tool === 'set_automation' || request.tool === 'remove_automation' ? t('auto.ask.why') : why}</p>}
       {!bash && <Preview tool={request.tool} input={input} subject={request.subject} />}
       <div className="approval-foot muted small">
         {!oneTime && <span>{by ? t('shell.approval.alwaysBy', { name: by, rule: request.suggestedRule }) : rich(t('shell.approval.alwaysCovers'), { rule: request.tool in MEDIA_TOOL_KIND ? <b>{t(`media.area.${areaOf(MEDIA_TOOL_KIND[request.tool])}` as MessageKey)}</b> : <code>{request.suggestedRule}</code> })}</span>}

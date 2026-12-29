@@ -1,15 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Agent, type AgentEvent } from '../src/loop/agent.js'
-import { MediaError, estimateCost, extFor, mediaFileName, mediaModel, mediaModels, mp4Seconds, parsePictures, parseVideos, parseVoices, mediaProviderKind, mediaTargets, modelCandidates, pcmToWav, pickMediaTarget, runMedia, videoSeconds, type MediaTarget } from '../src/media/index.js'
-import { Permissions } from '../src/permissions/permissions.js'
+import { MediaError, estimateCost, extFor, mediaFileName, mediaModel, mediaModels, mp4Seconds, parsePictures, parseVideos, parseVoices, mediaProviderKind, mediaTargets, modelCandidates, pcmToWav, pickMediaTarget, runMedia, videoSeconds, type MediaOutput, type MediaTarget } from '../src/media/index.js'
+import { Permissions, type PermissionAnswer } from '../src/permissions/permissions.js'
 import { ProviderRegistry } from '../src/providers/registry.js'
 import type { StreamEvent } from '../src/providers/types.js'
 import { newSession } from '../src/sessions/store.js'
 import { defaultSettings } from '../src/settings/schema.js'
 import { builtinTools } from '../src/tools/index.js'
-import { editImageTool, generateImageTool, generateMusicTool, generateSpeechTool, generateVideoTool } from '../src/tools/media.js'
+import { editImageTool, generateImageTool, generateMusicTool, generateSpeechTool, generateVideoTool, MEDIA_TOOLS } from '../src/tools/media.js'
 import type { MediaAccess } from '../src/tools/types.js'
 import { UsageTracker } from '../src/usage/tracker.js'
 import { ctx, MockProvider, tmpDir } from './helpers.js'
@@ -76,6 +76,9 @@ describe('media providers and models', () => {
     // A picture model that can't change pictures gives way for edits only.
     s.media.image = { providerId: 'openrouter', modelId: 'recraft/recraft-v4.1' }
     expect(pickMediaTarget(s, 'edit', get)).toMatchObject({ provider: 'openrouter', model: 'google/gemini-nano-banana-2.1' })
+    // Chosen, but its key is gone: a job stops there.
+    expect(pickMediaTarget(s, 'image', () => undefined)).toMatchObject({ provider: 'openrouter', signedOut: true })
+    s.media.image = null
     expect(pickMediaTarget(s, 'image', () => undefined)).toBeNull()
   })
 
@@ -83,6 +86,19 @@ describe('media providers and models', () => {
     const s = defaultSettings()
     s.media.image = { providerId: 'antigravity', modelId: 'nano-banana' }
     expect(pickMediaTarget(s, 'image', () => 'k', undefined, { accounts: { antigravity: { name: 'Gemini', ready: false } } })).toMatchObject({ provider: 'antigravity', signedOut: true })
+  })
+
+  it('stays with what was chosen or used before when it is off, instead of moving to something paid', () => {
+    const s = defaultSettings()
+    // Never chosen, but connected here before.
+    const known = { accounts: { antigravity: { name: 'Gemini', ready: false, known: true }, elevenlabs: { name: 'ElevenLabs', ready: false } } }
+    expect(pickMediaTarget(s, 'image', () => 'k', undefined, known)).toMatchObject({ provider: 'antigravity', signedOut: true })
+    expect(pickMediaTarget(s, 'speech', () => 'k', undefined, known)).toMatchObject({ provider: 'google' })
+    // A chosen provider without a key, or turned off.
+    s.media.speech = { providerId: 'google', modelId: 'gemini-3.8-flash-tts' }
+    expect(pickMediaTarget(s, 'speech', (id) => (id === 'openrouter' ? 'k' : undefined))).toMatchObject({ provider: 'google', signedOut: true })
+    s.providers = s.providers.map((p) => (p.id === 'google' ? { ...p, enabled: false } : p))
+    expect(pickMediaTarget(s, 'speech', () => 'k')).toMatchObject({ provider: 'google', signedOut: true, apiKey: '' })
   })
 
   it('takes a saved model that its maker turned off as no choice', () => {
@@ -101,6 +117,8 @@ describe('media providers and models', () => {
 
   it('falls back through retired default models only', () => {
     expect(modelCandidates({ provider: 'google', model: 'gemini-omni-1.2-flash' }, 'video')).toEqual(['gemini-omni-1.2-flash', 'gemini-omni-1.1-flash'])
+    // Never one that costs more than what was said.
+    expect(modelCandidates({ provider: 'google', model: 'gemini-nano-banana-2.1' }, 'image')).toEqual(['gemini-nano-banana-2.1', 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image'])
     expect(modelCandidates({ provider: 'openai', model: 'my-model' }, 'image')).toEqual(['my-model'])
     expect(modelCandidates({ provider: 'openrouter', model: 'google/gemini-nano-banana-2.1' }, 'image')).toEqual(['google/gemini-nano-banana-2.1'])
   })
@@ -394,16 +412,22 @@ describe('media permissions', () => {
   const cwd = '/proj'
   const base = { allow: [], deny: [], allowOutsideWorkspace: false }
 
-  it('pictures and speech ask with their own reason, except in Full auto; acceptEdits still asks', () => {
+  it('every kind asks in every mode, with its own reason', () => {
     expect(new Permissions({ ...base, mode: 'ask' }, cwd).check(generateImageTool, 'x')).toEqual({ decision: 'ask', reason: 'Creates a picture with a paid AI model.' })
     expect(new Permissions({ ...base, mode: 'acceptEdits' }, cwd).check(generateSpeechTool, 'x')).toMatchObject({ decision: 'ask' })
-    expect(new Permissions({ ...base, mode: 'auto' }, cwd).check(generateImageTool, 'x')).toEqual({ decision: 'allow' })
+    expect(new Permissions({ ...base, mode: 'auto' }, cwd).check(generateImageTool, 'x')).toMatchObject({ decision: 'ask' })
+    for (const tool of builtinTools().filter((t) => MEDIA_TOOLS.includes(t.name))) {
+      const p = new Permissions({ ...base, mode: 'auto', allow: [tool.name] }, cwd)
+      p.remember(tool, 'x')
+      expect(p.check(tool, 'x')).toMatchObject({ decision: 'ask' })
+      expect(p.suggestRule(tool, 'x')).toBe('')
+    }
     expect(new Permissions({ ...base, mode: 'plan' }, cwd).check(generateImageTool, 'x')).toMatchObject({ decision: 'deny' })
   })
 
   it('video asks every time, even in Full auto and with allow rules, and offers no "always allow"', () => {
     const p = new Permissions({ ...base, mode: 'auto', allow: ['generate_video'] }, cwd)
-    expect(p.check(generateVideoTool, 'x')).toMatchObject({ decision: 'ask', reason: expect.stringContaining('asks every time') })
+    expect(p.check(generateVideoTool, 'x')).toMatchObject({ decision: 'ask', reason: 'Creates a video with a paid AI model.' })
     expect(p.suggestRule(generateVideoTool, 'x')).toBe('')
     p.remember(generateVideoTool, 'x')
     expect(p.sessionAllow).toEqual([])
@@ -423,7 +447,7 @@ describe('media permissions', () => {
 describe('media in the agent', () => {
   const call = (id: string, name: string, args: object): StreamEvent => ({ type: 'tool_call', call: { id, name, arguments: JSON.stringify(args) } })
 
-  async function setup(script: ConstructorParameters<typeof MockProvider>[0], keys: Record<string, string>, f?: typeof fetch) {
+  async function setup(script: ConstructorParameters<typeof MockProvider>[0], keys: Record<string, string>, f?: typeof fetch, more: { answer?: PermissionAnswer; onAsk?: () => void; media?: ConstructorParameters<typeof Agent>[0]['media'] } = {}) {
     const dir = tmpDir()
     const provider = new MockProvider(script)
     const registry = new ProviderRegistry([], () => undefined)
@@ -445,12 +469,14 @@ describe('media in the agent', () => {
       askPermission: async (req) => {
         asked.push(req.tool)
         costs.push(req.media)
-        return { type: 'allow' }
+        more.onAsk?.()
+        return more.answer ?? { type: 'allow' }
       },
       onEvent: (e) => events.push(e),
       secret: (id) => keys[id],
       mediaFetch: f,
       mediaPollMs: 1,
+      media: more.media,
     })
     return { dir, agent, provider, asked, costs, usage, settings, events }
   }
@@ -472,7 +498,7 @@ describe('media in the agent', () => {
     expect(names(off.provider).filter((n) => /image|speech|video/.test(n))).toEqual([])
   })
 
-  it('runs a picture in Full auto without asking, counts its cost, and asks for video', async () => {
+  it('asks before a picture and a video in Full auto, with the source and the price, and counts the cost', async () => {
     const { f } = fakeFetch((url, _i, n) => {
       if (url.endsWith('/images')) return json({ data: [{ b64_json: PNG.toString('base64') }], usage: { cost: 0.03 } })
       if (url.includes('/content')) return new Response(MP4)
@@ -484,17 +510,57 @@ describe('media in the agent', () => {
       f,
     )
     await agent.send('make a logo and an intro')
-    expect(asked).toEqual(['generate_video'])
+    expect(asked).toEqual(['generate_image', 'generate_video'])
     expect(fs.readdirSync(path.join(dir, 'media')).map((n) => path.extname(n)).sort()).toEqual(['.mp4', '.png'])
     const records = usage.all().filter((r) => r.providerId === 'openrouter')
     expect(records.map((r) => r.modelId)).toEqual(['google/gemini-nano-banana-2.1', 'google/gemini-omni-1.2-flash'])
     expect(records[0].cost).toBeCloseTo(0.03)
     // What it goes to and costs is said before it runs.
-    expect(costs[0]).toEqual({ source: 'OpenRouter', model: 'Gemini Omni 1.2 Flash', pays: 'each', usd: null })
+    expect(costs).toEqual([
+      { source: 'OpenRouter', model: 'Nano Banana 2.1', pays: 'each', usd: 0.034 },
+      { source: 'OpenRouter', model: 'Gemini Omni 1.2 Flash', pays: 'each', usd: null },
+    ])
     // The picture went back to the model.
     const toolMsg = provider.requests[1].messages.find((m) => m.role === 'tool')
     expect(toolMsg).toMatchObject({ images: [{ mediaType: 'image/png' }] })
     expect(events.some((e) => e.type === 'tool_end' && e.result.display?.kind === 'media')).toBe(true)
+  })
+
+  it('a no spends nothing', async () => {
+    const { f, seen: calls } = fakeFetch(() => json({ data: [{ b64_json: PNG.toString('base64') }] }))
+    const s = await setup([[call('1', 'generate_image', { prompt: 'logo' })], [{ type: 'text', delta: 'Okay.' }]], { openrouter: 'k' }, f, { answer: { type: 'deny' } })
+    await s.agent.send('make a logo')
+    expect(s.asked).toEqual(['generate_image'])
+    expect(calls).toHaveLength(0)
+  })
+
+  it('runs on what was allowed, also when another source comes first meanwhile', async () => {
+    const { f, seen: calls } = fakeFetch(() => json({ data: [{ b64_json: PNG.toString('base64') }], usage: { cost: 0.03 } }))
+    const keys: Record<string, string> = { google: 'g' }
+    const s = await setup([[call('1', 'generate_image', { prompt: 'logo' })], [{ type: 'text', delta: 'Done.' }]], keys, f, {
+      onAsk: () => {
+        delete keys.google
+        keys.openrouter = 'k'
+      },
+    })
+    await s.agent.send('make a logo')
+    expect(s.costs).toMatchObject([{ model: 'Nano Banana 2.1', usd: 0.034 }])
+    expect(calls.map((c) => new URL(c.url).hostname)).toEqual(['generativelanguage.googleapis.com'])
+  })
+
+  it("a picture on the user's own plan doesn't ask in Full auto, and a signed-out plan never moves to a paid key", async () => {
+    const { f, seen: calls } = fakeFetch(() => json({}))
+    const made = vi.fn(async (): Promise<MediaOutput> => ({ bytes: new Uint8Array(PNG), mediaType: 'image/png', model: 'nano-banana', cost: null, paid: 'plan' }))
+    const media = (ready: boolean) => ({ sources: () => ({ accounts: { antigravity: { name: 'Gemini', ready, known: true } } }), accounts: { antigravity: made } })
+    const on = await setup([[call('1', 'generate_image', { prompt: 'logo' })], [{ type: 'text', delta: 'Done.' }]], { openrouter: 'k' }, f, { media: media(true) })
+    await on.agent.send('make a logo')
+    expect(on.asked).toEqual([])
+    expect(made).toHaveBeenCalledTimes(1)
+    const out = await setup([[call('1', 'generate_image', { prompt: 'logo' })], [{ type: 'text', delta: 'Done.' }]], { openrouter: 'k' }, f, { media: media(false) })
+    await out.agent.send('make a logo')
+    expect(out.asked).toEqual([])
+    expect(calls).toHaveLength(0)
+    expect(out.provider.requests[1].messages.find((m) => m.role === 'tool')?.content).toContain('signed out')
   })
 })
 
@@ -516,7 +582,7 @@ describe("OpenRouter's list", () => {
       { id: 'e/v4', name: 'Eleven v4', kinds: ['speech'], price: { per: 'chars', usd: expect.closeTo(0.08) }, voices: ['george', 'sarah'] },
     ])
     expect(parseVideos({ data: [{ id: 'b/s', name: 'ByteDance: Seedance', pricing_skus: { duration_seconds_720p: '0.03', duration_seconds_1080p: '0.07', image: '1' }, supported_durations: [5, 10] }] })).toEqual([
-      { id: 'b/s', name: 'Seedance', kinds: ['video'], price: { per: 'second', usd: 0.03 }, seconds: [5, 10] },
+      { id: 'b/s', name: 'Seedance', kinds: ['video'], price: { per: 'second', usd: 0.03, from: true }, seconds: [5, 10] },
     ])
     expect(parseVoices(null)).toEqual([])
     expect(parseVideos({ data: 'x' })).toEqual([])

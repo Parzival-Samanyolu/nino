@@ -31,6 +31,8 @@ interface Deps {
   dir: string
   /** The Antigravity program while its Google account is signed in, else null. */
   antigravity: () => string | null
+  /** It was connected here before, so pictures don't move to something paid when it's signed out. */
+  knowsAntigravity: () => boolean
   mcp: McpManager
   oauth: McpOAuth
   /** Whether the ElevenLabs server is in the settings; `add` puts it there and connects. */
@@ -70,7 +72,7 @@ export class MediaAccounts {
   readonly sources = (): MediaSources => {
     void this.refresh()
     return {
-      accounts: { antigravity: { name: 'Gemini', ready: !!this.d.antigravity() }, elevenlabs: { name: 'ElevenLabs', ready: !!this.d.mcp.door(ELEVENLABS_SERVER.id) } },
+      accounts: { antigravity: { name: 'Gemini', ready: !!this.d.antigravity(), known: this.d.knowsAntigravity() }, elevenlabs: { name: 'ElevenLabs', ready: !!this.d.mcp.door(ELEVENLABS_SERVER.id), known: this.d.hasElevenLabs() } },
       openrouter: this.list,
     }
   }

@@ -59,6 +59,7 @@ export default {
   'media.cost.plan': 'По плану Gemini',
   'media.cost.credits': 'Из кредитов ElevenLabs',
   'media.cost.about': 'Около {cost}',
+  'media.cost.from': 'От {cost}',
   'media.price': 'Цена',
   'media.price.plan': 'ваш план',
   'media.price.credits': 'кредиты',

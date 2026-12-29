@@ -256,6 +256,7 @@ export class McpManager {
       kind: 'other',
       // The user added this server, so its read-only hints are trusted like a built-in tool's.
       readOnly: t.annotations?.readOnlyHint === true,
+      ...(makesMedia(entry.config, t.name) && { alwaysAsk: 'Makes media on a service that may charge for it.' }),
       parse: (input) => (input && typeof input === 'object' ? input : {}),
       subject: (input) => {
         const s = JSON.stringify(input ?? {})
@@ -287,6 +288,13 @@ const DOOR_TIMEOUT_MS = 10 * 60_000
 const MAX_FILE = 25 * 1024 * 1024
 
 const forMedia = (c: McpServerConfig) => c.transport === 'http' && !!c.media
+
+/** A tool of an online service that makes pictures, speech, music or video by its name: those are paid for, so it asks every time. */
+export function makesMedia(c: McpServerConfig, tool: string): boolean {
+  if (c.transport !== 'http') return false
+  const words = tool.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()
+  return /(^|_|-)(text|image|speech|voice|audio)[_-]to[_-](speech|voice|image|video|music|sound|audio)/.test(words) || /(generate|create|make|compose|render)[_-](\w+[_-])?(image|picture|photo|video|clip|speech|voice|voiceover|audio|music|song|sound)s?($|_|-)/.test(words)
+}
 
 /** The server refused for want of an account there. */
 function wantsSignIn(c: McpServerConfig, e: unknown): boolean {

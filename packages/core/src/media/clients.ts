@@ -3,7 +3,7 @@
 // call returns the file's bytes; saving is the caller's job.
 
 import { openaiSpeech } from '../voice/openai-tts.js'
-import { estimateCost, mediaModel, mediaModels, videoSeconds, type MediaAccount, type MediaInput, type MediaJob, type MediaKind, type MediaOutput, type MediaShape, type MediaTarget } from './types.js'
+import { estimateCost, mediaModel, mediaModels, videoSeconds, type MediaAccount, type MediaInput, type MediaJob, type MediaKind, type MediaOutput, type MediaPrice, type MediaShape, type MediaTarget } from './types.js'
 
 export interface MediaCallOptions {
   signal?: AbortSignal
@@ -62,7 +62,16 @@ function missingModel(e: unknown): boolean {
 export function modelCandidates(target: Pick<MediaTarget, 'provider' | 'model'>, kind: MediaKind): string[] {
   const list = target.provider === 'openrouter' ? [] : mediaModels(target.provider, kind).map((m) => m.id)
   const at = list.indexOf(target.model)
-  return at >= 0 ? list.slice(at) : [target.model]
+  if (at < 0) return [target.model]
+  // What was said to cost one price never runs on a model that costs more, or whose price isn't known.
+  const price = (id: string) => mediaModel(target.provider, id)?.price
+  const top = price(target.model)
+  const most = (p: MediaPrice) => (typeof p.usd === 'number' ? p.usd : Math.max(...Object.values(p.usd)))
+  const fits = (id: string) => {
+    const p = price(id)
+    return !top || (!!p && p.per === top.per && most(p) <= most(top))
+  }
+  return [target.model, ...list.slice(at + 1).filter(fits)]
 }
 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
@@ -98,6 +107,7 @@ export async function runMedia(target: MediaTarget, job: MediaJob, opts: MediaCa
     if (target.signedOut || !run) throw new MediaError(`Your ${target.providerName} account is signed out.`, 401, 'signIn')
     return run(job, opts, target)
   }
+  if (target.signedOut) throw new MediaError(`${target.providerName} is off or has no key. Turn it on in Settings › Models, or pick another model on the Media page.`, 401, 'signIn')
   let last: unknown = new MediaError('No model answered.')
   for (const model of modelCandidates(target, job.kind)) {
     try {
