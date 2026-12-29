@@ -424,6 +424,8 @@ export class BrowserPage {
   private notes: string[] = []
   /** Something was done on this page since its address was opened, so it may hold a half-filled form. */
   used = false
+  /** Tools at work on it right now: it isn't idle, however long they take. */
+  busy = 0
 
   constructor(readonly cdp: CdpConnection) {
     cdp.on('Page.javascriptDialogOpening', (p: { type: string; message: string }) => {
@@ -703,6 +705,8 @@ export interface BrowserHostOptions {
  */
 export class BrowserHost {
   private tab: Promise<Tab> | null = null
+  /** The page once it's open. */
+  private page: BrowserPage | null = null
   private parked: { url: string; cookies: Cookie[] } | null = null
   /** A page being put away; the next one waits for it. */
   private parking: Promise<void> = Promise.resolve()
@@ -730,14 +734,14 @@ export class BrowserHost {
     const old = this.tab && (await this.tab.catch(() => null))
     if (this.tab && (!old || old.page.cdp.isClosed)) {
       if (old) void this.browser.closeTab(old)
-      this.tab = null
+      this.tab = this.page = null
     }
     const mine = (this.tab ??= this.reopen(fresh))
     this.touch()
     try {
-      return (await untilAborted(mine, signal)).page
+      return (this.page = (await untilAborted(mine, signal)).page)
     } catch (e) {
-      if (this.tab === mine && !signal?.aborted) this.tab = null
+      if (this.tab === mine && !signal?.aborted) this.tab = this.page = null
       throw e
     }
   }
@@ -753,11 +757,16 @@ export class BrowserHost {
     return tab
   }
 
+  /** The page is opening, or a tool is still at work on it. */
+  private get working(): boolean {
+    return !!this.tab && (!this.page || this.page.busy > 0)
+  }
+
   private touch() {
     clearTimeout(this.idle)
     // A window the user can see stays until the chat closes: they may be using it.
     if (!this.options.headless) return
-    this.idle = setTimeout(() => (this.o.hold?.() ? this.touch() : void this.rest()), this.idleMs)
+    this.idle = setTimeout(() => (this.working || this.o.hold?.() ? this.touch() : void this.rest()), this.idleMs)
     this.idle.unref?.()
   }
 
@@ -774,7 +783,7 @@ export class BrowserHost {
     const mine = this.tab
     if (!mine || !this.options.headless) return this.parking
     clearTimeout(this.idle)
-    this.tab = null
+    this.tab = this.page = null
     return (this.parking = (async () => {
       const tab = await mine.catch(() => null)
       if (!tab) return
@@ -792,7 +801,7 @@ export class BrowserHost {
   close() {
     clearTimeout(this.idle)
     const mine = this.tab
-    this.tab = null
+    this.tab = this.page = null
     this.parked = null
     void this.parking.then(() => (this.parked = null))
     mine?.then((tab) => this.browser.closeTab(tab)).catch(() => {})
@@ -841,7 +850,8 @@ async function withPage(ctx: ToolContext, fn: (page: BrowserPage) => Promise<Too
     if (ctx.signal.aborted) throw e
     return { content: `Could not start the browser: ${(e as Error).message}`, isError: true }
   }
-  const result = await fn(page)
+  page.busy++
+  const result = await fn(page).finally(() => page.busy--)
   const notes = page.takeNotes()
   return notes ? { ...result, content: result.content + notes } : result
 }

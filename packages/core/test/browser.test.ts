@@ -47,9 +47,9 @@ class FakeSocket extends EventTarget {
     const { id, method, params } = JSON.parse(raw)
     FakeSocket.sent.push({ method, params })
     const h = FakeSocket.handlers[method]
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
-        const result = h ? h(params, this) : {}
+        const result = h ? await h(params, this) : {}
         this.reply({ id, result: result ?? {} })
       } catch (e) {
         this.reply({ id, error: { message: (e as Error).message } })
@@ -352,10 +352,10 @@ describe('the shared browser', () => {
   })
 
   it('opens the page where it was, with its cookies, and says so once', async () => {
-    const { host, launch, c } = setupBrowser(true, 40)
+    const { host, launch, c } = setupBrowser(true, 200)
     await browserTool.execute({ action: 'open', url: 'localhost:3000' }, c)
     await host.rest()
-    await wait(80)
+    await wait(400)
     const res = await browserReadTool.execute({ action: 'snapshot' }, c)
     expect(launch).toHaveBeenCalledTimes(2)
     expect(sent('Page.navigate').map((p) => p.url)).toEqual(['http://localhost:3000', 'http://localhost:3000/'])
@@ -383,6 +383,16 @@ describe('the shared browser', () => {
     expect(sent('Target.closeTarget')).toEqual([])
     waiting = false
     await wait(120)
+    expect(sent('Target.closeTarget')).toHaveLength(1)
+  })
+
+  it('is not idle while a tool is still at work on the page', async () => {
+    const { c } = setupBrowser(true, 30)
+    await browserTool.execute({ action: 'open', url: 'localhost:3000' }, c)
+    FakeSocket.handlers['Page.captureScreenshot'] = async () => (await wait(120), { data: 'SU1H' })
+    expect((await browserReadTool.execute({ action: 'screenshot' }, c)).isError).toBeFalsy()
+    expect(sent('Target.closeTarget')).toEqual([])
+    await wait(90)
     expect(sent('Target.closeTarget')).toHaveLength(1)
   })
 

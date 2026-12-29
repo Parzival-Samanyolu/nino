@@ -424,7 +424,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
 
 function EmptyChat({ app, project }: { app: AppState; project?: string }) {
   const { t } = useT()
-  const cmds = app.extensions.commands.filter((c) => c.source !== 'builtin')
+  const cmds = app.extensions.commands.filter((c) => c.source !== 'builtin' && !c.skill)
   const { show, move } = app.settings.appearance.nino
   const away = useAway()
   const listening = useListening()
@@ -836,7 +836,7 @@ function Thinking({ tools, status }: { tools: Record<string, ToolLive>; status?:
         <i />
         <i />
       </span>
-      {running ? (running.name === 'task' ? t('chat.live.helper', { name: cast.helper.name, count: Object.values(tools).filter((x) => !x.done && x.name === 'task').length }) : running.name in MEDIA_TOOL_KIND ? t(MAKING[MEDIA_TOOL_KIND[running.name]]) : t('chat.live.running', { tool: running.name })) : (status ?? t('chat.live.working'))}
+      {running ? (running.name === 'task' ? t('chat.live.helper', { name: cast.helper.name, count: Object.values(tools).filter((x) => !x.done && x.name === 'task').length }) : running.name in MEDIA_TOOL_KIND ? t(MAKING[MEDIA_TOOL_KIND[running.name]]) : running.name === 'learn_skill' ? t('skills.learn.busy', { skill: skillName(t, running.subject) }) : t('chat.live.running', { tool: running.name })) : (status ?? t('chat.live.working'))}
     </div>
   )
 }

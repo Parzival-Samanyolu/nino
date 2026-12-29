@@ -8,6 +8,7 @@ import { useT } from './i18n'
 import { useAway, useListening } from './motion'
 import type { NinoMood } from './nino'
 import { isQuiet } from './quiet-tools'
+import { skillName } from './skills'
 
 /** How long her words stay after a turn ends, happy or worried; longer when she celebrates. */
 const LINGER = 4000
@@ -80,6 +81,7 @@ export function useNinoStatus(app: AppState, live: LiveState, asked: 'approval' 
   const doing = () => {
     if (!app.running) return t('bots.sidebar.working')
     if (tool && tool.name in MEDIA_TOOL_KIND) return t(MAKING[MEDIA_TOOL_KIND[tool.name]])
+    if (tool?.name === 'learn_skill') return t('skills.learn.busy', { skill: skillName(t, tool.subject) })
     if (tool?.name === 'task' && !home) return t('chat.live.helper', { name: cast.helper.name, count: helping })
     if (tool && !(home && isQuiet(tool.name, tool.subject))) return t('chat.live.running', { tool: tool.name })
     if (tool) return t('bots.sidebar.working')
