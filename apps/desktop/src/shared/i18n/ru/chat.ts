@@ -291,8 +291,6 @@ export default {
   'chat.statusbar.contextTitle': 'Контекст: {used} из {total} токенов',
   'chat.statusbar.synapse': '{plan} {used} / {total} за неделю',
   'chat.statusbar.synapseTitle': 'Тариф {plan}: использовано {used} из {total} за эту неделю. Сброс: {time}. Нажмите, чтобы открыть детали тарифа.',
-  'chat.statusbar.restart': 'Перезапустить и обновить до {version}',
-  'chat.statusbar.download': 'Скачать обновление {version}',
   'chat.statusbar.downloading': 'Загрузка обновления: {percent}',
   'chat.statusbar.terminalTitle': 'Терминал ({key})',
   'chat.statusbar.terminal': 'Терминал',

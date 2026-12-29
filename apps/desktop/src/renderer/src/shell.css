@@ -281,9 +281,119 @@
 }
 .side-update {
   flex: none;
-  justify-content: center;
-  margin: 8px 8px 0;
-  white-space: normal;
+  margin: 0;
+  padding: 8px 20px 12px;
+}
+
+/* A new version: the character looks over the card's edge, and the line fills while the app restarts. */
+.update-card {
+  position: relative;
+  flex: none;
+  display: block;
+  min-height: 60px;
+  margin: 8px 2px 2px;
+  padding: 11px 128px 13px 14px;
+  text-align: left;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.update-card:hover {
+  border-color: var(--control-border);
+}
+.update-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.update-card:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.update-words {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 1px;
+  margin-right: -16px;
+}
+.update-words b {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.update-words small {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.update-peek {
+  position: absolute;
+  right: -11px;
+  bottom: -1px;
+  overflow: visible;
+  pointer-events: none;
+}
+/* An edge around the black hair, so it stands out from what is behind it. */
+.update-edge path {
+  fill: #fff;
+  stroke: #fff;
+}
+[data-theme='light'] .update-edge path {
+  fill: var(--panel);
+  stroke: var(--panel);
+}
+.update-party line {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.update-line {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 11px;
+  pointer-events: none;
+}
+.update-line::before,
+.update-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2.5px;
+  background: color-mix(in srgb, var(--text) 18%, var(--panel));
+}
+.update-line::after {
+  background: var(--text);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.update-card.leaving .update-line::after {
+  transform: none;
+}
+/* The end of the list scrolls clear of the head. */
+.sidebar:has(> .update-card) .side-scroll {
+  padding-bottom: 60px;
+}
+.update-mark {
+  position: relative;
+  width: 100%;
+  -webkit-app-region: no-drag;
+}
+.update-pop {
+  position: absolute;
+  z-index: 40;
+  left: calc(100% + 10px);
+  bottom: -40px;
+  width: 248px;
+  display: grid;
+}
+.update-pop .update-card {
+  margin: 0;
+  box-shadow: 0 8px 28px var(--shadow);
 }
 .side-dot {
   width: 8px;

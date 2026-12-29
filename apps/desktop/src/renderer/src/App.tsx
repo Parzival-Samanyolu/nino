@@ -639,7 +639,7 @@ export function App() {
     <I18nProvider setting={language} system={system} character={character}>
       <CastContext value={castOf(app.settings.appearance.character)}>
       <div className={`app ${settingsPage ? 'in-settings' : ''}`}>
-        <Rail app={app} area={settingsPage ? null : area} onArea={chooseArea} onSettings={() => (settingsPage ? setSettingsPage(null) : openSettings())} shortcut={formatCombo(shortcutFor(app.settings, 'settings'), isMac(app.platform))} />
+        <Rail app={app} area={settingsPage ? null : area} onArea={chooseArea} onSettings={() => (settingsPage ? setSettingsPage(null) : openSettings())} shortcut={formatCombo(shortcutFor(app.settings, 'settings'), isMac(app.platform))} update={update} />
         {/* The app stays as it is behind Settings: a half-written message, a recording, a running terminal. */}
         <div className="app-body" hidden={!!settingsPage}>
           {!home && <Sidebar

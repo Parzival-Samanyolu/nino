@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@harness/core/synapse'
-import type { AppState, UpdateStatus } from '../../../shared/ipc'
+import type { AppState } from '../../../shared/ipc'
 import { CHATGPT_PROVIDER_ID, UsingPlanNote } from './ChatGpt'
 import type { LiveState } from '../App'
 import { api } from '../lib/api'
@@ -104,26 +104,6 @@ export function StatusBar({ app, live, onUsage, onResources, onPlan, onChanges }
       )}
     </footer>
   )
-}
-
-/** A new version, at the foot of the sidebar: getting it, or how far the download is. */
-export function UpdateButton({ update }: { update: UpdateStatus }) {
-  const { t } = useT()
-  const fmt = useFormat()
-  if (update.state === 'ready')
-    return (
-      <button className="btn primary side-update" onClick={() => api.app.installUpdate()}>
-        {t('chat.statusbar.restart', { version: update.version ?? '' })}
-      </button>
-    )
-  if (update.state === 'manual')
-    return (
-      <button className="btn side-update" onClick={() => api.app.openExternal(update.url)}>
-        {t('chat.statusbar.download', { version: update.version })}
-      </button>
-    )
-  if (update.state === 'downloading') return <span className="muted small side-update">{t('chat.statusbar.downloading', { percent: fmt.num((update.percent ?? 0) / 100, { style: 'percent' }) })}</span>
-  return null
 }
 
 /** The Synapse plan's weekly allowance, re-read after each turn (today's request count changes). */

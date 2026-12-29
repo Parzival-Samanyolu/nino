@@ -13,7 +13,7 @@ import { AppIcon } from './icons'
 import { Menu } from './Menu'
 import { ProjectTile } from './ProjectTile'
 import type { Area } from './Rail'
-import { UpdateButton } from './StatusBar'
+import { UpdateCard, updateWaits } from './UpdateCard'
 
 interface Props {
   app: AppState
@@ -41,6 +41,7 @@ interface Props {
 export function Sidebar(props: Props) {
   const { app, area, onState, onError, onChat, media, onMedia, update } = props
   const { t } = useT()
+  const fmt = useFormat()
   return (
     <aside className="sidebar" aria-label={t(area === 'bots' ? 'shell.rail.bots' : area === 'media' ? 'shell.rail.media' : 'shell.side.label')}>
       {area === 'media' ? (
@@ -52,7 +53,7 @@ export function Sidebar(props: Props) {
       ) : (
         <Chats {...props} />
       )}
-      <UpdateButton update={update} />
+      {updateWaits(update) ? <UpdateCard app={app} update={update} /> : update.state === 'downloading' && <p className="muted small side-update">{t('chat.statusbar.downloading', { percent: fmt.num((update.percent ?? 0) / 100, { style: 'percent' }) })}</p>}
     </aside>
   )
 }

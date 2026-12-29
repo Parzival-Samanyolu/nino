@@ -691,8 +691,24 @@ details[open]::details-content {
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
   }
 }
-.side-update {
-  animation: rise-in 0.3s var(--spring);
+.side-update,
+.update-card {
+  animation: rise-in 0.45s var(--spring) backwards;
+}
+.update-card {
+  transition:
+    border-color 0.15s,
+    scale 0.18s var(--spring);
+}
+.update-card:active,
+.update-card.leaving {
+  scale: 0.985;
+}
+.update-card.leaving {
+  scale: 1;
+}
+.update-line::after {
+  transition: transform 2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .project-head,

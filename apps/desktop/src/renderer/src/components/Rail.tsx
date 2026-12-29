@@ -1,4 +1,4 @@
-import type { AppState, Settings } from '../../../shared/ipc'
+import type { AppState, Settings, UpdateStatus } from '../../../shared/ipc'
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import { EDITION } from '../../../shared/edition'
 import { useT } from '../lib/i18n'
@@ -6,6 +6,7 @@ import { useCast } from '../lib/cast'
 import { AppIcon } from './icons'
 import { Nino } from './Nino'
 import { boardOf } from './TasksPage'
+import { UpdateMark, updateWaits } from './UpdateCard'
 
 export type Area = 'home' | 'chats' | 'tasks' | 'projects' | 'bots' | 'automations' | 'media'
 
@@ -26,10 +27,11 @@ interface Props {
   onArea: (a: Area) => void
   onSettings: () => void
   shortcut: string
+  update: UpdateStatus
 }
 
 /** The app's areas down the left edge, with Settings at the bottom. */
-export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
+export function Rail({ app, area, onArea, onSettings, shortcut, update }: Props) {
   const { t } = useT()
   const replies = app.bots.filter((b) => b.unread).length + app.lobbies.filter((l) => l.unread).length
   const cast = useCast()
@@ -53,6 +55,7 @@ export function Rail({ app, area, onArea, onSettings, shortcut }: Props) {
         </button>
       ))}
       <div className="spacer" />
+      {area === 'home' && updateWaits(update) && <UpdateMark app={app} update={update} />}
       {/* The gear stands alone; its name is in the tooltip. */}
       <button className={`rail-item ${area === null ? 'on' : ''}`} aria-current={area === null ? 'page' : undefined} aria-label={t('bots.sidebar.settings')} title={`${t('bots.sidebar.settings')} (${shortcut})`} onClick={onSettings}>
         <span className="rail-tile">
