@@ -89,6 +89,7 @@ import {
   ProviderRegistry,
   SAVE_SKILL_TOOL,
   SEARCH_KEY_ID,
+  closeBrowsers,
   findBrowser,
   IMessageGateway,
   WhatsAppGateway,
@@ -762,6 +763,7 @@ export class AppController {
   /** Closes every chat's browser and deletes the kept profile (cookies, saved site logins). */
   clearBrowserLogins(): AppState {
     for (const r of this.hosts()) r.agent.closeBrowserNow()
+    closeBrowsers()
     fs.rmSync(this.browserProfileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     return this.state()
   }
@@ -1342,6 +1344,7 @@ export class AppController {
     const deadline = Date.now() + 1500
     while ([...this.agents.values()].some((r) => r.agent.running) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50))
     for (const r of this.hosts()) r.agent.dispose()
+    closeBrowsers()
     await Promise.all([this.mcp.close(), this.local.dispose()])
   }
 

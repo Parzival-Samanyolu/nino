@@ -69,6 +69,7 @@ export class CdpConnection {
   private pending = new Map<number, { resolve(v: any): void; reject(e: Error): void }>()
   private listeners = new Map<string, Set<Listener>>()
   private closed: Error | null = null
+  private whenClosed?: () => void
 
   private constructor(private ws: WebSocket) {
     ws.addEventListener('message', (ev: MessageEvent) => {
@@ -90,6 +91,8 @@ export class CdpConnection {
       this.closed ??= new Error('The browser closed the connection.')
       for (const p of this.pending.values()) p.reject(this.closed)
       this.pending.clear()
+      this.whenClosed?.()
+      this.whenClosed = undefined
     }
     ws.addEventListener('close', fail)
     ws.addEventListener('error', fail)
@@ -119,6 +122,15 @@ export class CdpConnection {
       this.pending.set(id, { resolve: (v) => (done(), resolve(v)), reject: (e) => (done(), reject(e)) })
       this.ws.send(JSON.stringify({ id, method, params }))
     })
+  }
+
+  get isClosed(): boolean {
+    return this.closed !== null
+  }
+
+  /** Called once when the connection ends, whoever ends it. */
+  onClose(fn: () => void) {
+    this.whenClosed = fn
   }
 
   on(event: string, fn: Listener): () => void {
@@ -195,10 +207,12 @@ export async function launchBrowser(o: BrowserOptions, signal?: AbortSignal): Pr
     '--disable-background-networking',
     '--disable-sync',
     '--disable-extensions',
+    // Pages left behind are dropped instead of kept in memory for "back".
+    '--disable-features=BackForwardCache,Translate,MediaRouter',
     '--window-size=1280,900',
-    ...(o.headless ? ['--headless=new'] : []),
+    ...(o.headless ? ['--headless=new', '--no-startup-window'] : []),
     ...(process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : []),
-    'about:blank',
+    ...(o.headless ? [] : ['about:blank']),
   ]
   const child: ChildProcess = spawn(exe, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32', windowsHide: true })
   let stderr = ''
@@ -407,6 +421,9 @@ const sleep = (ms: number, signal?: AbortSignal) =>
 export class BrowserPage {
   /** Dialogs (alert/confirm) accepted since the last action; they would block the page otherwise. */
   private dialogs: string[] = []
+  private notes: string[] = []
+  /** Something was done on this page since its address was opened, so it may hold a half-filled form. */
+  used = false
 
   constructor(readonly cdp: CdpConnection) {
     cdp.on('Page.javascriptDialogOpening', (p: { type: string; message: string }) => {
@@ -432,11 +449,17 @@ export class BrowserPage {
     return res.result?.value as T
   }
 
-  /** Accepted dialogs since the last call, as a note for the result. */
-  takeDialogs(): string {
-    const d = this.dialogs
+  /** Something the model should know with the next result. */
+  note(text: string) {
+    this.notes.push(text)
+  }
+
+  /** Notes and accepted dialogs since the last call, for the result. */
+  takeNotes(): string {
+    const [d, n] = [this.dialogs, this.notes]
     this.dialogs = []
-    return d.length ? `\n\nDialogs accepted: ${d.map((x) => x.slice(0, 200)).join('; ')}` : ''
+    this.notes = []
+    return [...n, ...(d.length ? [`Dialogs accepted: ${d.map((x) => x.slice(0, 200)).join('; ')}`] : [])].map((x) => `\n\n${x}`).join('')
   }
 
   /** Waits for the page to load, or for a same-document navigation (a #hash or pushState) that fires no load event. */
@@ -447,6 +470,7 @@ export class BrowserPage {
   }
 
   async navigate(url: string, signal?: AbortSignal): Promise<string | null> {
+    this.used = false
     const load = this.waitLoad(20_000, signal)
     const res = await this.cdp.send<{ errorText?: string }>('Page.navigate', { url }, signal).catch((e) => (load.cancel(), Promise.reject(e)))
     if (res.errorText) {
@@ -493,6 +517,7 @@ export class BrowserPage {
   }
 
   async click(ref: number, signal?: AbortSignal): Promise<boolean> {
+    this.used = true
     const box = await this.locate(ref, signal)
     if (!box) return false
     if (box.w === 0 && box.h === 0) {
@@ -509,6 +534,7 @@ export class BrowserPage {
 
   /** Focuses the element, selects what's in it, and types `text` over it. */
   async type(ref: number, text: string, signal?: AbortSignal): Promise<boolean> {
+    this.used = true
     const ok = await this.evaluate<boolean>(
       `(() => { const el = document.querySelector('[data-xb-ref="${ref}"]'); if (!el) return false;
         el.scrollIntoView({ block: 'center' }); el.focus();
@@ -524,6 +550,7 @@ export class BrowserPage {
   }
 
   async press(key: KeyDef & { modifiers: number }, signal?: AbortSignal) {
+    this.used = true
     const base = { key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode, nativeVirtualKeyCode: key.keyCode, modifiers: key.modifiers }
     await this.cdp.send('Input.dispatchKeyEvent', { type: key.text ? 'keyDown' : 'rawKeyDown', ...base, ...(key.text ? { text: key.text, unmodifiedText: key.text } : {}) }, signal)
     await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base }, signal)
@@ -539,60 +566,254 @@ export class BrowserPage {
   }
 }
 
+/** How long a browser, or a page in it, stays open without use. */
+export const BROWSER_IDLE_MS = 2 * 60_000
+
+interface Cookie {
+  session?: boolean
+  [key: string]: unknown
+}
+
+/** One page of the shared browser, with cookies of its own unless logins are kept. */
+interface Tab {
+  page: BrowserPage
+  targetId: string
+  contextId?: string
+}
+
 /**
- * One agent's browser, launched on first use. `launch` is replaceable for tests; by default it
- * starts a local Chrome-family browser with a temporary profile.
+ * The one browser that every chat's page lives in. It starts with the first page and quits
+ * `idleMs` after the last one closed. Each chat's page is separate: its own cookies and storage,
+ * except with a kept profile, whose logins they share.
  */
-export class BrowserHost {
-  private launched: Launched | null = null
-  private page: Promise<BrowserPage> | null = null
-  private cdp: CdpConnection | null = null
+export class SharedBrowser {
+  private launched: Promise<{ process: Launched; cdp: CdpConnection }> | null = null
+  private open = 0
+  private quit: NodeJS.Timeout | undefined
 
   constructor(
-    readonly options: BrowserOptions,
-    private readonly launch: (signal?: AbortSignal) => Promise<Launched> = (signal) => launchBrowser(options, signal),
+    private readonly options: BrowserOptions,
+    private readonly launch: () => Promise<Launched> = () => launchBrowser(options),
+    private readonly idleMs = BROWSER_IDLE_MS,
   ) {}
 
   get running(): boolean {
-    return this.page !== null
+    return this.launched !== null
   }
 
-  /** The tab, launching the browser the first time. */
-  getPage(signal?: AbortSignal): Promise<BrowserPage> {
-    this.page ??= this.start(signal).catch((e) => {
-      this.close()
+  private start() {
+    clearTimeout(this.quit)
+    const mine = (this.launched ??= (async () => {
+      const process = await this.launch()
+      try {
+        const { webSocketDebuggerUrl } = (await (await fetch(`http://127.0.0.1:${process.port}/json/version`)).json()) as { webSocketDebuggerUrl: string }
+        const cdp = await CdpConnection.connect(webSocketDebuggerUrl)
+        // It crashed, or someone quit it: the next page starts a new one.
+        cdp.onClose(() => this.launched === mine && this.close())
+        return { process, cdp }
+      } catch (e) {
+        process.close()
+        throw e
+      }
+    })())
+    mine.catch(() => this.launched === mine && (this.launched = null))
+    return mine
+  }
+
+  async newTab(cookies: Cookie[] = []): Promise<Tab> {
+    this.open++
+    try {
+      const { process, cdp } = await this.start()
+      const contextId = this.options.profileDir ? undefined : (await cdp.send<{ browserContextId: string }>('Target.createBrowserContext', { disposeOnDetach: true })).browserContextId
+      const context = contextId ? { browserContextId: contextId } : {}
+      if (cookies.length) await cdp.send('Storage.setCookies', { cookies, ...context }).catch(() => {})
+      const { targetId } = await cdp.send<{ targetId: string }>('Target.createTarget', { url: 'about:blank', ...context })
+      const page = new BrowserPage(await CdpConnection.connect(`ws://127.0.0.1:${process.port}/devtools/page/${targetId}`))
+      await page.init()
+      return { page, targetId, contextId }
+    } catch (e) {
+      this.left()
       throw e
-    })
-    return this.page
+    }
   }
 
-  private async start(signal?: AbortSignal): Promise<BrowserPage> {
-    const launched = (this.launched = await this.launch(signal))
-    const base = `http://127.0.0.1:${launched.port}`
-    const targets = (await (await fetch(`${base}/json/list`, { signal })).json()) as { type: string; webSocketDebuggerUrl?: string }[]
-    let target = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)
-    if (!target) target = (await (await fetch(`${base}/json/new?about:blank`, { method: 'PUT', signal })).json()) as { type: string; webSocketDebuggerUrl?: string }
-    if (!target?.webSocketDebuggerUrl) throw new Error('The browser has no page to drive.')
-    this.cdp = await CdpConnection.connect(target.webSocketDebuggerUrl)
-    const page = new BrowserPage(this.cdp)
-    await page.init(signal)
-    return page
+  /** The page's own cookies, to give it back when it opens again. None with a kept profile, which has them. */
+  async cookies(tab: Tab): Promise<Cookie[]> {
+    if (!tab.contextId || !this.launched) return []
+    const { cdp } = await this.launched
+    return (await cdp.send<{ cookies: Cookie[] }>('Storage.getCookies', { browserContextId: tab.contextId }, undefined, 3000)).cookies
   }
 
-  /** Kills the browser and removes its temporary profile. The next use launches a new one. */
-  close() {
-    this.cdp?.close()
-    this.launched?.close()
-    this.cdp = null
+  async closeTab(tab: Tab): Promise<void> {
+    tab.page.cdp.close()
+    try {
+      const cdp = (await this.launched)?.cdp
+      await cdp?.send('Target.closeTarget', { targetId: tab.targetId }, undefined, 3000)
+      if (tab.contextId) await cdp?.send('Target.disposeBrowserContext', { browserContextId: tab.contextId }, undefined, 3000)
+    } catch {
+      /* gone with its browser */
+    } finally {
+      this.left()
+    }
+  }
+
+  private left() {
+    this.open = Math.max(0, this.open - 1)
+    clearTimeout(this.quit)
+    if (this.open || !this.launched) return
+    this.quit = setTimeout(() => !this.open && this.close(), this.idleMs)
+    this.quit.unref?.()
+  }
+
+  /** Quits the browser now, whatever is open in it. */
+  close(): void {
+    clearTimeout(this.quit)
+    const was = this.launched
     this.launched = null
-    this.page = null
+    was?.then(({ process, cdp }) => (cdp.close(), process.close())).catch(() => {})
   }
+}
+
+const shared = new Map<string, SharedBrowser>()
+const optionsKey = (o: BrowserOptions) => JSON.stringify([o.path ?? '', o.headless, o.profileDir ? path.resolve(o.profileDir) : ''])
+
+export function sharedBrowser(o: BrowserOptions): SharedBrowser {
+  const key = optionsKey(o)
+  let b = shared.get(key)
+  if (!b) shared.set(key, (b = new SharedBrowser(o)))
+  return b
+}
+
+/** Quits every browser at once: before the kept profile is deleted, and when the app quits. */
+export function closeBrowsers(): void {
+  for (const b of shared.values()) b.close()
+}
+
+export interface BrowserHostOptions {
+  browser?: SharedBrowser
+  idleMs?: number
+  /** True while the page is still needed though nothing uses it, e.g. an approval for a click waits. */
+  hold?: () => boolean
+}
+
+/**
+ * One agent's page in the shared browser, opened on first use. It closes when the agent's job ends
+ * (`done`) or after two minutes without use, and remembers where it was: the next use opens the
+ * same address again, with its cookies.
+ */
+export class BrowserHost {
+  private tab: Promise<Tab> | null = null
+  private parked: { url: string; cookies: Cookie[] } | null = null
+  /** A page being put away; the next one waits for it. */
+  private parking: Promise<void> = Promise.resolve()
+  private idle: NodeJS.Timeout | undefined
+  private readonly browser: SharedBrowser
+  private readonly idleMs: number
+
+  constructor(
+    readonly options: BrowserOptions,
+    private readonly o: BrowserHostOptions = {},
+  ) {
+    this.browser = o.browser ?? sharedBrowser(options)
+    this.idleMs = o.idleMs ?? BROWSER_IDLE_MS
+  }
+
+  /** It has a page, open or put away. */
+  get running(): boolean {
+    return this.tab !== null || this.parked !== null
+  }
+
+  /** The page, opened again where it was when it had been put away. `fresh`: it goes somewhere else anyway. */
+  async getPage(signal?: AbortSignal, fresh = false): Promise<BrowserPage> {
+    await this.parking
+    // Its browser is gone (it crashed or was quit).
+    const old = this.tab && (await this.tab.catch(() => null))
+    if (this.tab && (!old || old.page.cdp.isClosed)) {
+      if (old) void this.browser.closeTab(old)
+      this.tab = null
+    }
+    const mine = (this.tab ??= this.reopen(fresh))
+    this.touch()
+    try {
+      return (await untilAborted(mine, signal)).page
+    } catch (e) {
+      if (this.tab === mine && !signal?.aborted) this.tab = null
+      throw e
+    }
+  }
+
+  private async reopen(fresh: boolean): Promise<Tab> {
+    const was = this.parked
+    const tab = await this.browser.newTab(was?.cookies)
+    this.parked = null
+    if (was && !fresh) {
+      await tab.page.navigate(was.url).catch(() => {})
+      tab.page.note(`The page was closed while it wasn't used, and has now been loaded again from ${was.url}. Refs from before are gone, and so is anything typed into it.`)
+    }
+    return tab
+  }
+
+  private touch() {
+    clearTimeout(this.idle)
+    // A window the user can see stays until the chat closes: they may be using it.
+    if (!this.options.headless) return
+    this.idle = setTimeout(() => (this.o.hold?.() ? this.touch() : void this.rest()), this.idleMs)
+    this.idle.unref?.()
+  }
+
+  /** The job is done. A page that was only read goes now; one that was worked on, like a filled-in form, waits its two minutes for a "yes, send it". */
+  done(): void {
+    const mine = this.tab
+    mine?.then((t) => {
+      if (this.tab === mine && !t.page.used) void this.rest()
+    }).catch(() => {})
+  }
+
+  /** Puts the page away: its address and cookies stay. */
+  rest(): Promise<void> {
+    const mine = this.tab
+    if (!mine || !this.options.headless) return this.parking
+    clearTimeout(this.idle)
+    this.tab = null
+    return (this.parking = (async () => {
+      const tab = await mine.catch(() => null)
+      if (!tab) return
+      try {
+        const [{ url }, cookies] = await Promise.all([tab.page.info(AbortSignal.timeout(3000)), this.browser.cookies(tab)])
+        if (/^(https?|file):/i.test(url)) this.parked = { url, cookies }
+      } catch {
+        /* a page that doesn't answer isn't opened again */
+      }
+      await this.browser.closeTab(tab)
+    })())
+  }
+
+  /** Closes the page for good. The next use starts with a blank one. */
+  close() {
+    clearTimeout(this.idle)
+    const mine = this.tab
+    this.tab = null
+    this.parked = null
+    void this.parking.then(() => (this.parked = null))
+    mine?.then((tab) => this.browser.closeTab(tab)).catch(() => {})
+  }
+}
+
+function untilAborted<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return p
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new Error('Interrupted by user.'))
+    if (signal.aborted) return abort()
+    signal.addEventListener('abort', abort, { once: true })
+    p.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+  })
 }
 
 /** What the browser tools get from the agent. */
 export interface BrowserAccess {
-  page(signal: AbortSignal): Promise<BrowserPage>
-  /** A browser is already running (browser_read doesn't launch one just to look at a blank tab). */
+  /** `fresh`: about to open another address, so an earlier page isn't loaded again first. */
+  page(signal: AbortSignal, fresh?: boolean): Promise<BrowserPage>
+  /** It has a page (browser_read doesn't open one just to look at a blank tab). */
   running: boolean
   /** The model accepts images (unknown counts as yes, like user attachments). */
   vision: boolean
@@ -611,18 +832,18 @@ export function normalizeUrl(raw: string): string | null {
 
 const noBrowser: ToolResult = { content: 'The browser is not available here.', isError: true }
 
-async function withPage(ctx: ToolContext, fn: (page: BrowserPage) => Promise<ToolResult>): Promise<ToolResult> {
+async function withPage(ctx: ToolContext, fn: (page: BrowserPage) => Promise<ToolResult>, fresh = false): Promise<ToolResult> {
   if (!ctx.browser) return noBrowser
   let page: BrowserPage
   try {
-    page = await ctx.browser.page(ctx.signal)
+    page = await ctx.browser.page(ctx.signal, fresh)
   } catch (e) {
     if (ctx.signal.aborted) throw e
     return { content: `Could not start the browser: ${(e as Error).message}`, isError: true }
   }
   const result = await fn(page)
-  const dialogs = page.takeDialogs()
-  return dialogs ? { ...result, content: result.content + dialogs } : result
+  const notes = page.takeNotes()
+  return notes ? { ...result, content: result.content + notes } : result
 }
 
 const staleRef = (ref: number): ToolResult => ({ content: `No element [${ref}] on the page. Refs change when the page changes; take a new snapshot with browser_read.`, isError: true })
@@ -683,7 +904,7 @@ export const browserTool = defineTool({
           const error = await page.navigate(url, ctx.signal)
           if (error) return { content: `Could not open ${url}: ${error}`, isError: true }
           return { content: formatSnapshot(await page.snapshot(ctx.signal), ctx.toolOutputMaxChars) }
-        })
+        }, true)
       }
       case 'back':
         return withPage(ctx, async (page) => {

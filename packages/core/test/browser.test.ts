@@ -10,6 +10,7 @@ import { newSession } from '../src/sessions/store.js'
 import { defaultSettings } from '../src/settings/schema.js'
 import {
   BrowserHost,
+  SharedBrowser,
   SNAPSHOT_SCRIPT,
   browserCandidates,
   browserReadTool,
@@ -35,9 +36,11 @@ class FakeSocket extends EventTarget {
   static handlers: Record<string, Handler> = {}
   static sent: { method: string; params: any }[] = []
   static last: FakeSocket | null = null
+  static all: FakeSocket[] = []
   constructor(readonly url: string) {
     super()
     FakeSocket.last = this
+    FakeSocket.all.push(this)
     setTimeout(() => this.dispatchEvent(new Event('open')))
   }
   send(raw: string) {
@@ -91,9 +94,17 @@ function evaluate(params: { expression: string }) {
   return { result: { value: { ok: true } } }
 }
 
-function setupBrowser(vision = true) {
+let targets = 0
+const hosts: BrowserHost[] = []
+
+function setupBrowser(vision = true, idleMs = 60_000, hold?: () => boolean) {
   FakeSocket.sent = []
+  FakeSocket.all = []
+  targets = 0
   FakeSocket.handlers = {
+    'Target.createBrowserContext': () => ({ browserContextId: `ctx${targets + 1}` }),
+    'Target.createTarget': () => ({ targetId: `T${++targets}` }),
+    'Storage.getCookies': () => ({ cookies: [{ name: 'sid', value: '1', domain: 'localhost' }] }),
     'Runtime.evaluate': evaluate,
     'Page.navigate': (p, ws) => {
       if (p.url.includes('nowhere')) return { errorText: 'net::ERR_NAME_NOT_RESOLVED' }
@@ -106,26 +117,30 @@ function setupBrowser(vision = true) {
   }
   vi.stubGlobal('WebSocket', FakeSocket)
   const fetch = vi.fn(async (url: string) => {
-    expect(url).toBe('http://127.0.0.1:9333/json/list')
-    return Response.json([{ type: 'page', webSocketDebuggerUrl: 'ws://127.0.0.1:9333/devtools/page/A' }])
+    expect(url).toBe('http://127.0.0.1:9333/json/version')
+    return Response.json({ webSocketDebuggerUrl: 'ws://127.0.0.1:9333/devtools/browser/B' })
   })
   vi.stubGlobal('fetch', fetch)
   const close = vi.fn()
   const launch = vi.fn(async () => ({ port: 9333, close }))
-  const host = new BrowserHost({ headless: true }, launch)
+  const browser = new SharedBrowser({ headless: true }, launch, idleMs)
+  const host = new BrowserHost({ headless: true }, { browser, idleMs, hold })
+  hosts.push(host)
   const access: BrowserAccess = {
-    page: (signal) => host.getPage(signal),
+    page: (signal, fresh) => host.getPage(signal, fresh),
     get running() {
       return host.running
     },
     vision,
   }
-  return { host, launch, close, c: ctx(tmpDir(), { browser: access }) }
+  return { host, browser, launch, close, c: ctx(tmpDir(), { browser: access }) }
 }
 
 const methods = () => FakeSocket.sent.map((s) => s.method)
 
-afterEach(() => {
+afterEach(async () => {
+  for (const h of hosts.splice(0)) h.close()
+  await new Promise((r) => setTimeout(r, 5))
   vi.unstubAllGlobals()
 })
 
@@ -193,17 +208,18 @@ describe('browser helpers', () => {
 
 describe('browser tools', () => {
   it('launches on first use, opens a page and returns its snapshot', async () => {
-    const { c, launch, host, close } = setupBrowser()
+    const { c, launch, host, browser, close } = setupBrowser()
     const res = await browserTool.execute(browserTool.parse({ action: 'open', url: 'localhost:3000' }), c)
     expect(res.isError).toBeFalsy()
     expect(res.content).toContain('[2] button "Add"')
     expect(FakeSocket.sent.find((s) => s.method === 'Page.navigate')?.params).toEqual({ url: 'http://localhost:3000' })
-    expect(methods().slice(0, 2)).toEqual(['Page.enable', 'Runtime.enable'])
+    expect(methods().slice(0, 4)).toEqual(['Target.createBrowserContext', 'Target.createTarget', 'Page.enable', 'Runtime.enable'])
     await browserReadTool.execute(browserReadTool.parse({ action: 'snapshot' }), c)
     expect(launch).toHaveBeenCalledTimes(1)
     host.close()
-    expect(close).toHaveBeenCalled()
     expect(host.running).toBe(false)
+    browser.close()
+    await vi.waitFor(() => expect(close).toHaveBeenCalled())
   })
 
   it('reports pages that fail to load', async () => {
@@ -306,6 +322,77 @@ describe('browser tools', () => {
     expect(browserReadTool.readOnly).toBe(true)
     expect(browserTool.subject(browserTool.parse({ action: 'open', url: 'https://example.com' }))).toBe('https://example.com')
     expect(browserTool.subject(browserTool.parse({ action: 'eval', js: 'document\n.title' }))).toBe('eval document .title')
+  })
+})
+
+describe('the shared browser', () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const sent = (m: string) => FakeSocket.sent.filter((s) => s.method === m).map((s) => s.params)
+
+  it('gives each chat its own page, with cookies of its own, in one browser', async () => {
+    const { host, browser, launch } = setupBrowser()
+    const other = new BrowserHost({ headless: true }, { browser })
+    await Promise.all([host.getPage(), other.getPage()])
+    expect(launch).toHaveBeenCalledTimes(1)
+    expect(sent('Target.createTarget').map((p) => p.browserContextId)).toHaveLength(2)
+    expect(FakeSocket.all.map((s) => s.url).filter((u) => u.includes('/page/')).sort()).toEqual(['ws://127.0.0.1:9333/devtools/page/T1', 'ws://127.0.0.1:9333/devtools/page/T2'])
+  })
+
+  it('puts a page away when the job ends, and quits once nothing uses it', async () => {
+    const { host, close, c } = setupBrowser(true, 60)
+    await browserTool.execute({ action: 'open', url: 'localhost:3000' }, c)
+    host.done()
+    await wait(30)
+    expect(sent('Target.closeTarget')).toEqual([{ targetId: 'T1' }])
+    expect(sent('Target.disposeBrowserContext')).toHaveLength(1)
+    expect(host.running).toBe(true)
+    expect(close).not.toHaveBeenCalled()
+    await wait(80)
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the page where it was, with its cookies, and says so once', async () => {
+    const { host, launch, c } = setupBrowser(true, 40)
+    await browserTool.execute({ action: 'open', url: 'localhost:3000' }, c)
+    await host.rest()
+    await wait(80)
+    const res = await browserReadTool.execute({ action: 'snapshot' }, c)
+    expect(launch).toHaveBeenCalledTimes(2)
+    expect(sent('Page.navigate').map((p) => p.url)).toEqual(['http://localhost:3000', 'http://localhost:3000/'])
+    expect(sent('Storage.setCookies')[0].cookies).toEqual([{ name: 'sid', value: '1', domain: 'localhost' }])
+    expect(res.content).toContain('has now been loaded again from http://localhost:3000/')
+    expect((await browserReadTool.execute({ action: 'snapshot' }, c)).content).not.toContain('loaded again')
+  })
+
+  it("doesn't load the old page first when another address is opened", async () => {
+    const { host, c } = setupBrowser()
+    await browserTool.execute({ action: 'open', url: 'localhost:3000' }, c)
+    await host.rest()
+    const res = await browserTool.execute({ action: 'open', url: 'localhost:4000' }, c)
+    expect(sent('Page.navigate').map((p) => p.url)).toEqual(['http://localhost:3000', 'http://localhost:4000'])
+    expect(res.content).not.toContain('loaded again')
+  })
+
+  it('keeps a page that was worked on for its two minutes, and any page while an approval waits', async () => {
+    let waiting = true
+    const { host, c } = setupBrowser(true, 60, () => waiting)
+    await browserTool.execute({ action: 'open', url: 'localhost:3000' }, c)
+    await browserTool.execute({ action: 'type', ref: 1, text: 'eggs' }, c)
+    host.done()
+    await wait(150)
+    expect(sent('Target.closeTarget')).toEqual([])
+    waiting = false
+    await wait(120)
+    expect(sent('Target.closeTarget')).toHaveLength(1)
+  })
+
+  it('starts a new browser when the old one is gone', async () => {
+    const { host, launch, c } = setupBrowser()
+    await browserTool.execute({ action: 'open', url: 'localhost:3000' }, c)
+    for (const s of [...FakeSocket.all]) s.close()
+    await browserTool.execute({ action: 'open', url: 'localhost:3000' }, c)
+    expect(launch).toHaveBeenCalledTimes(2)
+    expect(host.running).toBe(true)
   })
 })
 

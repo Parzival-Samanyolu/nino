@@ -260,7 +260,7 @@ export class Agent {
   private warnedNoTools = false
   private saveFailed = false
   private skills: Skill[] | undefined
-  /** Launched on the first browser call, closed on stop/dispose. */
+  /** Its page in the shared browser: opened on the first browser call, put away when the turn ends, closed on stop/dispose. */
   private browser: BrowserHost | null = null
   /** Models that failed this turn in a way retrying won't fix (not found, no key); left out until the next turn. */
   private skipped = new Set<string>()
@@ -561,11 +561,16 @@ export class Agent {
     return b.enabled && !!findBrowser(b.path)
   }
 
+  /** An approval or a question of this job is open. */
+  private get waitsForUser(): boolean {
+    return !!this.asking || [...this.busyWith.values()].some((x) => x.startsWith(ASK_USER_TOOL))
+  }
+
   private profileDir(b: Settings['tools']['browser']): string | undefined {
     return b.keepLogins ? this.o.browserProfileDir : undefined
   }
 
-  /** Closes this chat's browser, e.g. before its saved profile is deleted. */
+  /** Closes this chat's page, e.g. before the saved profile is deleted. */
   closeBrowserNow(): void {
     this.closeBrowser()
   }
@@ -573,9 +578,9 @@ export class Agent {
   private browserAccess(): BrowserAccess | undefined {
     if (!this.browserOn) return undefined
     const b = this.settings.tools.browser
-    const host = () => (this.browser ??= new BrowserHost({ path: b.path, headless: b.headless, profileDir: this.profileDir(b) }))
+    const host = () => (this.browser ??= new BrowserHost({ path: b.path, headless: b.headless, profileDir: this.profileDir(b) }, { hold: () => this.waitsForUser }))
     return {
-      page: (signal) => host().getPage(signal),
+      page: (signal, fresh) => host().getPage(signal, fresh),
       running: !!this.browser?.running,
       vision: this.registry.cachedModel(this.model.providerId, this.model.modelId)?.supportsImages !== false,
     }
@@ -1031,6 +1036,7 @@ export class Agent {
       this.busyWith.clear()
       this.stepAbort = null
       this.abort = null
+      this.browser?.done()
       this.session.turn = { state: reason, at: Date.now() }
       this.save()
       this.emit({ type: 'turn_end', reason })
