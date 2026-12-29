@@ -1,6 +1,6 @@
 name: Self-update
 
-# Tries the published releases on a real Mac: 0.0.5-alpha and 0.0.4-alpha update themselves to 0.0.6-alpha. Publishes nothing.
+# Tries the published releases on a real Mac: 0.0.6-alpha and 0.0.4-alpha update themselves to 0.0.7-alpha. Publishes nothing.
 on:
   push:
     branches: ['next/self-update']
@@ -11,27 +11,28 @@ permissions:
 jobs:
   mac:
     runs-on: macos-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        from: ['0.0.5', '0.0.4']
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install the older one and look at 0.0.6-alpha
+      - name: Look at 0.0.7-alpha and install 0.0.6-alpha
         run: |
           base=https://github.com/Parzival-Samanyolu/nino/releases/download
-          for v in ${{ matrix.from }} 0.0.6; do
+          for v in 0.0.4 0.0.6 0.0.7; do
             curl -fsSL -o /tmp/$v.dmg $base/v$v-alpha/Nino-$v-alpha-mac-universal.dmg
             hdiutil verify /tmp/$v.dmg 2>&1 | tail -1
             hdiutil attach -nobrowse -mountpoint /tmp/m$v /tmp/$v.dmg | tail -1
             codesign --verify --deep --strict --verbose=2 /tmp/m$v/Nino.app 2>&1 | tail -2
             codesign -d -r- /tmp/m$v/Nino.app
           done
-          codesign --verify --deep -R='identifier "io.github.parzival-samanyolu.nino" and certificate root = H"45c78e045494266845104574b1c4cf1d3474dfdf"' /tmp/m0.0.6/Nino.app && echo "ok  ${{ matrix.from }}-alpha accepts it"
-          ls /tmp/m0.0.6/Nino.app/Contents/PlugIns/NinoTile.docktileplugin/Contents/Resources
-          ditto /tmp/m${{ matrix.from }}/Nino.app /Applications/Nino.app
-      - run: node scripts/self-update.cjs ${{ matrix.from }}-alpha 0.0.6-alpha
+          codesign --verify --deep -R='identifier "io.github.parzival-samanyolu.nino" and certificate root = H"45c78e045494266845104574b1c4cf1d3474dfdf"' /tmp/m0.0.7/Nino.app && echo "ok  older versions accept it"
+          lipo -archs /tmp/m0.0.7/Nino.app/Contents/MacOS/Nino
+          ditto /tmp/m0.0.6/Nino.app /Applications/Nino.app
+      - run: node scripts/self-update.cjs 0.0.6-alpha 0.0.7-alpha
+      - name: The same from 0.0.4-alpha
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf /Applications/Nino.app && ditto /tmp/m0.0.4/Nino.app /Applications/Nino.app
+          node scripts/self-update.cjs 0.0.4-alpha 0.0.7-alpha
