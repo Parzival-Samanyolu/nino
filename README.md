@@ -78,7 +78,7 @@ These run the makers' own programs, unchanged, on your computer.
 - **ElevenLabs:** voice, music and sounds with your own account. Press **Connect** and sign in on their page; no key to copy.
 - **OpenAI and Google AI Studio keys** work too. A ChatGPT plan is for chat only: OpenAI doesn't make pictures on that sign-in.
 - **Costs stay visible:** everything made is counted in usage and budgets, from the provider's reported cost or list prices.
-- **Approval:** making something asks first, with the model and the cost, unless the mode is Full auto. **Videos ask every time, in every mode.** Subagents can't make media.
+- **Nothing paid starts without your yes.** Every picture, voice, song, sound and video asks first, with what makes it and the price, in Full auto too. Nino never moves from one source to a paid one by herself. Subagents can't make media.
 - **Seeing images:** models that take images see your attachments, browser screenshots and the pictures they made.
 </details>
 
@@ -111,14 +111,16 @@ These run the makers' own programs, unchanged, on your computer.
 <summary><b>MCP servers, skills and extensions</b></summary>
 
 - **MCP:** connect local (command) or remote (URL) servers in **Settings › Tools › MCP servers**. Their tools follow your permission rules as `mcp__<server>__<tool>`. GitHub's hosted server is one click: **Add GitHub**, then paste a token. Servers with an account sign-in (OAuth) open it in your browser.
-- **Skills and plugins:** a catalog with GitHub search, token estimates, on/off switches and a `/` command per skill.
+- **What Nino knows:** she picks the right skill herself. When one is missing she asks on one line, learns it from a reviewed list (pinned files, checked by checksum) and goes on with the job. **Settings › Tools › What Nino knows** lists them with a switch each, and `/` opens one by name. Skills for Blender and Docker are offered only while the app is on your computer. Your own go in `~/.harness/skills`.
 - **Extensions:** your own tools (`.mjs`) and slash commands (`.md`), and any OpenAI-compatible provider. See [Extending Nino](#extending-nino).
 </details>
 
 <details>
 <summary><b>Bots and messaging</b></summary>
 
-- **Bots:** characters with their own model, instructions, picture and memory, under **Bots** at the left edge. Group chats put several bots in one room.
+Off until you switch them on in **Settings › System › Extras**, like Mixture of Agents and the models Nino runs herself.
+
+- **Bots:** characters with their own model, instructions, picture and memory, under **Bots** at the left edge once they're on. Group chats put several bots in one room.
 - **WhatsApp and iMessage:** a bot can answer you there (iMessage on macOS only).
 </details>
 
@@ -143,7 +145,7 @@ Say it in any chat: "every morning at 8, check my mail", "remind me tomorrow at 
 <details>
 <summary><b>Settings</b></summary>
 
-Nine groups with a search box: Models, Agent, Permissions, Tools, Automations, Bots, Usage, Appearance and System. Themes are Light, Dark, Black (for OLED screens) and High contrast, or match the computer. One switch in Appearance turns every animation off; the system's reduced-motion setting does too. Settings can be exported and imported for your team.
+Eight groups with a search box: Models, Agent, Permissions, Tools, Automations, Usage, Appearance and System. Themes are Light, Dark, Black (for OLED screens) and High contrast, or match the computer. One switch in Appearance turns every animation off; the system's reduced-motion setting does too. Settings can be exported and imported for your team.
 </details>
 
 ## Quick start (from source)
