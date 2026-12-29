@@ -55,7 +55,7 @@ jobs:
           # Small copies of the pictures in the log, for trying out a branch.
           PICTURES_IN_LOG: ${{ github.ref_name != 'main' && '1' || '' }}
           # The published version whose place it takes there.
-          UPDATE_FROM: ${{ github.ref_name != 'main' && '0.0.5-alpha' || '' }}
+          UPDATE_FROM: ${{ github.ref_name != 'main' && '0.0.6-alpha' || '' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; else run=; fi
           $run node apps/desktop/scripts/check-installed.cjs
