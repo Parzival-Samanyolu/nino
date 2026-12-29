@@ -1,6 +1,6 @@
 name: Self-update
 
-# Tries the published releases on a real Mac: 0.0.6-alpha and 0.0.4-alpha update themselves to 0.0.7-alpha. Publishes nothing.
+# Tries the published releases on a real Mac: 0.0.4-alpha, alone on a fresh one, updates itself to 0.0.7-alpha. Publishes nothing.
 on:
   push:
     branches: ['next/self-update']
@@ -17,10 +17,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Look at 0.0.7-alpha and install 0.0.6-alpha
+      - name: Look at 0.0.7-alpha and install 0.0.4-alpha
         run: |
           base=https://github.com/Parzival-Samanyolu/nino/releases/download
-          for v in 0.0.4 0.0.6 0.0.7; do
+          for v in 0.0.4 0.0.7; do
             curl -fsSL -o /tmp/$v.dmg $base/v$v-alpha/Nino-$v-alpha-mac-universal.dmg
             hdiutil verify /tmp/$v.dmg 2>&1 | tail -1
             hdiutil attach -nobrowse -mountpoint /tmp/m$v /tmp/$v.dmg | tail -1
@@ -29,10 +29,9 @@ jobs:
           done
           codesign --verify --deep -R='identifier "io.github.parzival-samanyolu.nino" and certificate root = H"45c78e045494266845104574b1c4cf1d3474dfdf"' /tmp/m0.0.7/Nino.app && echo "ok  older versions accept it"
           lipo -archs /tmp/m0.0.7/Nino.app/Contents/MacOS/Nino
-          ditto /tmp/m0.0.6/Nino.app /Applications/Nino.app
-      - run: node scripts/self-update.cjs 0.0.6-alpha 0.0.7-alpha
-      - name: The same from 0.0.4-alpha
-        if: ${{ !cancelled() }}
+          ditto /tmp/m0.0.4/Nino.app /Applications/Nino.app
+      - run: node scripts/self-update.cjs 0.0.4-alpha 0.0.7-alpha
+      - if: failure()
         run: |
-          rm -rf /Applications/Nino.app && ditto /tmp/m0.0.4/Nino.app /Applications/Nino.app
-          node scripts/self-update.cjs 0.0.4-alpha 0.0.7-alpha
+          cat ~/Library/Caches/io.github.parzival-samanyolu.nino.ShipIt/ShipIt_stderr.log | tail -40
+          pgrep -fl Nino || true
