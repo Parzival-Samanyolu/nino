@@ -1,0 +1,45 @@
+name: Website
+
+# Builds the page in website/ and puts it on GitHub Pages (Settings, Pages, Source: GitHub Actions).
+# A new release needs nothing here: the page asks GitHub for the newest version by itself.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - '.github/workflows/website.yml'
+      - 'apps/desktop/src/renderer/src/lib/nino.ts'
+      - 'apps/desktop/src/renderer/src/lib/ali.ts'
+      - 'apps/desktop/src/renderer/src/assets/providers/**'
+      - 'docs/brand/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.put.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Only esbuild, outside the repository, so npm doesn't install the app's packages too.
+      - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund esbuild@0.28.2
+      - run: ESBUILD_FROM="$RUNNER_TEMP/tools/from.js" node website/build.mjs
+        env:
+          SITE_URL: https://parzival-samanyolu.github.io/nino/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+      - id: put
+        uses: actions/deploy-pages@v4
