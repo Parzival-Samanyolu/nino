@@ -28,6 +28,7 @@ import { restAt } from '../lib/chat-rest'
 import { drawnFrom, PAGE, windowStart } from '../lib/chat-window'
 import { isQuiet } from '../lib/quiet-tools'
 import { PLAIN_TOOLS } from '../lib/tool-names'
+import { skillName } from '../lib/skills'
 import { SpeakButton } from './SpeakButton'
 import { relTo } from './UndoDialog'
 import { speakerFor, type SpeakAs } from '../lib/speech'
@@ -916,6 +917,7 @@ const ToolCard = memo(function ToolCard(props: {
   if (call.name in MEDIA_TOOL_KIND && pending && !approval) return <MakingInline kind={MEDIA_TOOL_KIND[call.name]} text={subject} note={live?.progress} />
   if (display?.kind === 'automation' && result) return <AutomationCard id={display.id} name={display.name} change={display.change} />
   if (display?.kind === 'work' && result) return <WorkTile id={display.id} title={display.title} />
+  if (call.name === 'learn_skill') return <LearnLine skill={String(input.skill ?? '')} state={state} approval={approval} who={props.who} />
   if (call.name === 'ask_user') return <AskUserCard input={input} result={result} question={question} />
 
   return (
@@ -993,6 +995,24 @@ const ToolCard = memo(function ToolCard(props: {
     </div>
   )
 })
+
+/** A skill she asks to learn, on one line that then says what came of it. Skipped, it leaves no trace. */
+function LearnLine({ skill, state, approval, who }: { skill: string; state: ToolState; approval?: { request: PermissionRequest; onAnswer: (a: PermissionAnswer) => void }; who: string }) {
+  const { t } = useT()
+  if (state === 'denied') return null
+  if (approval)
+    return (
+      <div className="tool tool-awaiting asking learn">
+        <Approval key={approval.request.callId} request={approval.request} who={who} onAnswer={approval.onAnswer} />
+      </div>
+    )
+  return (
+    <div className="learn-line muted small" role="status">
+      {state === 'running' ? <span className="spinner" aria-hidden /> : state === 'ok' ? <AppIcon name="check" size={14} /> : <span aria-hidden>✕</span>}
+      {t(state === 'running' ? 'skills.learn.busy' : state === 'ok' ? 'skills.learn.done' : 'skills.learn.failed', { skill: skillName(t, skill) })}
+    </div>
+  )
+}
 
 /** An ask_user call: the open question with its answer form, or the question and what you answered. */
 function AskUserCard({ input, result, question }: { input: Record<string, unknown>; result?: ToolMessage; question?: { request: QuestionRequest; onAnswer: (text: string) => void } }) {

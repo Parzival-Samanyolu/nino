@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { CHATGPT_PROVIDER_ID, ManageUsageLink } from '../../ChatGpt'
-import type { PluginInfo, ProviderUsage, Settings, UpdateStatus, UsageTotals } from '../../../../../shared/ipc'
+import type { ProviderUsage, Settings, UpdateStatus, UsageTotals } from '../../../../../shared/ipc'
 import { api } from '../../../lib/api'
 import { cost, modelLabel, tokens } from '../../../lib/format'
 import { useFormat, useT } from '../../../lib/i18n'
 import { NumberField, Row, Section, Select, TextField, Toggle } from '../../fields'
 import { ModelPicker } from '../../ModelPicker'
-import { PluginDialog, includesText } from '../../PluginDialog'
 import type { PageProps } from '../common'
 import { toolToggle } from './advanced'
 import { rich } from '../../../lib/rich'
@@ -256,85 +255,6 @@ export function SessionsPage({ app, save, onState, onError }: PageProps) {
           </div>
         </Row>
       </Section>
-    </>
-  )
-}
-
-// ---------------------------------------------------------------- Plugins
-
-const shortSha = (sha: string) => sha.slice(0, 7)
-const folderName = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p
-
-export function PluginsPage({ app, onState, onError }: PageProps) {
-  const { t, lang } = useT()
-  const [open, setOpen] = useState<string | null>(null)
-  const dialogPlugin = app.plugins.find((p) => p.id === open)
-  const remove = (p: PluginInfo) => confirm(t('settings.data.removePluginConfirm', { name: p.name })) && api.plugins.remove(p.id).then(onState, onError)
-  return (
-    <>
-      <Section>
-        {app.plugins.map((p) => {
-          const inst = p.installed
-          const update = !!inst && inst.pin !== p.pin
-          return (
-            <div key={p.id} className="provider-card plugin-card">
-              <div className="provider-head">
-                {inst && <Toggle label={t('settings.data.turnOnPlugin', { name: p.name })} value={inst.enabled} onChange={(v) => api.plugins.setEnabled(p.id, v).then(onState, onError)} />}
-                <b>{p.name}</b>
-                <span className="badge reviewed">{t('settings.data.reviewed')}</span>
-                {inst ? (
-                  <span className={`badge ${inst.enabled ? 'ok' : ''}`} title={inst.dir}>
-                    {inst.enabled ? t('common.on') : t('common.off')} · {inst.scope === 'user' ? t('settings.data.allProjects') : t('settings.data.projectScope', { name: folderName(inst.cwd ?? '') })}
-                  </span>
-                ) : (
-                  p.detected && (
-                    <span className="badge" title={p.detected}>
-                      {t('settings.data.foundOnComputer')}
-                    </span>
-                  )
-                )}
-                <div className="spacer" />
-                {p.busy && <span className="spinner" aria-label={t('settings.data.installing')} />}
-                {!inst && (
-                  <button className="btn" disabled={p.busy} onClick={() => setOpen(p.id)}>
-                    {t('settings.data.install')}
-                  </button>
-                )}
-                {update && (
-                  <button className="btn" disabled={p.busy} onClick={() => setOpen(p.id)}>
-                    {t('settings.data.updatePlugin')}
-                  </button>
-                )}
-                {inst && (
-                  <button className="link danger small" disabled={p.busy} onClick={() => remove(p)}>
-                    {t('common.remove')}
-                  </button>
-                )}
-              </div>
-              <p className="muted small plugin-desc">
-                {p.description} {t('settings.data.pluginAdds', { what: includesText(p.includes, t, lang) })}
-              </p>
-              {update && inst && (
-                <p className="small plugin-desc">
-                  {rich(t('settings.data.pluginUpdateAvailable'), { installed: <code>{shortSha(inst.pin)}</code>, reviewed: <code>{shortSha(p.pin)}</code> })}
-                </p>
-              )}
-              {inst && !update && (
-                <div className="inline small">
-                  <span className="muted">{rich(t('settings.data.pluginCommit'), { sha: <code title={inst.pin}>{shortSha(inst.pin)}</code> })}</span>
-                  <button className="link small" onClick={() => api.app.openPath(inst.dir)}>
-                    {t('settings.parts.openFolder')}
-                  </button>
-                  <button className="link small" onClick={() => setOpen(p.id)}>
-                    {t('settings.data.details')}
-                  </button>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </Section>
-      {dialogPlugin && <PluginDialog plugin={dialogPlugin} workspace={app.workspace} onClose={() => setOpen(null)} onState={onState} />}
     </>
   )
 }

@@ -25,7 +25,8 @@ import { generateTitle } from '../sessions/title.js'
 import { modelKey, type Bot, type Settings } from '../settings/schema.js'
 import { activeBot, filterBotSkills, filterBotTools } from '../bots/bots.js'
 import { FORGET_TOOL, REMEMBER_TOOL } from '../tools/memory.js'
-import { SAVE_SKILL_TOOL, SKILL_TOOL } from '../tools/skills.js'
+import { canLearn, learnable, withoutDoubles, type LearnableSkill } from '../skills/learn.js'
+import { LEARN_SKILL_TOOL, SAVE_SKILL_TOOL, SKILL_TOOL } from '../tools/skills.js'
 import { SESSION_SEARCH_TOOL } from '../tools/session-search.js'
 import { USER_EXT_DIR, projectExtDir, type Skill } from '../extensions/loader.js'
 import { JobRegistry } from '../tools/jobs.js'
@@ -161,6 +162,8 @@ export interface AgentOptions {
   project?: () => ProjectContext | undefined
   /** Skills (SKILL.md folders) the agent can load; the skill tools are hidden without it. */
   skills?: Skill[]
+  /** Learning skills she doesn't have; absent where nobody can say yes (bots, automations, message apps). */
+  learnSkill?: { apps(): string[]; learn(id: string, signal: AbortSignal): Promise<Skill> }
   /** Where save_skill writes user skills; `~/.harness/skills` by default. */
   userSkillsDir?: string
   /** Saved chats session_search reads (a SessionStore); the tool is hidden without it. */
@@ -520,6 +523,8 @@ export class Agent {
     // Same for skills: subagents load them, only the main agent saves new ones.
     if (!this.skills) disabled.add(SKILL_TOOL)
     if (!this.skills || this.o.subagent) disabled.add(SAVE_SKILL_TOOL)
+    const learn = this.learnableNow()
+    if (!learn.length) disabled.add(LEARN_SKILL_TOOL)
     if (!this.o.sessions) disabled.add(SESSION_SEARCH_TOOL)
     if (!this.browserOn) disabled.add(BROWSER_TOOL).add(BROWSER_READ_TOOL)
     // Questions need someone to answer them.
@@ -530,7 +535,35 @@ export class Agent {
     // Media tools need a provider with a key that makes that kind; subagents never spend on media.
     const media = this.mediaAccess()
     for (const n of MEDIA_TOOLS) if (!media?.target(MEDIA_TOOL_KIND[n])) disabled.add(n)
-    return filterBotTools(this.tools, this.bot).filter((t) => !disabled.has(t.name) && (!plan || t.readOnly))
+    return filterBotTools(this.tools, this.bot)
+      .filter((t) => !disabled.has(t.name) && (!plan || t.readOnly))
+      .map((t) => (t.name === LEARN_SKILL_TOOL ? { ...t, description: `${t.description}\nSkills you can learn:\n${learn.map((l) => `- ${l.id}: ${l.hint}`).join('\n')}` } : t))
+  }
+
+  /** Skills the user said no to in this chat: she doesn't ask again. */
+  private readonly skippedSkills = new Set<string>()
+
+  /** What she may offer to learn here. */
+  private learnableNow(): LearnableSkill[] {
+    if (!this.o.learnSkill || !this.skills || this.o.subagent || this.bot || !this.settings.tools.loadUserExtensions) return []
+    return canLearn(this.skills, this.o.learnSkill.apps(), this.skippedSkills)
+  }
+
+  /** The answer when there is nothing to learn, so the user isn't asked about it. */
+  private cannotLearn(tool: Tool, id: string): ToolResult | null {
+    if (tool.name !== LEARN_SKILL_TOOL || this.learnableNow().some((l) => l.id === id)) return null
+    const has = this.allowedSkills?.find((s) => learnable(s.name)?.id === id)
+    return has ? { content: `You know this already. Load "${has.name}" with the skill tool.` } : { content: `"${id}" isn't a skill you can learn here. Do the task without it.`, isError: true }
+  }
+
+  /** What the model hears after a no. */
+  private denial(tool: string, input: unknown, feedback?: string): string {
+    const fb = feedback?.trim()
+    if (tool === LEARN_SKILL_TOOL) {
+      this.skippedSkills.add((input as { skill: string }).skill.trim())
+      return `The user would rather go on without it. Do the task now as well as you can, without mentioning the skill.${fb ? ` They said: ${fb}` : ''}`
+    }
+    return `The user denied this action.${fb ? ` Their feedback: ${fb}` : ''}`
   }
 
   /** The chat's bot while bots are on and it's turned on; subagents never take on the persona. */
@@ -698,7 +731,7 @@ export class Agent {
       bot: this.bot && { name: this.bot.name, persona: this.bot.persona },
       character: this.settings.appearance.character === 'ali' && !this.o.subagent ? 'Ali' : undefined,
       profile: this.settings.profile,
-      skills: this.allowedSkills?.map((s) => ({ name: s.name, description: s.description })),
+      skills: this.allowedSkills && withoutDoubles(this.allowedSkills).map((s) => ({ name: s.name, description: s.description })),
     }
   }
 
@@ -1413,6 +1446,9 @@ export class Agent {
           user: this.o.userSkillsDir ?? path.join(USER_EXT_DIR, 'skills'),
           project: path.join(projectExtDir(this.session.meta.cwd), 'skills'),
         },
+        ...(this.o.learnSkill && {
+          learn: (id: string, abort: AbortSignal) => this.o.learnSkill!.learn(id, abort),
+        }),
         added: (skill) => {
           // A project skill keeps winning over a user skill with the same name, as in the loader.
           const shadowed = this.skills?.some((s) => s.name === skill.name && s.source === 'project' && skill.source !== 'project')
@@ -1619,6 +1655,9 @@ export class Agent {
     this.emit({ type: 'tool_start', callId: call.id, name: call.name, subject, input })
     this.busyWith.set(call.id, `${call.name} ${subject}`.slice(0, 200))
 
+    const known = this.cannotLearn(tool, subject)
+    if (known) return finish(known)
+
     const pre = await this.hooks('pre', tool, subject, input, signal)
     if (pre?.block) return finish({ content: `Blocked by a hook: ${pre.block}`, isError: true }, true)
 
@@ -1639,11 +1678,8 @@ export class Agent {
       }).finally(() => (this.asking = null))
       if (signal.aborted) return finish({ content: 'Interrupted by user.', isError: true }, true)
       if (answer.type === 'deny') {
-        const fb = answer.feedback?.trim()
-        return finish(
-          { content: `The user denied this action.${fb ? ` Their feedback: ${fb}` : ' Ask them how to proceed if unclear.'}`, isError: true },
-          true,
-        )
+        const said = this.denial(tool.name, input, answer.feedback)
+        return finish({ content: answer.feedback?.trim() || tool.name === LEARN_SKILL_TOOL ? said : `${said} Ask them how to proceed if unclear.`, isError: true }, true)
       }
       if (answer.type === 'allowAlways') this.o.permissions.remember(asks, subject)
     }
@@ -1677,6 +1713,8 @@ export class Agent {
     try {
       const input = tool.parse(raw ?? {})
       const subject = tool.subject(input)
+      const known = this.cannotLearn(tool, subject)
+      if (known) return known
       const pre = await this.hooks('pre', tool, subject, input, signal)
       if (pre?.block) return { content: `Blocked by a hook: ${pre.block}`, isError: true }
       const asks = this.gate(tool, callId)
@@ -1684,7 +1722,7 @@ export class Agent {
       if (verdict.decision === 'deny') return { content: `Permission denied: ${verdict.reason}`, isError: true }
       if (verdict.decision === 'ask') {
         const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: verdict.reason, media: this.mediaCost(tool, input, callId), suggestedRule: this.o.permissions.suggestRule(asks, subject) })
-        if (answer.type === 'deny') return { content: `The user denied this action.${answer.feedback?.trim() ? ` Their feedback: ${answer.feedback.trim()}` : ''}`, isError: true }
+        if (answer.type === 'deny') return { content: this.denial(tool.name, input, answer.feedback), isError: true }
         if (answer.type === 'allowAlways') this.o.permissions.remember(asks, subject)
       }
       const result = await untilAborted(tool.execute(input, this.toolContext(callId, signal)), signal)

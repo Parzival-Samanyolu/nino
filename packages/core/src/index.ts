@@ -167,3 +167,4 @@ export {
   type SkillTokens,
 } from './skills/hub.js'
 export { SKILL_CATALOG } from './skills/catalog.js'
+export { canLearn, knownSkills, learnable, LEARNABLE, SKILL_GROUPS, withoutDoubles, type KnownSkill, type LearnableSkill, type SkillGroup } from './skills/learn.js'

@@ -84,7 +84,7 @@ const api: HarnessApi = {
   plugins: { list: call('plugins.list') as any, install: call('plugins.install') as any, remove: call('plugins.remove') as any, setEnabled: call('plugins.setEnabled') as any },
   memory: { remove: call('memory.remove') as any, clear: call('memory.clear') as any, undo: call('memory.undo') as any },
   extensions: { reload: call('extensions.reload') as any, openDir: call('extensions.openDir') as any },
-  skills: { remove: call('skills.remove') as any, install: call('skills.install') as any, search: call('skills.search') as any, browse: call('skills.browse') as any, installFound: call('skills.installFound') as any },
+  skills: { remove: call('skills.remove') as any, install: call('skills.install') as any },
   schedules: { save: call('schedules.save') as any, remove: call('schedules.remove') as any, pause: call('schedules.pause') as any, runNow: call('schedules.runNow') as any, setBrief: call('schedules.setBrief') as any, pickFolder: call('schedules.pickFolder') as any },
   automations: { markRead: call('automations.markRead') as any, removeRun: call('automations.removeRun') as any, send: call('automations.send') as any, sendAll: call('automations.sendAll') as any, edit: call('automations.edit') as any, skip: call('automations.skip') as any },
   mail: { setPassword: call('mail.setPassword') as any, test: call('mail.test') as any },

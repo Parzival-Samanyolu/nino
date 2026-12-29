@@ -90,7 +90,6 @@ export default {
   'main.error.unknownSkill': 'Unknown skill: {id}',
   'main.error.skillBusy': 'Another skill is being installed. Try again in a moment.',
   'main.error.skillExists': 'A skill folder named "{name}" already exists. Delete it first to install this one.',
-  'main.error.notARepo': '"{repo}" isn\'t a GitHub repo. Use owner/name or a github.com link.',
   'main.error.pluginNotInstalled': 'That plugin is not installed.',
   'main.error.folderNotFound': 'Folder not found: {path}',
   'main.error.notAFolder': 'Not a folder: {path}',
@@ -165,6 +164,7 @@ export default {
   'main.update.installedOnly': 'Updates only work in the installed app.',
   // Notifications for chats that aren't on screen
   'main.notify.approval': 'Needs approval: {tool} {subject}',
+  'main.notify.learn': 'Would like to learn: {skill}',
   'main.notify.question': 'Has a question: {question}',
   'main.notify.done': 'Finished.',
   'main.quiet.title': { one: '{count} chat moved on while it was quiet', other: '{count} chats moved on while it was quiet' },

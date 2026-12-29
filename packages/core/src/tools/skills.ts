@@ -2,10 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import { parseFrontmatter, writeSkill } from '../extensions/loader.js'
-import { defineTool, toPosix } from './types.js'
+import type { Skill } from '../extensions/loader.js'
+import { defineTool, toPosix, type ToolResult } from './types.js'
 
 export const SKILL_TOOL = 'skill'
 export const SAVE_SKILL_TOOL = 'save_skill'
+export const LEARN_SKILL_TOOL = 'learn_skill'
 
 const MAX_LISTED_FILES = 50
 
@@ -47,20 +49,43 @@ export const skillTool = defineTool({
       const names = list.map((s) => s.name).join(', ')
       return { content: `No skill named "${input.name}".${names ? ` Available: ${names}` : ' No skills are installed.'}`, isError: true }
     }
-    let raw: string
-    try {
-      raw = fs.readFileSync(skill.file, 'utf8')
-    } catch (e) {
-      return { content: `Cannot read ${skill.file}: ${(e as Error).message}`, isError: true }
-    }
-    const lines = [`# Skill: ${skill.name}`, parseFrontmatter(raw).body.trim()]
-    const files = otherFiles(skill.dir)
-    if (files.length) {
-      lines.push(
-        `Other files in this skill (read them with read_file when the instructions point to them), under ${skill.dir}:\n${files.map((f) => `- ${f}`).join('\n')}`,
-      )
-    }
-    return { content: lines.join('\n\n') }
+    return readSkill(skill)
+  },
+})
+
+function readSkill(skill: Skill): ToolResult {
+  let raw: string
+  try {
+    raw = fs.readFileSync(skill.file, 'utf8')
+  } catch (e) {
+    return { content: `Cannot read ${skill.file}: ${(e as Error).message}`, isError: true }
+  }
+  const lines = [`# Skill: ${skill.name}`, parseFrontmatter(raw).body.trim()]
+  const files = otherFiles(skill.dir)
+  if (files.length) {
+    lines.push(
+      `Other files in this skill (read them with read_file when the instructions point to them), under ${skill.dir}:\n${files.map((f) => `- ${f}`).join('\n')}`,
+    )
+  }
+  return { content: lines.join('\n\n') }
+}
+
+/** Learns a skill she doesn't have, on the user's yes, and hands over its instructions so the job goes on at once. */
+export const learnSkillTool = defineTool({
+  name: LEARN_SKILL_TOOL,
+  description:
+    'Learn a skill you do not have yet: reviewed instructions for a kind of task. The user sees one line that asks whether you may; if they say yes, you get the instructions and do the task with them in the same reply. ' +
+    'Call it before you start, only when the user asks for something one of these is for and the result would clearly be better with it. Not for quick questions, not twice for the same thing, and do not write about it before or after: the line says it all.',
+  input: z.object({ skill: z.string().min(1).describe('One of the skills listed above') }),
+  kind: 'other',
+  readOnly: false,
+  alwaysAsk: 'Downloads instructions from the reviewed list.',
+  subject: (i) => i.skill.trim(),
+  async execute(input, ctx) {
+    if (!ctx.skills?.learn) return { content: 'Learning skills is not available here.', isError: true }
+    const skill = await ctx.skills.learn(input.skill.trim(), ctx.signal)
+    const got = readSkill(skill)
+    return got.isError ? got : { content: `You know this now, in every chat. Follow it for the task the user asked for, and go on with it.\n\n${got.content}` }
   },
 })
 

@@ -8,6 +8,7 @@ import { rich } from '../lib/rich'
 import { MEDIA_TOOL_KIND } from '@harness/core/media'
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import { areaOf, useMediaWords } from '../lib/media'
+import { skillName } from '../lib/skills'
 
 /** Reasons that only repeat what the title says; the others (outside the folder, can't be undone) show. */
 const PLAIN: ReadonlySet<string> = new Set(Object.values(ASK_REASON))
@@ -48,6 +49,20 @@ export function Approval({ request, who, onAnswer, keepFocus }: Props) {
   /** Another program asks, by its own rules (`request.by`); its maker keeps what you always allow. */
   const by = request.by
   const why = !by && request.callId.includes('/') ? request.reason.replace(/^Subagent ".*?": /s, '') : request.reason
+
+  // One line, with nothing to weigh: a skill she would like to learn for this.
+  if (request.tool === 'learn_skill')
+    return (
+      <div className="approval learn-ask" role="group" aria-label={t('skills.learn.ask', { skill: skillName(t, request.subject) })}>
+        <span className="learn-q">{rich(t('skills.learn.ask'), { skill: <b>{skillName(t, request.subject)}</b> })}</span>
+        <button className="btn ghost" title="Esc" onClick={() => onAnswer({ type: 'deny' })}>
+          {t('skills.learn.no')}
+        </button>
+        <button ref={allowRef} className="btn primary" title="↵" onClick={() => onAnswer({ type: 'allow' })}>
+          {t('skills.learn.yes')}
+        </button>
+      </div>
+    )
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && e.shiftKey && !oneTime) {

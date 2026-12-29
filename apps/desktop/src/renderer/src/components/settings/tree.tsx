@@ -11,7 +11,7 @@ import { DesktopPage, LimitsPage, OutputPage, TerminalPage, ToolAccessPage } fro
 import { BotsPage } from './pages/bots'
 import { IMessagePage, WhatsAppPage } from './pages/gateways'
 import { AutomationsPage, MailAccountsPage, NotesSourcesPage } from './pages/automations'
-import { PluginsPage, SessionsPage, UsagePage, VersionPage } from './pages/data'
+import { SessionsPage, UsagePage, VersionPage } from './pages/data'
 import { StatsPage } from './pages/stats'
 import { AppearancePage, ChatPage, InstructionsPage, NotificationsPage, ShortcutsPage, WorkspacePage, shortcutLabel } from './pages/general'
 import { AuxModelsPage, FallbackPage, MainModelPage, MoaPage, SubagentsPage } from './pages/model'
@@ -23,7 +23,7 @@ import { HooksPage, SafetyPage } from './pages/safety'
 import { BrowserPage, ContextPage, MemoryPage, PasswordsPage, SpeechToTextPage, VoiceConversationPage } from './pages/system'
 import { TextToSpeechPage } from './pages/speech'
 import { MediaPage } from './pages/media'
-import { ExtensionsPage, FindSkillsPage, InstalledSkillsPage, McpPage, SkillCatalogPage, SlashCommandsPage, ToolsListPage, WebSearchPage } from './pages/tools'
+import { ExtensionsPage, McpPage, SkillsPage, SlashCommandsPage, ToolsListPage, WebSearchPage } from './pages/tools'
 
 // The Settings groups ("tabs" in the code): nine, in one flat list. A tab shows one or more sections, each an existing page
 // component; a tab with several stacks them under their own headings. To add settings: write a
@@ -293,13 +293,10 @@ export const TABS: TabDef[] = [
     summary: 'shell.settings.tools',
     description: 'settings.tab.tools.desc',
     sections: [
+      { id: 'skills', label: 'settings.section.skills', description: 'settings.section.skills.desc', page: SkillsPage, rows: [['settings.tools.skills', 'settings.kw.skills']] },
       { id: 'tools.list', label: 'settings.section.tools.list', description: 'settings.section.tools.list.desc', page: ToolsListPage, rows: [] },
       { id: 'tools.mail', label: 'settings.section.mailAccounts', description: 'settings.section.mailAccounts.desc', page: MailAccountsPage, rows: [['settings.mail.address', 'settings.kw.mail'], ['settings.mail.blocklist']] },
       { id: 'tools.mcp', label: 'settings.section.tools.mcp', page: McpPage, rows: [['settings.tools.addServer', 'settings.kw.mcpAdd']] },
-      { id: 'skills.installed', label: 'settings.section.skills.installed', page: InstalledSkillsPage, rows: [['settings.tools.skills', 'settings.kw.skills']] },
-      { id: 'plugins', label: 'settings.section.plugins', description: 'settings.section.plugins.desc', page: PluginsPage, rows: [] },
-      { id: 'skills.catalog', label: 'settings.tools.skillCatalog', description: 'settings.tools.skillCatalogHint', page: SkillCatalogPage, rows: [] },
-      { id: 'skills.find', label: 'settings.tools.findSkills', description: 'settings.tools.findSkillsHint', page: FindSkillsPage, rows: [] },
       { id: 'skills.commands', label: 'settings.tools.slashCommands', description: 'settings.tools.slashCommandsHint', page: SlashCommandsPage, rows: [['settings.tools.slashCommands', 'settings.kw.slash']] },
       {
         id: 'tools.search',
@@ -561,7 +558,10 @@ const ALIASES: Record<string, string> = {
   advanced: 'agent',
   voice: 'voice.stt',
   mcp: 'tools.mcp',
-  skills: 'skills.installed',
+  'skills.installed': 'skills',
+  'skills.catalog': 'skills',
+  'skills.find': 'skills',
+  plugins: 'skills',
   gateways: 'gateways.whatsapp',
   automations: 'schedules',
   'automations.mail': 'tools.mail',

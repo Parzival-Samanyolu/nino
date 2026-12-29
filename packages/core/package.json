@@ -22,6 +22,7 @@
     "./stats": "./src/usage/stats-entry.ts",
     "./media": "./src/media/types.ts",
     "./replies": "./src/replies.ts",
+    "./skills": "./src/skills/learn.ts",
     "./tasks": "./src/sessions/tasks.ts",
     "./automations": "./src/automations/plan.ts",
     "./schedule": "./src/schedule/next.ts",

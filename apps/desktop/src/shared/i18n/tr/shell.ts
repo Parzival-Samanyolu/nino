@@ -150,7 +150,7 @@ export default {
   'shell.settings.models': 'Sağlayıcılar, anahtarlar, varsayılan model',
   'shell.settings.agent': 'Talimatlar, sınırlar, bellek',
   'shell.settings.permissions': 'Onayınızı gerektirenler, kancalar',
-  'shell.settings.tools': 'MCP, beceriler, eklentiler, medya',
+  'shell.settings.tools': 'Beceriler, MCP, medya',
   'shell.settings.schedules': 'Kendi kendine çalışan görevler',
   'shell.settings.bots': 'Botlarınız ve mesajlaşma uygulamaları',
   'shell.settings.usage': 'Maliyet, sınırlar, istatistikler',

@@ -150,7 +150,7 @@ export default {
   'shell.settings.models': 'Provayderlər, açarlar, əsas model',
   'shell.settings.agent': 'Təlimatlar, limitlər, yaddaş',
   'shell.settings.permissions': 'Nə təsdiq tələb edir, qarmaqlar',
-  'shell.settings.tools': 'MCP, bacarıqlar, plaginlər, media',
+  'shell.settings.tools': 'Bacarıqlar, MCP, media',
   'shell.settings.schedules': 'Öz-özünə işləyən tapşırıqlar',
   'shell.settings.bots': 'Botlarınız və mesajlaşma tətbiqləri',
   'shell.settings.usage': 'Xərc, limitlər, statistika',

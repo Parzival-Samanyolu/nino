@@ -71,6 +71,8 @@ import {
   WORK_REPORT_PROMPT,
   workTools,
   type WorkHost,
+  type Aside,
+  type AgentOptions,
   homeTools,
   LENT_TOOLS,
   ToolLender,
@@ -87,6 +89,7 @@ import {
   type MemoryFact,
   Permissions,
   ProviderRegistry,
+  LEARN_SKILL_TOOL,
   SAVE_SKILL_TOOL,
   SEARCH_KEY_ID,
   closeBrowsers,
@@ -144,13 +147,8 @@ import {
   mcpToolName,
   skillTokens,
   installSkill,
-  listRepoSkills,
-  parseRepoRef,
   readInstalledSkills,
-  searchSkillRepos,
-  skillTreeUrl,
   writeInstalledSkills,
-  type FoundSkill,
   type InstalledSkill,
   activePlugins,
   detectPlugins,
@@ -212,7 +210,7 @@ import {
   computeStats,
 } from '@harness/core'
 import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@harness/core/synapse'
-import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, CatalogSkillInfo, FoundSkillInfo, SkillRepoHit, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView, WorkSteps, WorkView } from '../shared/ipc'
+import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView, WorkSteps, WorkView } from '../shared/ipc'
 import { LocalModels } from './local-models'
 import type { PanelState } from '../shared/panel'
 import type { QuickState } from '../shared/quick'
@@ -227,6 +225,7 @@ import { SecretStore } from './secrets'
 import { Terminals } from './terminals'
 import { isMediaFile, MediaStudio } from './media'
 import { MediaAccounts } from './media-accounts'
+import type { MessageKey } from '../shared/i18n/catalog'
 import { Previews, type Shrink } from './previews'
 
 const MAX_ATTACHMENTS = 10
@@ -316,13 +315,11 @@ export class AppController {
   /** Plugins from the catalog that are installed (`<dataDir>/plugins.json`). */
   private plugins: InstalledPlugin[]
   /** Catalog plugins whose app was found at launch: id → the path that matched. */
-  private readonly detected: Record<string, string>
+  private detected: Record<string, string>
   /** The plugin being installed or removed. */
   private pluginBusy: string | null = null
   private installedSkills: InstalledSkill[] = []
   private skillBusy: string | null = null
-  /** Skills `browseSkills` returned, by key, so an install uses exactly what was shown. */
-  private foundSkills = new Map<string, FoundSkill>()
   private readonly terminals: Terminals
   private tools: Tool[] = builtinTools()
   private workspace: string | null = null
@@ -1097,6 +1094,7 @@ export class AppController {
   // ---------- extensions ----------
 
   async reloadExtensions(): Promise<AppState> {
+    this.detected = detectPlugins(PLUGIN_CATALOG)
     this.ext = this.workspace ? await this.loadExtensionsFor(this.workspace) : { tools: [], commands: [], skills: [], errors: [] }
     for (const name of assembleTools(this.ext.tools).conflicts) {
       this.ext.errors.push({ file: name, error: `Tool "${name}" conflicts with a built-in tool and was skipped.` })
@@ -1110,7 +1108,8 @@ export class AppController {
     return loadExtensions(cwd, {
       user: this.settings.tools.loadUserExtensions,
       project: this.settings.tools.loadProjectExtensions,
-      plugins: activePlugins(this.plugins, cwd, USER_EXT_DIR),
+      // Blender and Docker belong to an app: gone with it, back when it's back.
+      plugins: activePlugins(this.plugins.filter((p) => this.detected[p.id] || !PLUGIN_CATALOG.some((c) => c.id === p.id)), cwd, USER_EXT_DIR),
     })
   }
 
@@ -1811,7 +1810,34 @@ export class AppController {
     return this.reloadExtensions()
   }
 
-  // ---------- skill catalog ----------
+  // ---------- skills she learns ----------
+
+  /** Learning in a chat the user is in: nobody else could say yes. */
+  private learnSkillFor(meta: SessionMeta): AgentOptions['learnSkill'] {
+    if (!this.isLocalPrimaryChat(meta) || meta.brief) return undefined
+    return {
+      apps: () => PLUGIN_CATALOG.filter((p) => this.detected[p.id] && !this.plugins.some((r) => r.id === p.id)).map((p) => p.id),
+      learn: async (id) => {
+        const plugin = PLUGIN_CATALOG.find((p) => p.id === id)
+        if (plugin) await this.installPlugin(id, 'user')
+        else await this.installCatalogSkill(id)
+        // Every open chat knows it from here on, also those in other folders.
+        for (const r of this.hosts()) {
+          const at = r.agent.session.meta
+          if (at.cwd.normalize('NFC') === this.workspace) continue
+          const own = await this.toolsFor(at.cwd)
+          r.agent.updateSettings(this.settings, this.withSettingsTools(at, own.tools))
+          r.agent.setSkills(own.skills)
+        }
+        this.pushState()
+        const here = path.join(this.skillsDir, id)
+        const { skills } = await this.toolsFor(meta.cwd)
+        const skill = skills.find((s) => (plugin ? s.plugin === id : s.dir === here))
+        if (!skill) throw new Error('It was downloaded, but could not be read.')
+        return skill
+      },
+    }
+  }
 
   private get skillsDir(): string {
     return path.join(USER_EXT_DIR, 'skills')
@@ -1829,29 +1855,18 @@ export class AppController {
     return out
   }
 
-  private skillCatalogInfo(): CatalogSkillInfo[] {
-    return SKILL_CATALOG.map((s) => {
-      const rec = this.installedSkills.find((r) => r.id === s.id)
-      const here = rec ? fs.existsSync(path.join(this.skillsDir, s.id)) : false
-      return {
-        id: s.id,
-        name: s.name,
-        description: s.description,
-        category: s.category,
-        repo: s.repo,
-        license: s.license,
-        scripts: s.scripts,
-        tokens: s.tokens,
-        treeUrl: skillTreeUrl(s),
-        installed: here,
-        update: here && rec!.reviewed && rec!.repo === s.repo && rec!.pin !== s.pin,
-        busy: this.skillBusy === s.id,
-      }
-    })
+  /** Learned skills with a newer reviewed version: the skill folder → its catalog id. */
+  private skillUpdates(): Record<string, string> {
+    const out: Record<string, string> = {}
+    for (const r of this.installedSkills) {
+      const now = r.reviewed && SKILL_CATALOG.find((s) => s.id === r.id && s.repo === r.repo)
+      if (now && now.pin !== r.pin) out[path.join(this.skillsDir, r.id)] = r.id
+    }
+    return out
   }
 
   /** Installs a skill into ~/.harness/skills and records where it came from. */
-  private async putSkill(s: FoundSkill | (typeof SKILL_CATALOG)[number], reviewed: boolean): Promise<AppState> {
+  private async putSkill(s: (typeof SKILL_CATALOG)[number]): Promise<AppState> {
     if (this.skillBusy) throw new AppError('main.error.skillBusy')
     const ours = this.installedSkills.find((r) => r.id === s.id)
     // A folder the user made (or one from another source) is never overwritten.
@@ -1860,9 +1875,9 @@ export class AppController {
     this.pushState()
     try {
       const files = await installSkill(s, { skillsDir: this.skillsDir, replace: !!ours, signal: AbortSignal.timeout(120_000) })
-      const rec: InstalledSkill = { id: s.id, repo: s.repo, path: s.path, pin: s.pin, reviewed, license: s.license, installedAt: Date.now(), files }
+      const rec: InstalledSkill = { id: s.id, repo: s.repo, path: s.path, pin: s.pin, reviewed: true, license: s.license, installedAt: Date.now(), files }
       writeInstalledSkills(this.dataDir, (this.installedSkills = [...this.installedSkills.filter((r) => r.id !== s.id), rec]))
-      this.count('feature.skill_installed', { reviewed: String(reviewed) })
+      this.count('feature.skill_installed', { reviewed: 'true' })
     } finally {
       this.skillBusy = null
     }
@@ -1872,45 +1887,7 @@ export class AppController {
   async installCatalogSkill(id: string): Promise<AppState> {
     const entry = SKILL_CATALOG.find((s) => s.id === id)
     if (!entry) throw new AppError('main.error.unknownSkill', { id })
-    return this.putSkill(entry, true)
-  }
-
-  async searchSkills(query: string): Promise<SkillRepoHit[]> {
-    if (typeof query !== 'string' || !query.trim()) return []
-    return searchSkillRepos(query, { signal: AbortSignal.timeout(20_000) })
-  }
-
-  async browseSkills(repo: string): Promise<FoundSkillInfo[]> {
-    const ref = typeof repo === 'string' ? parseRepoRef(repo) : null
-    if (!ref) throw new AppError('main.error.notARepo', { repo: String(repo).slice(0, 100) })
-    const found = await listRepoSkills(ref.repo, { under: ref.path, signal: AbortSignal.timeout(30_000) })
-    return found.map((s) => {
-      const key = `${s.repo}@${s.pin}:${s.path}`
-      this.foundSkills.set(key, s)
-      return {
-        key,
-        id: s.id,
-        name: s.name,
-        description: s.description,
-        repo: s.repo,
-        path: s.path,
-        license: s.license,
-        scripts: s.scripts,
-        tokens: s.tokens,
-        files: s.files.length,
-        bytes: s.bytes,
-        treeUrl: skillTreeUrl(s),
-        installed: fs.existsSync(path.join(this.skillsDir, s.id)),
-      }
-    })
-  }
-
-  async installFoundSkill(key: string): Promise<AppState> {
-    const s = this.foundSkills.get(key)
-    if (!s) throw new AppError('main.error.unknownSkill', { id: String(key).slice(0, 100) })
-    // A catalog skill found by search still installs as the reviewed copy.
-    const reviewed = SKILL_CATALOG.find((c) => c.repo === s.repo && c.path === s.path)
-    return reviewed ? this.putSkill(reviewed, true) : this.putSkill(s, false)
+    return this.putSkill(entry)
   }
 
   extensionDir(which: 'user' | 'project'): string | null {
@@ -2271,6 +2248,7 @@ export class AppController {
       memory: this.memory,
       project: () => chatProjectContext(this.settings, this.dataDir, session.meta),
       skills: own?.skills ?? this.ext.skills,
+      learnSkill: this.learnSkillFor(session.meta),
       sessions: { list: (opts) => (opts?.cwd && !session.meta.main ? this.projectChats(session.meta) : this.sessionMetas()), load: (sid) => this.store.load(sid) },
       secret: (id) => this.secrets.get(id),
       media: this.chatMedia(session.meta),
@@ -2310,7 +2288,7 @@ export class AppController {
       this.pending.set(`${id}:${request.callId}`, { sessionId: id, resolve })
       this.count('feature.approval', { outcome: 'asked' })
       this.send({ type: 'permission', sessionId: id, request })
-      if (!this.watched(this.shownIn(session.meta))) this.notify({ sessionId: this.shownIn(session.meta), kind: 'approval', title: this.titleOf(session.meta), body: tm('main.notify.approval', { tool: request.tool, subject: request.subject ?? '' }).trim() })
+      if (!this.watched(this.shownIn(session.meta))) this.notify({ sessionId: this.shownIn(session.meta), kind: 'approval', title: this.titleOf(session.meta), body: request.tool === LEARN_SKILL_TOOL ? tm('main.notify.learn', { skill: tm(`skills.name.${request.subject}` as MessageKey) }) : tm('main.notify.approval', { tool: request.tool, subject: request.subject ?? '' }).trim() })
       this.gatewayAttention(session.meta, `${request.tool} ${request.subject}`)
       this.pushState()
     })
@@ -3936,7 +3914,7 @@ export class AppController {
       questions: [...this.questions.values()].map(({ sessionId, request }) => ({ sessionId, request })),
       extensions: this.extensionsInfo(),
       skills: this.ext.skills.map((s) => ({ name: s.name, description: s.description, source: s.source, dir: s.dir, plugin: s.plugin, tokens: skillTokens(s.name, s.description, fileSize(s.file)) })),
-      skillCatalog: this.skillCatalogInfo(),
+      skillUpdates: this.skillUpdates(),
       plugins: this.pluginInfo(),
       memory: this.memoryInfo(),
       schedules: this.scheduler.status(),

@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { knownSkills, SKILL_GROUPS, type KnownSkill } from '@harness/core/skills'
+import type { MessageKey } from '../../../../../shared/i18n/catalog'
 import { MCP_PRESETS, presetServer } from '@harness/core/mcp-presets'
-import type { AppState, FoundSkillInfo, McpServerStatus, Settings, SkillRepoHit } from '../../../../../shared/ipc'
+import type { AppState, McpServerStatus, Settings } from '../../../../../shared/ipc'
 import { api } from '../../../lib/api'
 import { useT } from '../../../lib/i18n'
 import { ListField, Row, Section, Select, TextField, Toggle } from '../../fields'
@@ -8,6 +10,9 @@ import { SecretInput, type PageProps } from '../common'
 import { rich } from '../../../lib/rich'
 
 type T = ReturnType<typeof useT>['t']
+
+/** `1.2K` style token count. */
+const tokensText = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}K` : String(n))
 
 /** Where a tool, skill or command comes from, as shown on its badge. */
 function sourceText(t: T, source: string, plugin?: string): string {
@@ -351,59 +356,73 @@ export function McpPage({ app, save, onState, onError }: PageProps) {
 
 // ---------------------------------------------------------------- Skills & commands
 
-/** Skills found on disk, each with an on/off switch. */
-export function InstalledSkillsPage({ app, save, onState, onError }: PageProps) {
-  const { t } = useT()
+/** Starts a name with a capital, by the rules of the language. */
+const capital = (s: string, lang: string) => s.charAt(0).toLocaleUpperCase(lang) + s.slice(1)
+/** "release-desktop-app" → "Release desktop app": a skill of the user's own has only its folder's name. */
+const ownName = (s: string) => capital(s.replace(/[-_]+/g, ' '), 'en')
+
+/** "What Nino knows": one line per kind of job, in plain groups, each with a switch. */
+export function SkillsPage({ app, save, onState, onError }: PageProps) {
+  const { t, lang } = useT()
   const off = new Set(app.settings.tools.disabledSkills)
-  const setOn = (name: string, on: boolean) =>
-    save((st) => ((st.tools.disabledSkills = on ? st.tools.disabledSkills.filter((n) => n !== name) : [...new Set([...st.tools.disabledSkills, name])]), st))
-  // A skill takes the category of the catalog skill with its name; the rest go under Other, last.
-  const categoryOf = new Map(app.skillCatalog.map((c) => [c.name, c.category]))
-  const commands = new Set(app.extensions.commands.filter((c) => c.skill).map((c) => c.skill))
-  const order = [...new Set(app.skillCatalog.map((c) => c.category)), 'other' as const]
-  const groups = order.map((id) => ({ id, skills: app.skills.filter((s) => (categoryOf.get(s.name) ?? 'other') === id) })).filter((g) => g.skills.length)
+  const commands = new Set(app.extensions.commands.flatMap((c) => c.skill ?? []))
+  // An app's skill leaves the list on disk while it's off, and the list here with the app itself.
+  const apps = app.plugins.filter((p) => p.installed && p.detected)
+  const known = knownSkills([...app.skills, ...apps.filter((p) => !p.installed!.enabled).map((p) => ({ name: p.id, description: '' }))])
+  const setOn = (line: KnownSkill, on: boolean) => {
+    const plugin = apps.find((p) => p.id === line.learned)
+    if (plugin) return void api.plugins.setEnabled(plugin.id, on).then(onState, onError)
+    void save((st) => ((st.tools.disabledSkills = [...st.tools.disabledSkills.filter((n) => !line.names.includes(n)), ...(on ? [] : line.names)]), st))
+  }
+  const forget = async (line: KnownSkill, name: string) => {
+    if (!confirm(t(line.learned ? 'skills.list.forgetConfirm' : 'skills.list.forgetOwn', { skill: name }))) return
+    try {
+      if (apps.some((p) => p.id === line.learned)) return onState(await api.plugins.remove(line.learned!))
+      for (const s of app.skills) if (line.names.includes(s.name) && s.source !== 'claude') onState(await api.skills.remove(s.dir))
+    } catch (e) {
+      onError(e)
+    }
+  }
   return (
-    <Section
-      search="Skills"
-      description={rich(t('settings.tools.skillsIntro'), {
-        file: <code>SKILL.md</code>,
-        skillsDir: <code>skills/</code>,
-        projectDir: <code>.harness/</code>,
-        claudeDir: <code>~/.claude/skills</code>,
-      })}
-    >
-      {app.skills.length === 0 ? (
-        <p className="muted small">{t('settings.tools.noSkills')}</p>
-      ) : (
-        groups.map((g) => (
-          <div key={g.id} className="skill-group">
-            <div className="skill-group-head">
-              <h4>{t(`settings.skills.cat.${g.id}`)}</h4>
-            </div>
-            <div className="tool-list">
-              {g.skills.map((s) => (
-                <div key={s.dir} className={`tool-item${off.has(s.name) ? ' is-off' : ''}`}>
-                  <Toggle label={t('settings.tools.enableSkill', { name: s.name })} value={!off.has(s.name)} onChange={(v) => setOn(s.name, v)} />
-                  <code title={commands.has(s.name) ? t('settings.tools.skillCommandHint', { name: s.name }) : undefined}>{commands.has(s.name) ? `/${s.name}` : s.name}</code>
-                  <span className="badge">{sourceText(t, s.source, s.plugin)}</span>
-                  <SkillTokensBadge tokens={s.tokens} />
-                  <span className="muted small tool-desc" title={s.description}>
-                    {s.description}
+    <Section search="Skills">
+      {known.length === 0 && <p className="muted small">{t('skills.list.empty')}</p>}
+      {SKILL_GROUPS.filter((g) => known.some((k) => k.group === g)).map((g) => (
+        <div key={g} className="skill-group">
+          <h4>{t(`skills.group.${g}`)}</h4>
+          {known.filter((k) => k.group === g).map((k) => {
+            const name = k.learned ? capital(t(`skills.name.${k.learned}` as MessageKey), lang) : ownName(k.names[0])
+            const plugin = apps.find((p) => p.id === k.learned)
+            const on = plugin ? plugin.installed!.enabled : k.names.some((n) => !off.has(n))
+            const here = app.skills.filter((s) => k.names.includes(s.name))
+            const command = k.names.find((n) => commands.has(n))
+            const updates = here.flatMap((s) => app.skillUpdates[s.dir] ?? [])
+            const stale = plugin && plugin.installed!.pin !== plugin.pin
+            return (
+              <div key={k.names[0]} className={`skill-line${on ? '' : ' is-off'}`}>
+                <span className="skill-name">{name}</span>
+                {command && (
+                  <span className="muted small mono" title={t('skills.list.command', { command: `/${command}` })}>
+                    /{command}
                   </span>
-                  <button className="btn ghost" aria-label={t('settings.tools.openSkillFolder', { name: s.name })} onClick={() => api.app.openPath(s.dir)}>
-                    {t('settings.parts.openFolder')}
+                )}
+                {!k.learned && <span className="muted small skill-desc" title={k.description}>{k.description}</span>}
+                <span className="spacer" />
+                {(updates.length > 0 || stale) && (
+                  <button className="link small" onClick={() => (stale ? api.plugins.install(plugin.id, plugin.installed!.scope) : api.skills.install(updates[0])).then(onState, onError)}>
+                    {t('skills.list.update')}
                   </button>
-                  {s.source !== 'claude' && !s.plugin && (
-                    <button className="btn ghost danger" aria-label={t('settings.tools.deleteSkillLabel', { name: s.name })} onClick={() => confirm(t('settings.tools.deleteSkillConfirm', { name: s.name })) && api.skills.remove(s.dir).then(onState, onError)}>
-                      {t('common.delete')}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))
-      )}
+                )}
+                {(plugin || here.some((s) => s.source !== 'claude')) && (
+                  <button className="link small skill-forget" aria-label={`${t('skills.list.forget')}: ${name}`} onClick={() => void forget(k, name)}>
+                    {t('skills.list.forget')}
+                  </button>
+                )}
+                <Toggle label={t('skills.list.switch', { skill: name })} value={on} onChange={(v) => setOn(k, v)} />
+              </div>
+            )
+          })}
+        </div>
+      ))}
     </Section>
   )
 }
@@ -484,181 +503,6 @@ description: Review changes for bugs
 ---
 Review the uncommitted changes (git diff) for bugs and risky code. Focus on: $ARGUMENTS`}</pre>
       </details>
-    </Section>
-  )
-}
-
-// ---------------------------------------------------------------- Skill catalog and search
-
-/** `1.2K` style token count. */
-const tokensText = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}K` : String(n))
-
-/** "~45 tokens · ~3.2K when used", with the details on hover. */
-function SkillTokensBadge({ tokens }: { tokens: { listed: number; loaded: number } }) {
-  const { t } = useT()
-  return (
-    <span className="badge" title={t('settings.tools.skillTokensHint', { listed: tokens.listed, loaded: tokens.loaded })}>
-      {t('settings.tools.skillTokens', { listed: tokensText(tokens.listed), loaded: tokensText(tokens.loaded) })}
-    </span>
-  )
-}
-
-const kb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
-
-/** Reviewed skills from public repos, grouped by category, installed into ~/.harness/skills in one click. */
-export function SkillCatalogPage({ app, onState, onError }: PageProps) {
-  const { t } = useT()
-  const busy = app.skillCatalog.some((s) => s.busy)
-  // The catalog comes sorted by category.
-  const groups = [...new Set(app.skillCatalog.map((s) => s.category))].map((c) => ({ id: c, skills: app.skillCatalog.filter((s) => s.category === c) }))
-  return (
-    <>
-      {groups.map((g) => (
-        <Section key={g.id}>
-          <div className="skill-group-head">
-            <h4>{t(`settings.skills.cat.${g.id}`)}</h4>
-            <span className="muted small">{t('settings.skills.catCount', { installed: g.skills.filter((s) => s.installed).length, total: g.skills.length })}</span>
-          </div>
-          <div className="tool-list">
-            {g.skills.map((s) => (
-              <div key={s.id} className="tool-item">
-                <code>{s.name}</code>
-                <span className="badge">{s.repo}</span>
-                <span className="badge">{s.license}</span>
-                {s.scripts && <span className="badge" title={t('settings.tools.skillScriptsHint')}>{t('settings.tools.skillScripts')}</span>}
-                <SkillTokensBadge tokens={s.tokens} />
-                <span className="muted small tool-desc" title={s.description}>
-                  {s.description}
-                </span>
-                <button className="btn ghost" aria-label={t('settings.tools.viewSkillLabel', { name: s.name })} onClick={() => api.app.openExternal(s.treeUrl)}>
-                  {t('settings.tools.viewSkill')}
-                </button>
-                {s.installed && !s.update ? (
-                  <span className="muted small">{t('settings.tools.skillInstalled')}</span>
-                ) : (
-                  <button className="btn" disabled={busy} aria-label={t(s.update ? 'settings.tools.updateSkillLabel' : 'settings.tools.installSkillLabel', { name: s.name })} onClick={() => api.skills.install(s.id).then(onState, onError)}>
-                    {s.busy ? t('settings.tools.skillInstalling') : t(s.update ? 'settings.tools.updateSkill' : 'settings.tools.installSkill')}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </Section>
-      ))}
-    </>
-  )
-}
-
-/** Any public skill on GitHub: search tagged repos, or paste a repo or folder link. Not reviewed. */
-export function FindSkillsPage({ onState, onError }: PageProps) {
-  const { t } = useT()
-  const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [repos, setRepos] = useState<SkillRepoHit[] | null>(null)
-  const [open, setOpen] = useState<{ repo: string; skills: FoundSkillInfo[] | null } | null>(null)
-  const [installing, setInstalling] = useState<string | null>(null)
-  const fail = (e: unknown) => {
-    setLoading(false)
-    onError(e)
-  }
-  const browse = (repo: string) => {
-    setOpen({ repo, skills: null })
-    api.skills.browse(repo).then((skills) => setOpen({ repo, skills }), (e) => (setOpen(null), onError(e)))
-  }
-  const run = () => {
-    const q = query.trim()
-    if (!q) return
-    // A pasted repo or link goes straight to its skills.
-    if (/^(https?:\/\/)?github\.com\//.test(q) || /^[\w.-]+\/[\w.-]+$/.test(q)) {
-      setRepos(null)
-      browse(q)
-      return
-    }
-    setLoading(true)
-    setOpen(null)
-    api.skills.search(q).then((r) => (setLoading(false), setRepos(r)), fail)
-  }
-  const install = (s: FoundSkillInfo) => {
-    if (!confirm(t(s.scripts ? 'settings.tools.unreviewedScriptsConfirm' : 'settings.tools.unreviewedConfirm', { name: s.name, repo: s.repo }))) return
-    setInstalling(s.key)
-    api.skills.installFound(s.key).then(
-      (st) => {
-        setInstalling(null)
-        setOpen((o) => o && { ...o, skills: o.skills?.map((x) => (x.key === s.key ? { ...x, installed: true } : x)) ?? null })
-        onState(st)
-      },
-      (e) => (setInstalling(null), onError(e)),
-    )
-  }
-  const skillList = (skills: FoundSkillInfo[] | null) =>
-    skills === null ? (
-      <p className="muted small">{t('settings.tools.skillsLoading')}</p>
-    ) : skills.length === 0 ? (
-      <p className="muted small">{t('settings.tools.noSkillsInRepo')}</p>
-    ) : (
-      <div className="tool-list">
-        {skills.map((s) => (
-          <div key={s.key} className="tool-item">
-            <code>{s.name}</code>
-            <span className="badge">{t('settings.tools.notReviewed')}</span>
-            {s.license ? <span className="badge">{s.license}</span> : <span className="badge">{t('settings.tools.noLicense')}</span>}
-            {s.scripts && <span className="badge" title={t('settings.tools.skillScriptsHint')}>{t('settings.tools.skillScripts')}</span>}
-            <SkillTokensBadge tokens={s.tokens} />
-            <span className="muted small tool-desc" title={s.description}>
-              {s.description} · {t('settings.tools.skillFiles', { count: s.files })}, {kb(s.bytes)}
-            </span>
-            <button className="btn ghost" aria-label={t('settings.tools.viewSkillLabel', { name: s.name })} onClick={() => api.app.openExternal(s.treeUrl)}>
-              {t('settings.tools.viewSkill')}
-            </button>
-            {s.installed ? (
-              <span className="muted small">{t('settings.tools.skillInstalled')}</span>
-            ) : (
-              <button className="btn" disabled={!!installing} aria-label={t('settings.tools.installSkillLabel', { name: s.name })} onClick={() => install(s)}>
-                {installing === s.key ? t('settings.tools.skillInstalling') : t('settings.tools.installSkill')}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-    )
-
-  return (
-    <Section search="Find skills GitHub search">
-      <div className="inline">
-        <input
-          className="grow"
-          aria-label={t('settings.tools.findSkills')}
-          placeholder={t('settings.tools.findSkillsPlaceholder')}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && run()}
-        />
-        <button className="btn" disabled={loading || !query.trim()} onClick={run}>
-          {loading ? t('settings.tools.searching') : t('settings.tools.searchSkills')}
-        </button>
-      </div>
-      {repos && repos.length === 0 && <p className="muted small">{t('settings.tools.noSkillRepos')}</p>}
-      {repos && repos.length > 0 && (
-        <div className="tool-list">
-          {repos.map((r) => (
-            <div key={r.repo}>
-              <div className="tool-item">
-                <code>{r.repo}</code>
-                <span className="badge">★ {r.stars.toLocaleString()}</span>
-                {r.license && <span className="badge">{r.license}</span>}
-                <span className="muted small tool-desc" title={r.description}>
-                  {r.description}
-                </span>
-                <button className="btn ghost" onClick={() => (open?.repo === r.repo ? setOpen(null) : browse(r.repo))} aria-expanded={open?.repo === r.repo}>
-                  {open?.repo === r.repo ? t('settings.tools.hideSkills') : t('settings.tools.showSkills')}
-                </button>
-              </div>
-              {open?.repo === r.repo && <div className="skill-found">{skillList(open.skills)}</div>}
-            </div>
-          ))}
-        </div>
-      )}
-      {open && !repos && skillList(open.skills)}
     </Section>
   )
 }

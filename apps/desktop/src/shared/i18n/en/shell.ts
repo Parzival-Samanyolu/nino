@@ -150,7 +150,7 @@ export default {
   'shell.settings.models': 'Providers, keys, default model',
   'shell.settings.agent': 'Instructions, limits, memory',
   'shell.settings.permissions': 'What needs your OK, hooks',
-  'shell.settings.tools': 'MCP, skills, plugins, media',
+  'shell.settings.tools': 'Skills, MCP, media',
   'shell.settings.schedules': 'Tasks that run by themselves',
   'shell.settings.bots': 'Your bots and messaging apps',
   'shell.settings.usage': 'Cost, limits, stats',

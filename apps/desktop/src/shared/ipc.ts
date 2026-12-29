@@ -1,5 +1,5 @@
 // Contract between the Electron main process and the renderer. Type-only imports from core.
-import type { AutomationRun, MailDraft, Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState, SkillCategory } from '@harness/core'
+import type { AutomationRun, MailDraft, Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState } from '@harness/core'
 import type { Project } from '@harness/core'
 export type { Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState }
 export type AutomationRunView = AutomationRun
@@ -176,52 +176,6 @@ export interface SkillInfo {
   dir: string
   plugin?: string
   tokens: SkillTokensInfo
-}
-
-/** A skill from the reviewed catalog, with whether it's installed. */
-export interface CatalogSkillInfo {
-  id: string
-  name: string
-  description: string
-  category: SkillCategory
-  repo: string
-  license: string
-  /** Has files the agent might run. */
-  scripts: boolean
-  tokens: SkillTokensInfo
-  /** The skill folder on GitHub at the reviewed commit. */
-  treeUrl: string
-  installed: boolean
-  /** Installed from an older reviewed commit. */
-  update: boolean
-  busy: boolean
-}
-
-/** A public GitHub repo that looks like a skills repo. */
-export interface SkillRepoHit {
-  repo: string
-  description: string
-  stars: number
-  license: string
-  url: string
-}
-
-/** A skill found in a repo; not reviewed. `key` installs it. */
-export interface FoundSkillInfo {
-  key: string
-  id: string
-  name: string
-  description: string
-  repo: string
-  path: string
-  license: string
-  scripts: boolean
-  tokens: SkillTokensInfo
-  files: number
-  bytes: number
-  treeUrl: string
-  /** A skill folder with this name is already there. */
-  installed: boolean
 }
 
 /** A plugin from the built-in catalog, with its install state on this computer. */
@@ -557,8 +511,8 @@ export interface AppState {
   extensions: ExtensionsInfo
   /** Skills for the folder on screen: yours, the project's and Claude Code's. */
   skills: SkillInfo[]
-  /** Reviewed skills from public repos, one click to install. */
-  skillCatalog: CatalogSkillInfo[]
+  /** Learned skills with a newer reviewed version: the skill's folder → what to install. */
+  skillUpdates: Record<string, string>
   /** The plugin catalog, with what's installed and which apps were found. */
   plugins: PluginInfo[]
   /** Connection state of each configured MCP server, and which have a stored token. */
@@ -967,14 +921,8 @@ export interface HarnessApi {
   skills: {
     /** Deletes the skill's folder. */
     remove(dir: string): Promise<AppState>
-    /** Installs (or updates) a skill from the reviewed catalog into ~/.harness/skills. */
+    /** Updates a learned skill to the reviewed version this app knows. */
     install(id: string): Promise<AppState>
-    /** Public GitHub repos tagged as agent/Claude skills that match `query`. */
-    search(query: string): Promise<SkillRepoHit[]>
-    /** The skills in a repo (`owner/name` or a github.com URL, also to a folder). */
-    browse(repo: string): Promise<FoundSkillInfo[]>
-    /** Installs a skill `browse` returned, pinned to the commit it was found at. */
-    installFound(key: string): Promise<AppState>
   }
   schedules: {
     /** Adds an automation, or replaces the one with its id. */

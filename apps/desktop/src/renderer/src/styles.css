@@ -1895,7 +1895,6 @@ details.mixed > summary {
 
 /* Schedule, plugin, MCP server and hook card heads: longer translated buttons and badges move to a second line. */
 .schedule .provider-head,
-.plugin-card .provider-head,
 .mcp-card .provider-head,
 .hook-card .provider-head {
   flex-wrap: wrap;
@@ -2590,20 +2589,6 @@ body.resizing * {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-.plugin-card .plugin-desc {
-  margin: 6px 0;
-}
-.plugin-suggestion {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 24px;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
-  border-radius: var(--radius);
-  background: var(--panel);
 }
 .btn.primary .spinner {
   border-color: color-mix(in srgb, currentColor 35%, transparent);
@@ -4901,31 +4886,67 @@ body.resizing * {
   font-size: inherit;
 }
 
-/* Skills found in a searched repo, under the repo's row. */
-.skill-found {
-  margin: 4px 0 10px 16px;
-  padding-left: 12px;
-  border-left: 2px solid var(--border);
-}
-
 /* A skill that's turned off: name in the muted tone (still AA), so the switch reads at a glance. */
 .tool-item.is-off code {
   color: var(--muted);
 }
 
-/* A category of the reviewed skill catalog: its name and how many of its skills are installed. */
-.skill-group-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.skill-group-head h4 {
-  margin: 0;
-  font-size: 13px;
+/* What Nino knows: a line per kind of job, in groups. */
+.skill-group h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
   font-weight: 600;
+  color: var(--muted);
 }
 .skill-group + .skill-group {
-  margin-top: 14px;
+  margin-top: 20px;
+}
+.skill-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+}
+.skill-line:last-child {
+  border-bottom: 0;
+}
+.skill-name {
+  flex: none;
+}
+.skill-line.is-off .skill-name {
+  color: var(--muted);
+}
+.skill-desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-forget {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.skill-line:hover .skill-forget,
+.skill-forget:focus-visible {
+  opacity: 1;
+}
+
+/* A skill she would like to learn: one line in the chat. */
+.approval.learn-ask {
+  flex-flow: row wrap;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+  border-top: 0;
+}
+.learn-q {
+  flex: 1 1 14em;
+}
+.learn-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
 }
 
 /* Settings > Stats */

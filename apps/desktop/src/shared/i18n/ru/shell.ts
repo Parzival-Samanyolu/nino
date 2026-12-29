@@ -150,7 +150,7 @@ export default {
   'shell.settings.models': 'Провайдеры, ключи, основная модель',
   'shell.settings.agent': 'Инструкции, лимиты, память',
   'shell.settings.permissions': 'Что требует подтверждения, хуки',
-  'shell.settings.tools': 'MCP, навыки, плагины, медиа',
+  'shell.settings.tools': 'Навыки, MCP, медиа',
   'shell.settings.schedules': 'Задачи, которые идут сами',
   'shell.settings.bots': 'Ваши боты и мессенджеры',
   'shell.settings.usage': 'Расходы, лимиты, статистика',

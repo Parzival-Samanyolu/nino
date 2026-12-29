@@ -86,6 +86,8 @@ export interface SkillAccess {
   dirs: { user: string; project: string }
   /** Makes a just-saved skill loadable for the rest of the chat. */
   added?(skill: Skill): void
+  /** Fetches a skill she doesn't have (the user said yes) and returns it; absent where nobody can say yes. */
+  learn?(id: string, signal: AbortSignal): Promise<Skill>
 }
 
 export interface SessionAccess {

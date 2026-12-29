@@ -6,7 +6,7 @@ import { forgetTool, rememberTool } from './memory.js'
 import { readFileTool } from './read-file.js'
 import { globTool, grepTool, listDirTool } from './search.js'
 import { sessionSearchTool } from './session-search.js'
-import { saveSkillTool, skillTool } from './skills.js'
+import { learnSkillTool, saveSkillTool, skillTool } from './skills.js'
 import { taskTool } from './task.js'
 import { todoTool } from './todo.js'
 import type { Tool } from './types.js'
@@ -18,7 +18,7 @@ import { notesReadTool, notesSearchTool } from './notes.js'
 import { editImageTool, generateImageTool, generateMusicTool, generateSoundTool, generateSpeechTool, generateVideoTool } from './media.js'
 
 export function builtinTools(): Tool[] {
-  return [readFileTool, writeFileTool, editFileTool, multiEditTool, listDirTool, globTool, grepTool, bashTool, bashOutputTool, killJobTool, webSearchTool, webFetchTool, browserTool, browserReadTool, todoTool, askUserTool, taskTool, rememberTool, forgetTool, skillTool, saveSkillTool, sessionSearchTool, mailSearchTool, mailReadTool, mailDraftTool, notesSearchTool, notesReadTool, generateImageTool, editImageTool, generateSpeechTool, generateVideoTool, generateMusicTool, generateSoundTool]
+  return [readFileTool, writeFileTool, editFileTool, multiEditTool, listDirTool, globTool, grepTool, bashTool, bashOutputTool, killJobTool, webSearchTool, webFetchTool, browserTool, browserReadTool, todoTool, askUserTool, taskTool, rememberTool, forgetTool, skillTool, learnSkillTool, saveSkillTool, sessionSearchTool, mailSearchTool, mailReadTool, mailDraftTool, notesSearchTool, notesReadTool, generateImageTool, editImageTool, generateSpeechTool, generateVideoTool, generateMusicTool, generateSoundTool]
 }
 
 export * from './types.js'
@@ -33,7 +33,7 @@ export { ASK_USER_TOOL } from './ask-user.js'
 export { applyEdit } from './edit-file.js'
 export { checkFile } from './check.js'
 export { FORGET_TOOL, REMEMBER_TOOL } from './memory.js'
-export { SAVE_SKILL_TOOL, SKILL_TOOL } from './skills.js'
+export { LEARN_SKILL_TOOL, SAVE_SKILL_TOOL, SKILL_TOOL } from './skills.js'
 export { SESSION_SEARCH_TOOL } from './session-search.js'
 export { MAIL_DRAFT_TOOL, MAIL_READ_TOOL, MAIL_SEARCH_TOOL, MAIL_TOOLS } from './mail.js'
 export { NOTES_READ_TOOL, NOTES_SEARCH_TOOL, NOTES_TOOLS } from './notes.js'
