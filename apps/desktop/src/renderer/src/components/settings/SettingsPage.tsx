@@ -86,6 +86,7 @@ export function SettingsPage({ app, page, onPage, onState, onClose, update, onEd
     const box = content.current
     if (!box || !target) return
     const scope = target.section ? box.querySelector<HTMLElement>(`[data-section="${CSS.escape(target.section)}"]`) : null
+    if (scope instanceof HTMLDetailsElement) scope.open = true
     if (!target.rows.length) {
       if (scope && tab.sections.length > 1) scope.scrollIntoView({ block: 'start' })
       else box.scrollTop = 0
@@ -95,6 +96,8 @@ export function SettingsPage({ app, page, onPage, onState, onClose, update, onEd
     const row = target.rows.map((r) => (scope ?? box).querySelector<HTMLElement>(`[data-row="${CSS.escape(r)}"]`)).find((el) => el)
     if (!row) return
     row.scrollIntoView({ block: 'center' })
+    // What a closed line just unfolded has its place only once it has been drawn.
+    if (scope instanceof HTMLDetailsElement) setTimeout(() => row.scrollIntoView({ block: 'center' }), 60)
     row.classList.add('flash')
     row.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true })
     const timer = setTimeout(() => row.classList.remove('flash'), 1600)
@@ -245,7 +248,7 @@ export function SettingsPage({ app, page, onPage, onState, onClose, update, onEd
             <h2 id="so-page-title">{t(tab.label)}</h2>
             {tab.sections.length > 1 && (
               <nav className="so-toc" aria-label={t('settings.sectionsIn', { tab: t(tab.label) })}>
-                {tab.sections.map((p) => (
+                {tab.sections.filter((p) => !p.closed).map((p) => (
                   <button key={p.id} className="so-toc-link" onClick={() => open(p.id)}>
                     {t(p.label)}
                   </button>
@@ -267,6 +270,13 @@ export function SettingsPage({ app, page, onPage, onState, onClose, update, onEd
                   <div key={p.id} data-section={p.id}>
                     <Page {...props} />
                   </div>
+                )
+              if (p.closed)
+                return (
+                  <details key={p.id} className="so-extras" data-section={p.id}>
+                    <summary>{t(p.label)}</summary>
+                    <Page {...props} />
+                  </details>
                 )
               return (
                 <section key={p.id} className="so-part" data-section={p.id} aria-labelledby={`so-part-${p.id}`}>

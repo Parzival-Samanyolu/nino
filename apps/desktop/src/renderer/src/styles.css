@@ -2624,6 +2624,19 @@ body.resizing * {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Extras: a closed, quiet line under everything else. */
+.so-extras {
+  margin-top: 36px;
+}
+.so-extras > summary {
+  width: max-content;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.so-extras[open] > summary {
+  margin-bottom: 12px;
+}
 .so-part {
   scroll-margin-top: 20px;
   padding-top: 22px;

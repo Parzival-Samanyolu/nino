@@ -9,7 +9,7 @@ export function moaReady(settings: Pick<Settings, 'moa'>): boolean {
   return settings.moa.proposers.length >= MOA_MIN_PROPOSERS && !!settings.moa.aggregator
 }
 
-/** Whether a chat mixes its final answers: its own toggle, else the default, and only once configured. */
-export function moaOn(settings: Pick<Settings, 'moa'>, meta: { moa?: boolean } | undefined): boolean {
-  return moaReady(settings) && (meta?.moa ?? settings.moa.enabled)
+/** Whether a chat mixes its final answers: its own toggle, else the default, and only once switched on in Extras and configured. */
+export function moaOn(settings: Pick<Settings, 'moa' | 'extras'>, meta: { moa?: boolean } | undefined): boolean {
+  return settings.extras.mix && moaReady(settings) && (meta?.moa ?? settings.moa.enabled)
 }

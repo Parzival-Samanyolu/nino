@@ -380,7 +380,7 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
                   !!app.voice.engine && { id: 'handsfree', icon: 'headset', label: t('chat.handsfree.start'), hint: t(app.settings.voice.tts.provider === 'off' ? 'chat.handsfree.silentTitle' : 'chat.handsfree.startTitle'), onSelect: () => handsFree.current?.() },
                   !!model &&
                     !ext &&
-                    moaReady(app.settings) && {
+                    app.settings.extras.mix && moaReady(app.settings) && {
                       id: 'mix',
                       icon: 'mix',
                       kind: 'check',

@@ -528,7 +528,7 @@ function draftFor(p: Provider, app: AppState): Draft {
 export function CustomEndpointsPage({ app, save, onState, onError }: PageProps) {
   const { t } = useT()
   const builtin = new Set(app.builtinProviders)
-  const custom = app.settings.providers.filter((p) => !builtin.has(p.id))
+  const custom = app.settings.providers.filter((p) => !builtin.has(p.id) && (p.id !== 'llama-local' || app.settings.extras.localModels))
   const existing = new Set(app.settings.providers.map((p) => p.id))
   const [draft, setDraft] = useState<Draft | null>(null)
   const [probe, setProbe] = useState<EndpointProbe | 'running' | null>(null)

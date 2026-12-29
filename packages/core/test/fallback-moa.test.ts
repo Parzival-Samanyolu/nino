@@ -207,6 +207,7 @@ describe('Fallback models', () => {
 })
 
 const mixture = (proposers: string[], aggregator: string | null = 'agg', enabled = true) => (s: Settings) => {
+  s.extras.mix = true
   s.moa.enabled = enabled
   s.moa.proposers = proposers.map(ref)
   s.moa.aggregator = aggregator ? ref(aggregator) : null

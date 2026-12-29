@@ -126,24 +126,26 @@ describe('bot settings', () => {
     expect(botFace('Mochi', { kind: 'pet', pet: 'fox', color: '#000000', locked: true })).toEqual({ kind: 'pet', pet: 'fox', color: '#000000' })
   })
 
-  it('migrate the old experimental flag to the Bots tab switch', () => {
-    // Every install saved `false` as the old default, so both values turn the tab on.
-    for (const bots of [true, false]) {
-      const s = parseSettings({ experimental: { bots } })
-      // false was saved by every install, so it isn't a choice.
-      expect(s.botOptions.enabled).toBe(bots)
-      expect(s).not.toHaveProperty('experimental')
-    }
-    // A saved choice wins.
-    // Bots or lobbies you already have keep the tab on, unless you turned it off.
+  it('move to Extras once, switched off, with nothing deleted', () => {
     const mine = [{ id: 'pal', name: 'Pal', systemPrompt: '' }]
-    expect(parseSettings({ bots: mine }).botOptions.enabled).toBe(true)
-    expect(parseSettings({ bots: mine, botOptions: { muted: true } }).botOptions).toEqual({ enabled: true, muted: true })
-    expect(parseSettings({ lobbies: [{ id: 'l1', name: 'Friends', members: [] }] }).botOptions.enabled).toBe(true)
-    expect(parseSettings({ bots: mine, botOptions: { enabled: false } }).botOptions.enabled).toBe(false)
-    expect(parseSettings({ botOptions: { enabled: true } }).botOptions.enabled).toBe(true)
-    expect(parseSettings({ experimental: { bots: true }, botOptions: { enabled: false } }).botOptions.enabled).toBe(false)
-    expect(parseSettings({ botOptions: { enabled: false } }).botOptions).toEqual({ enabled: false, muted: false })
+    const old = parseSettings({ bots: mine, botOptions: { enabled: true, muted: true }, lobbies: [{ id: 'l1', name: 'Friends', members: [] }], experimental: { bots: true }, moa: { enabled: true } })
+    expect(old.botOptions).toEqual({ enabled: false, muted: true })
+    expect(old.extras).toEqual({ mix: false, localModels: false })
+    expect([old.bots.length, old.lobbies.length, old.moa.enabled]).toEqual([1, 1, true])
+    expect(old).not.toHaveProperty('experimental')
+    // Switched on again there, it stays on.
+    old.botOptions.enabled = true
+    old.extras.mix = true
+    const saved = parseSettings(JSON.parse(JSON.stringify(old)))
+    expect(saved.botOptions.enabled).toBe(true)
+    expect(saved.extras.mix).toBe(true)
+  })
+
+  it('stay on in the move when something runs on them', () => {
+    expect(parseSettings({ gateways: { whatsapp: { enabled: true } } }).botOptions.enabled).toBe(true)
+    expect(parseSettings({ gateways: { whatsapp: { enabled: false } }, bots: [] }).botOptions.enabled).toBe(false)
+    const local = parseSettings({ models: { default: { providerId: 'llama-local', modelId: 'qwen' } } })
+    expect(local.extras).toEqual({ mix: false, localModels: true })
   })
 
   it("keep one ongoing chat per bot: its latest, until a new one starts", () => {

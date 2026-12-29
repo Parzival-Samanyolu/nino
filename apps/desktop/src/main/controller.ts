@@ -489,7 +489,7 @@ export class AppController {
     })
     this.imessage = new IMessageGateway({
       stateFile: path.join(dataDir, 'gateways.json'),
-      config: () => this.settings.gateways.imessage,
+      config: () => this.gatewayConfig('imessage'),
       name: appName,
       run: (sender, text) => this.runGatewayMessage('imessage', sender, text),
       onChange: () => this.pushState(),
@@ -497,7 +497,7 @@ export class AppController {
     this.whatsapp = new WhatsAppGateway({
       dataDir,
       bridgeSource: opts.whatsappBridge ?? path.join(dataDir, 'whatsapp-bridge-source'),
-      config: () => this.settings.gateways.whatsapp,
+      config: () => this.gatewayConfig('whatsapp'),
       name: appName,
       run: (text) => this.runGatewayMessage('whatsapp', 'self', text),
       onChange: () => this.pushStateSoon(),
@@ -690,8 +690,10 @@ export class AppController {
     if (JSON.stringify([prev.media, prev.providers]) !== JSON.stringify([this.settings.media, this.settings.providers])) this.send({ type: 'media_options' })
     if (prev.schedulesPaused !== this.settings.schedulesPaused || JSON.stringify(prev.schedules) !== JSON.stringify(this.settings.schedules)) this.scheduler.arm()
     if (prev.schedulesPaused && !this.settings.schedulesPaused) this.scheduler.resume()
-    if (JSON.stringify(prev.gateways.imessage) !== JSON.stringify(this.settings.gateways.imessage)) this.imessage.sync()
-    if (JSON.stringify(prev.gateways.whatsapp) !== JSON.stringify(this.settings.gateways.whatsapp)) this.whatsapp.sync()
+    const bots = prev.botOptions.enabled !== this.settings.botOptions.enabled
+    if (bots || JSON.stringify(prev.gateways.imessage) !== JSON.stringify(this.settings.gateways.imessage)) this.imessage.sync()
+    if (bots || JSON.stringify(prev.gateways.whatsapp) !== JSON.stringify(this.settings.gateways.whatsapp)) this.whatsapp.sync()
+    if (prev.extras.localModels && !this.settings.extras.localModels) void this.local.server.stop()
     if (opts.prune !== false && prev.sessions.retentionDays !== this.settings.sessions.retentionDays) this.pruneSessions()
     if (JSON.stringify(prev.bots) !== JSON.stringify(this.settings.bots)) this.cleanBotImages()
     this.lobbiesChanged(prev)
@@ -1624,6 +1626,12 @@ export class AppController {
   }
 
   // ---------- gateways ----------
+
+  /** A message app as it runs: off with the bots it comes with (Settings, Extras). */
+  private gatewayConfig<K extends 'imessage' | 'whatsapp'>(id: K): Settings['gateways'][K] {
+    const g = this.settings.gateways[id]
+    return this.settings.botOptions.enabled ? g : { ...g, enabled: false }
+  }
 
   /** Starts the iMessage gateway (macOS only) and the WhatsApp bridge if they're on. */
   startGateways() {
@@ -3863,6 +3871,8 @@ export class AppController {
       ready[p.id] = providerReady(p, keys[p.id])
       accounts[p.id] = this.accountViews(p)
     }
+    // Models she runs herself show nowhere until they're switched on in Extras.
+    if (!this.settings.extras.localModels) ready[LOCAL_PROVIDER_ID] = false
     for (const p of ACP_PROGRAMS) ready[p.id] = this.isReady(p.id)
     const main = this.mainSession()
     // Web search keys live next to API keys.

@@ -23,6 +23,7 @@ import { HooksPage, SafetyPage } from './pages/safety'
 import { BrowserPage, ContextPage, MemoryPage, PasswordsPage, SpeechToTextPage, VoiceConversationPage } from './pages/system'
 import { TextToSpeechPage } from './pages/speech'
 import { MediaPage } from './pages/media'
+import { ExtrasPage } from './pages/extras'
 import { ExtensionsPage, McpPage, SkillsPage, SlashCommandsPage, ToolsListPage, WebSearchPage } from './pages/tools'
 
 // The Settings groups ("tabs" in the code): nine, in one flat list. A tab shows one or more sections, each an existing page
@@ -47,6 +48,8 @@ export interface PageDef {
   page: ComponentType<PageProps>
   /** Left out of the tab and search. */
   hidden?: boolean
+  /** A closed line at the end of its tab, left out of the links at the top. Search opens it. */
+  closed?: boolean
   /** Shown only while this is true (a section for a feature that can be turned off). */
   when?: (s: Settings) => boolean
 }
@@ -104,6 +107,7 @@ export const TABS: TabDef[] = [
       },
       {
         id: 'providers.local',
+        when: (s) => s.extras.localModels,
         label: 'settings.section.providers.local',
         description: 'settings.section.providers.local.desc',
         page: LocalModelsPage,
@@ -140,6 +144,7 @@ export const TABS: TabDef[] = [
       },
       {
         id: 'model.moa',
+        when: (s) => s.extras.mix,
         label: 'settings.section.model.moa',
         description: 'settings.section.model.moa.desc',
         page: MoaPage,
@@ -357,12 +362,14 @@ export const TABS: TabDef[] = [
     sections: [
       {
         id: 'bots',
+        when: (s) => s.botOptions.enabled,
         label: 'settings.section.bots',
         page: BotsPage,
         rows: [['settings.bots.showTab', 'settings.kw.botsTab'], ['settings.bots.mute', 'settings.kw.botsMute'], ['settings.bots.yourBots', 'settings.kw.yourBots']],
       },
       {
         id: 'gateways.imessage',
+        when: (s) => s.botOptions.enabled,
         label: 'settings.section.gateways.imessage',
         description: 'settings.section.gateways.imessage.desc',
         page: IMessagePage,
@@ -379,6 +386,7 @@ export const TABS: TabDef[] = [
       },
       {
         id: 'gateways.whatsapp',
+        when: (s) => s.botOptions.enabled,
         label: 'settings.section.gateways.whatsapp',
         description: 'settings.section.gateways.whatsapp.desc',
         page: WhatsAppPage,
@@ -521,6 +529,13 @@ export const TABS: TabDef[] = [
         page: VersionPage,
         rows: [['settings.data.version', 'settings.kw.version'], ['settings.data.autoUpdate', 'settings.kw.autoUpdate'], ['settings.data.sourceCode', 'settings.kw.source']],
       },
+      {
+        id: 'extras',
+        label: 'settings.section.extras',
+        page: ExtrasPage,
+        closed: true,
+        rows: [['settings.extras.bots', 'settings.extras.kwBots'], ['settings.moa.title', 'settings.kw.moa'], ['settings.section.providers.local', 'settings.extras.kwLocal']],
+      },
     ],
   },
 ]
@@ -571,6 +586,9 @@ const ALIASES: Record<string, string> = {
   logs: 'logs.performance',
 }
 
+/** Pages that are there only while their extra is on. */
+const EXTRAS = new Set(['bots', 'gateways.whatsapp', 'gateways.imessage', 'model.moa', 'providers.local'])
+
 function find(id: string): PageEntry | null {
   const tab = VISIBLE.find((t) => t.id === id)
   if (tab) return { tab, section: null }
@@ -592,6 +610,8 @@ export function pageShown(id: string, s: Settings): boolean {
 export function resolvePage(id: string | undefined, s?: Settings): string {
   if (!id) return DEFAULT_PAGE
   const target = find(id) ? id : ALIASES[id] && find(ALIASES[id]) ? ALIASES[id] : null
+  // An extra that is off: the place to switch it on.
+  if (target && s && !pageShown(target, s) && EXTRAS.has(target)) return 'extras'
   if (!target || (s && !pageShown(target, s))) return DEFAULT_PAGE
   return target
 }

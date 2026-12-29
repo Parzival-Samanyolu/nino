@@ -121,7 +121,7 @@ export function appSnapshot(settings: Settings, system: SystemInfo, counts: Setu
     voice: counts.voice,
     tts: settings.voice.tts.readAloud,
     memory: settings.memory.enabled,
-    moa: settings.moa.enabled && settings.moa.proposers.length >= 2 && !!settings.moa.aggregator,
+    moa: settings.extras.mix && settings.moa.enabled && settings.moa.proposers.length >= 2 && !!settings.moa.aggregator,
     fallbacks: settings.models.fallbacks.length > 0,
     local_models: counts.localModels > 0,
     imessage: settings.gateways.imessage.enabled,

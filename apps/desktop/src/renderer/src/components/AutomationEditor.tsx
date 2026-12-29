@@ -202,7 +202,7 @@ export function AutomationEditor({ app, value, fresh, onClose, onState, onError 
               <Select
                 label={t('settings.auto.tellMe')}
                 value={s.after.notify}
-                options={[{ value: 'desktop' as const, label: t('settings.auto.notifyDesktop') }, { value: 'whatsapp' as const, label: 'WhatsApp' }, ...(app.platform === 'darwin' ? [{ value: 'imessage' as const, label: 'iMessage' }] : []), { value: 'none' as const, label: t('settings.auto.notifyNone') }]}
+                options={[{ value: 'desktop' as const, label: t('settings.auto.notifyDesktop') }, ...(app.settings.botOptions.enabled || s.after.notify === 'whatsapp' ? [{ value: 'whatsapp' as const, label: 'WhatsApp' }] : []), ...(app.platform === 'darwin' && (app.settings.botOptions.enabled || s.after.notify === 'imessage') ? [{ value: 'imessage' as const, label: 'iMessage' }] : []), { value: 'none' as const, label: t('settings.auto.notifyNone') }]}
                 onChange={(notify) => set({ after: { ...s.after, notify } })}
               />
             </Row>

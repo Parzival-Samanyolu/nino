@@ -46,6 +46,9 @@ export const ProviderConfigSchema = z.object({
 })
 export type ProviderConfig = z.infer<typeof ProviderConfigSchema>
 
+/** The provider of models Nino runs herself (`LOCAL_PROVIDER_ID` in local/server.ts, which imports this file). */
+const LOCAL_PROVIDER = 'llama-local'
+
 /** The built-in provider paid for by the user's ChatGPT plan. */
 export const CHATGPT_PROVIDER_ID = 'chatgpt'
 
@@ -520,17 +523,21 @@ function migrateTheme(raw: unknown): unknown {
 }
 
 /**
- * Drops `experimental.bots`; the Bots tab is now `botOptions.enabled`, off by default. Settings with
- * no saved choice keep it on when they already have bots or lobbies, so nobody's disappear. Old
- * versions saved `experimental.bots: false` by themselves, so only true there was a choice.
+ * Drops `experimental.bots` and moves Bots, Mixture of Agents and local models to Extras, switched
+ * off. Nothing is deleted. What is running stays on: a connected message app, a local default model.
  */
 export function migrateSettings(input: unknown): unknown {
   const raw = migrateTheme(input)
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
   const r = { ...(raw as Record<string, unknown>) }
-  const some = (v: unknown) => Array.isArray(v) && v.length > 0
-  const options = r.botOptions as { enabled?: unknown } | undefined
-  if (typeof options?.enabled !== 'boolean' && (some(r.bots) || some(r.lobbies) || (r.experimental as { bots?: unknown } | undefined)?.bots === true)) r.botOptions = { ...options, enabled: true }
+  // Settings from before Extras: all of them start off, once, except what is running right now.
+  if (!r.extras) {
+    const on = (v: unknown) => (v as { enabled?: unknown } | undefined)?.enabled === true
+    const gateways = r.gateways as { imessage?: unknown; whatsapp?: unknown } | undefined
+    const model = (r.models as { default?: { providerId?: unknown } } | undefined)?.default?.providerId
+    if (r.botOptions || r.experimental || r.bots || r.lobbies || gateways) r.botOptions = { ...(r.botOptions as object | undefined), enabled: on(gateways?.imessage) || on(gateways?.whatsapp) }
+    r.extras = { mix: false, localModels: model === LOCAL_PROVIDER }
+  }
   const { experimental: _old, ...rest } = r
   return rest
 }
@@ -576,6 +583,16 @@ export const SettingsSchema = z.object({
       reasoningEffort: z.enum(EFFORT_LEVELS).nullable().default(null),
       /** Fallback context size when a provider doesn't report one. */
       defaultContextLength: z.number().int().positive().default(128_000),
+    })
+    .prefault({}),
+
+  /** Parts most people never need, switched on under Settings › System › Extras. Bots are `botOptions.enabled`. */
+  extras: z
+    .object({
+      /** Mixture of Agents. */
+      mix: z.boolean().default(false),
+      /** Models Nino downloads and runs herself. Ollama and LM Studio are ordinary providers, not this. */
+      localModels: z.boolean().default(false),
     })
     .prefault({}),
 
