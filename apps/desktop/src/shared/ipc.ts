@@ -7,6 +7,7 @@ export type MailDraftView = MailDraft
 import type {
   AcpView,
   Aside,
+  ImageAttachment,
   PlanView,
   AgentEvent,
   ChatMessage,
@@ -92,6 +93,9 @@ export interface SpeechAudio {
   /** Play at this rate (1 when the service already applied `voice.tts.rate`). */
   playbackRate: number
 }
+
+/** A picture in a chat, as the window gets it: the address of a small preview, without the picture itself. */
+export type ShownImage = ImageAttachment & { preview?: string }
 
 export interface SessionView {
   meta: SessionMeta

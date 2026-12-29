@@ -227,6 +227,7 @@ import { SecretStore } from './secrets'
 import { Terminals } from './terminals'
 import { isMediaFile, MediaStudio } from './media'
 import { MediaAccounts } from './media-accounts'
+import { Previews, type Shrink } from './previews'
 
 const MAX_ATTACHMENTS = 10
 
@@ -370,6 +371,7 @@ export class AppController {
   private readonly startedAt = Date.now()
   private readonly chatsSentIn = new Set<string>()
   readonly paths: AppState['paths']
+  readonly previews = new Previews((data) => this.opts.shrink?.(data) ?? null)
 
   constructor(
     private readonly dataDir: string,
@@ -381,6 +383,8 @@ export class AppController {
       shareInfoOff?: boolean
       /** The app's copy of the WhatsApp bridge source. */
       whatsappBridge?: string
+      /** Makes the small copies of a chat's pictures. */
+      shrink?: Shrink
       /** Called when the language or the character changes, so main's menus, dialogs and the app's name follow. */
       onLanguage?: () => void
       /** Called after settings changed from inside a chat (the agent's settings tool), so main can apply desktop-level ones. */
@@ -2392,9 +2396,17 @@ export class AppController {
     } else if (event.type === 'turn_end' && event.reason !== 'done' && event.reason !== 'aborted') log.info('agent', `Turn ended: ${event.reason}`, { ...model(), chat })
   }
 
+  /** An event as the window needs it, without the pictures only the model looks at. */
+  private lightEvent(e: AgentEvent): AgentEvent {
+    if (e.type === 'message') return { ...e, message: this.previews.light(e.message) }
+    if (e.type === 'tool_end' && e.result.images?.length) return { ...e, result: { ...e.result, images: undefined } }
+    if (e.type === 'asides') return { ...e, asides: e.asides.map(lightAside) }
+    return e
+  }
+
   private onAgentEvent(sessionId: string, event: AgentEvent) {
     if (this.removed.has(sessionId)) return
-    this.send({ type: 'agent', sessionId, event })
+    this.send({ type: 'agent', sessionId, event: this.lightEvent(event) })
     try {
       this.logAgentEvent(sessionId, event)
     } catch {
@@ -2867,7 +2879,7 @@ export class AppController {
 
   private onLobbyEvent(sessionId: string, event: AgentEvent) {
     if (this.removed.has(sessionId)) return
-    this.send({ type: 'agent', sessionId, event })
+    this.send({ type: 'agent', sessionId, event: this.lightEvent(event) })
     try {
       this.logAgentEvent(sessionId, event)
     } catch {
@@ -3795,7 +3807,7 @@ export class AppController {
     const s = this.shown
     if (!s) return null
     const next = this.nextModel.get(s.meta.id)
-    return { meta: next ? { ...s.meta, model: next } : s.meta, messages: s.messages, asides: s.asides ?? [], todos: s.todos, displays: s.displays ?? {}, denied: s.denied ?? [], checkpoints: s.checkpoints ?? [], undone: s.undone ?? [] }
+    return { meta: next ? { ...s.meta, model: next } : s.meta, messages: s.messages.map((m) => this.previews.light(m)), asides: (s.asides ?? []).map(lightAside), todos: s.todos, displays: s.displays ?? {}, denied: s.denied ?? [], checkpoints: s.checkpoints ?? [], undone: s.undone ?? [] }
   }
 
   // ---------- memory ----------
@@ -3968,6 +3980,9 @@ export class AppController {
     }, 100)
   }
 }
+
+/** What you wrote meanwhile, without its pictures: only their names show there. */
+const lightAside = (a: Aside): Aside => (a.images?.length ? { ...a, images: a.images.map((i) => ({ ...i, data: '' })) } : a)
 
 /** The branch checked out in `dir`'s repository, read from its files (no git process), or null. */
 function gitBranch(dir: string): string | null {

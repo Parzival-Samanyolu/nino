@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { AppState, ChatMessage, Checkpoint, MixtureInfo, UndoneTurn, PermissionAnswer, PermissionRequest, QuestionRequest, ToolDisplay } from '../../../shared/ipc'
+import type { AppState, ChatMessage, Checkpoint, MixtureInfo, UndoneTurn, PermissionAnswer, PermissionRequest, QuestionRequest, ToolDisplay, ShownImage } from '../../../shared/ipc'
 import { chatBot } from '@harness/core/bots'
 import type { LiveState, Notice, ToolLive } from '../App'
 import { api } from '../lib/api'
@@ -25,6 +25,7 @@ import type { MessageKey } from '../../../shared/i18n/catalog'
 import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello } from './Home'
 import { WorkCard, WorkMessage, WorkTile } from './Works'
 import { restAt } from '../lib/chat-rest'
+import { drawnFrom, PAGE, windowStart } from '../lib/chat-window'
 import { isQuiet } from '../lib/quiet-tools'
 import { PLAIN_TOOLS } from '../lib/tool-names'
 import { SpeakButton } from './SpeakButton'
@@ -36,6 +37,8 @@ import { AutomationActs, AutomationCard, AutomationDrafts, AutomationMark } from
 import { MAKING, MakingInline, MediaPreview } from './MediaPreview'
 import './tool-motion.css'
 import { useCast } from '../lib/cast'
+
+const NO_MESSAGES: ChatMessage[] = []
 
 type ToolCallT = NonNullable<Extract<ChatMessage, { role: 'assistant' }>['toolCalls']>[number]
 
@@ -141,6 +144,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
     const near = Math.abs(endOf(el) - el.scrollTop) < 80 || el.scrollHeight - el.scrollTop - el.clientHeight < 80
     stick.current = near
     setAway(!near)
+    if (el.scrollTop < el.clientHeight) older()
   }
   const jumpToEnd = () => {
     const el = scroller.current
@@ -149,10 +153,31 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
     setAway(false)
     el.scrollTop = endOf(el)
   }
+  // Long chats draw their last messages; older ones come in above as you scroll up to them.
+  const all = session?.messages ?? NO_MESSAGES
+  const [drawFrom, setDrawFrom] = useState(() => windowStart(all))
+  const first = drawFrom < all.length ? drawFrom : windowStart(all)
+  /** How far the reader was from the end before older messages came in above. */
+  const place = useRef<number | null>(null)
+  const older = () => {
+    const el = scroller.current
+    if (!el || first === 0 || place.current !== null) return
+    place.current = el.scrollHeight - el.scrollTop
+    setDrawFrom(windowStart(all, first))
+  }
   useLayoutEffect(() => {
     const el = scroller.current
-    if (el && stick.current) el.scrollTop = endOf(el)
+    if (!el) return
+    if (stick.current) el.scrollTop = endOf(el)
+    else if (place.current !== null) el.scrollTop = el.scrollHeight - place.current
+    place.current = null
+    // Too few to fill the view (folded reads take no room): more of them.
+    if (first > 0 && el.scrollHeight < el.clientHeight * 2) older()
   })
+  // Back at the end, the older ones go again.
+  useEffect(() => {
+    if (!away && drawnFrom(all, first) > PAGE * 3) setDrawFrom(windowStart(all))
+  }, [away, all.length])
   useEffect(() => {
     stick.current = true
     setAway(false)
@@ -260,7 +285,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
             </button>
           </div>
         )}
-        {home && <Earlier app={app} onError={onError} />}
+        {home && first === 0 && <Earlier app={app} onError={onError} />}
         {empty && home && <HomeHello app={app} onSettings={onSettings} onError={onError} />}
         {empty && !botOn && !home && <EmptyChat app={app} project={app.projects.find((p) => p.id === app.projectId)?.name} />}
         {empty && botOn && (
@@ -274,7 +299,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
             </p>
           </div>
         )}
-        {botOn && bot.greeting?.trim() && (
+        {botOn && first === 0 && bot.greeting?.trim() && (
           // Shown only; the model never sees the greeting.
           <>
             {speaker()}
@@ -284,6 +309,7 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
           </>
         )}
         {session.messages.map((m, i) => {
+          if (i < first) return null
           const end = turns.endsAt.get(i)
           const bar = end && settled(end.at) && <UndoBar key={`r${end.at}`} turn={end} cwd={session.meta.cwd} running={app.running} onUndo={onUndo} />
           if (m.role === 'user' && m.synthetic === 'work' && m.work) {
@@ -523,7 +549,7 @@ const UserBubble = memo(function UserBubble({
       {(files.length > 0 || images.length > 0) && (
         <div className="user-attachments">
           {images.map((img, i) => (
-            <img key={`i${i}`} className="user-image" src={`data:${img.mediaType};base64,${img.data}`} alt={img.name} title={img.name} />
+            <img key={`i${i}`} className="user-image" src={(img as ShownImage).preview ?? `data:${img.mediaType};base64,${img.data}`} alt={img.name} title={img.name} />
           ))}
           {files.map((f, i) => (
             <span key={`f${i}`} className="attachment" title={f.path ?? f.name}>

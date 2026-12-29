@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
 import { applyImport, LocalApi, LocalApiError, network, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl, quietUntil } from '@harness/core'
 import { characterIcon, showCharacter } from './character-icon'
 import { installedSettled, nameInstalled, showInstalled } from './installed-look'
@@ -16,6 +16,7 @@ import { AppTray } from './tray'
 import { TrayPanel } from './tray-panel'
 import type { PanelAct } from '../shared/panel'
 import { errText, log } from './logger'
+import { tidySoon } from './tidy'
 import { sampleResources } from './resources'
 import { loadShellPath } from './shell-path'
 import { initUpdater, checkForUpdates, installUpdate, updatePending } from './updater'
@@ -26,11 +27,29 @@ let win: BrowserWindow | null = null
 // so a video can stream instead of crossing IPC. Main decides which files it serves.
 protocol.registerSchemesAsPrivileged([{ scheme: 'nino-media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
 
+/** Twice the size a picture has in the chat, for sharp screens. */
+const PREVIEW = { width: 440, height: 320 }
+
+function shrink(data: Buffer) {
+  const image = nativeImage.createFromBuffer(data)
+  if (image.isEmpty()) return null
+  const { width, height } = image.getSize()
+  const by = Math.min(PREVIEW.width / width, PREVIEW.height / height)
+  if (by >= 1) return null
+  const small = image.resize({ width: Math.max(1, Math.round(width * by)), height: Math.max(1, Math.round(height * by)), quality: 'good' })
+  // PNG keeps see-through parts; photos are far smaller as JPEG.
+  return data[0] === 0x89 ? { data: small.toPNG(), mediaType: 'image/png' } : { data: small.toJPEG(82), mediaType: 'image/jpeg' }
+}
+
 function serveMedia() {
   protocol.handle('nino-media', (req) => {
     let file = ''
     try {
       const u = new URL(req.url)
+      if (u.hostname === 'preview') {
+        const got = controller?.previews.get(u.pathname.slice(1))
+        return got ? new Response(new Uint8Array(got.data), { headers: { 'content-type': got.mediaType, 'x-content-type-options': 'nosniff' } }) : new Response('Not found', { status: 404 })
+      }
       file = decodeURIComponent(u.pathname.replace(/^\//, ''))
     } catch {
       /* bad url */
@@ -97,6 +116,7 @@ function reportRendererError(e: RendererError) {
 }
 
 function send(e: UiEvent) {
+  tidySoon()
   // State pushes come at every turn start and end, which is when "keep awake while working" changes.
   if (e.type === 'state') keepAwake(e.state.runningSessions.length > 0)
   if (win && !win.isDestroyed()) win.webContents.send(IPC_EVENT, e)
@@ -428,6 +448,7 @@ function whatsappBridgeSource(): string {
 
 function handle(channel: string, fn: (...args: any[]) => unknown) {
   ipcMain.handle(channel, async (_e, ...args) => {
+    tidySoon()
     try {
       return await fn(...args)
     } catch (e) {
@@ -771,7 +792,7 @@ app.whenReady().then(async () => {
   })
   if (applyImport(app.getPath('userData'))) log.info('app', 'Settings brought in from Xarı are in place')
   network.online = () => net.isOnline()
-  controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings(), online: () => net.isOnline(), watching })
+  controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, shrink, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings(), online: () => net.isOnline(), watching })
   languageChanged()
   telemetry.event('app.start', { packaged: app.isPackaged })
   telemetry.start()
