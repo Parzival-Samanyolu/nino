@@ -6,9 +6,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const REPO = 'Parzival-Samanyolu/nino', FILES_AT = `https://github.com/${REPO}/releases/download/`
 let version = '0.0.8'
 const FILES = {
-  mac: { name: 'Mac', end: '.dmg', url: FILES_AT + 'v0.0.8-alpha/Nino-0.0.8-alpha-mac-universal.dmg', size: 233 },
-  win: { name: 'Windows', end: '.exe', url: FILES_AT + 'v0.0.8-alpha/Nino-0.0.8-alpha-win-x64.exe', size: 104 },
-  linux: { name: 'Linux', end: '.AppImage', url: FILES_AT + 'v0.0.8-alpha/Nino-0.0.8-alpha-linux-x86_64.AppImage', size: 130 },
+  mac: { name: 'Mac', end: '.dmg', url: FILES_AT + 'v0.0.8-alpha/Nino-0.0.8-alpha-mac-universal.dmg', size: 237 },
+  win: { name: 'Windows', end: '.exe', url: FILES_AT + 'v0.0.8-alpha/Nino-0.0.8-alpha-win-x64.exe', size: 106 },
+  linux: { name: 'Linux', end: '.AppImage', url: FILES_AT + 'v0.0.8-alpha/Nino-0.0.8-alpha-linux-x86_64.AppImage', size: 132 },
 }
 const ICON = {
   chats: 'M5 3h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.5L5 19.8V16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
