@@ -154,14 +154,14 @@ function Steps({ id, onRead }: { id: string; onRead?: (s: WorkSteps | null) => v
   // Read again after each step.
   const done = live ? Object.values(live.tools).filter((x) => x.done).length : 0
   const running = !!ctx && busy(ctx.app, id)
-  const checking = ctx?.app.works.find((w) => w.id === id)?.checking
+  const { checking, startedAt } = ctx?.app.works.find((w) => w.id === id) ?? {}
   useEffect(() => {
     let on = true
     api.works.read(id).then((s) => on && (setGot(s), onRead?.(s)), () => {})
     return () => void (on = false)
     // Whoever shows them only listens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, done, running, checking])
+  }, [id, done, running, checking, startedAt])
   if (!got) return null
   const results = new Map(got.messages.flatMap((m) => (m.role === 'tool' ? [[m.toolCallId, m.content] as const] : [])))
   const rows = got.messages.flatMap((m, i) => {

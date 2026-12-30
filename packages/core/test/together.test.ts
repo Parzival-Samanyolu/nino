@@ -367,3 +367,9 @@ describe('a check', () => {
     expect(reviewText(s, 'nope.js')).toContain('It did not change')
   })
 })
+
+it('takes a failure that only differs in how long it took for the same one', () => {
+  const out = (ms: string) => `not ok 2 - two of something\n  duration_ms: ${ms}\n# fail 2`
+  expect(failureMark(out('0.706328'))).toBe(failureMark(out('0.83')))
+  expect(failureMark(out('1'))).not.toBe(failureMark(out('1').replace('# fail 2', '# fail 1')))
+})

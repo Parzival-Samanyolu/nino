@@ -35,12 +35,15 @@ export class PagePicker {
 
   /** The rules for pages in the frame: only this computer's, whatever their servers say about frames. */
   guard(win: BrowserWindow) {
-    win.webContents.on('will-frame-navigate', (e) => {
-      if (e.isMainFrame || e.frame?.parent !== win.webContents.mainFrame || LOCAL.test(e.url)) return
+    const keep = (e: { url: string; isMainFrame: boolean; frame: WebFrameMain | null; preventDefault: () => void }) => {
+      // Frames inside the page are its own affair.
+      if (e.isMainFrame || LOCAL.test(e.url) || (e.frame && e.frame.parent?.parent)) return
       e.preventDefault()
       // A link you clicked goes where links go. The page itself opens nothing.
-      if (/^https?:\/\//.test(e.url) && win.webContents.focusedFrame === e.frame) void shell.openExternal(e.url)
-    })
+      if (/^https?:\/\//.test(e.url) && e.frame && win.webContents.focusedFrame === e.frame) void shell.openExternal(e.url)
+    }
+    win.webContents.on('will-frame-navigate', keep)
+    win.webContents.on('will-redirect', keep)
   }
 
   static allowFrames() {

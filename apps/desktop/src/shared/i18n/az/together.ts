@@ -4,7 +4,7 @@ export default {
   'work.checkOk': 'Keçdi: {command}',
   'work.checkFailed': 'Hələ keçmədi: {command}',
   'settings.safety.jobSandbox': 'Arxa fondakı işlər öz layihə qovluğunda qalsın',
-  'settings.safety.jobSandboxHint': 'Arxa fonda iş gedəndə onun əmrləri yalnız layihə qovluğuna, müvəqqəti qovluqlara və paket keşlərinə yaza bilir. Buna görə hər dəfə sizdən soruşmadan işləyə bilir.',
+  'settings.safety.jobSandboxHint': 'Arxa fonda iş gedəndə onun əmrləri yalnız layihə qovluğuna, müvəqqəti qovluqlara və paket keşlərinə yaza bilir. Buna görə hər dəfə sizdən soruşmadan işləyə bilir. Nəyisə silmək yenə soruşulur.',
   'settings.kw.jobSandbox': 'arxa fon iş qovluq sandbox məhdudlaşdırma əli',
   'chat.tool.reviewWork': 'İşi yoxladı',
   'chat.tool.setCheck': 'İşin necə yoxlanacağını təyin etdi',
@@ -23,7 +23,5 @@ export default {
   'preview.down': 'Səhifə işləmir',
   'preview.downHint': 'Onu burada göstərən proqram dayanıb.',
   'preview.startAgain': 'Yenidən başlat',
-  'preview.startAgainAsk': 'Önizləməni yenidən başlat: {url}',
   'preview.resize': 'Önizləmənin enini dəyiş',
-  'preview.noAnswer': 'Orada artıq heç nə cavab vermir.',
 }

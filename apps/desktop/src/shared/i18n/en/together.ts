@@ -4,7 +4,7 @@ export default {
   'work.checkOk': 'Passed: {command}',
   'work.checkFailed': 'Didn’t pass yet: {command}',
   'settings.safety.jobSandbox': 'Keep background jobs in their project folder',
-  'settings.safety.jobSandboxHint': 'While a job runs in the background, its commands can write only to the project folder, temp folders and package caches, so it can work without asking you each time.',
+  'settings.safety.jobSandboxHint': 'While a job runs in the background, its commands can write only to the project folder, temp folders and package caches, so it can work without asking you each time. Deleting things still asks.',
   'settings.kw.jobSandbox': 'background job folder sandbox confine ali',
   'chat.tool.reviewWork': 'Looked the work over',
   'chat.tool.setCheck': 'Set how the job proves it works',
@@ -23,7 +23,5 @@ export default {
   'preview.down': 'The page isn’t running',
   'preview.downHint': 'What showed it here has stopped.',
   'preview.startAgain': 'Start it again',
-  'preview.startAgainAsk': 'Start the preview again: {url}',
   'preview.resize': 'Resize the preview',
-  'preview.noAnswer': 'Nothing answers there any more.',
 }

@@ -181,7 +181,7 @@ export function checkOutput(text: string, max = 6000): string {
 /** The same failure reads the same, whatever its times, addresses and temporary folders. How many tests failed still counts. */
 export const failureMark = (output: string): string =>
   createHash('sha256')
-    .update(output.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z?|\b\d{1,2}:\d\d(:\d\d)?(\.\d+)?\b|\b\d+([.,]\d+)?\s*(ms|s|sec|secs|seconds|m|min)\b|0x[\da-f]+|\S*\/(tmp|T)\/\S+|\b(pid|port)\W*\d+/gi, '#'))
+    .update(output.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z?|\b\d{1,2}:\d\d(:\d\d)?(\.\d+)?\b|\b\d+([.,]\d+)?\s*(ms|s|sec|secs|seconds|m|min)\b|\b\w*(duration|elapsed|time|seed)\w*\W{1,3}\d+(\.\d+)?|0x[\da-f]+|\S*\/(tmp|T)\/\S+|\b(pid|port)\W*\d+/gi, '#'))
     .digest('hex')
     .slice(0, 16)
 

@@ -79,6 +79,8 @@ export function PreviewPanel({ view, onState, onError, onClose }: Props) {
     void api.preview.reload().catch(onError)
   }
   const shows = view.up && !view.starting
+  // The page it waited for is gone.
+  useEffect(() => void (!shows && (setPick(null), api.preview.stopPick())), [shows])
 
   return (
     <div className="rpanel preview">

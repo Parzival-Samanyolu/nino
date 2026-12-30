@@ -3,14 +3,15 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
 import type { Plugin } from 'vite'
 
-// Strict CSP for the packaged app. Dev skips it because Vite's HMR needs inline scripts.
+// Strict CSP for the packaged app. Frames are held to this computer by main (page-picker.ts), which
+// can also send a clicked link to the browser; a rule here would leave a blocked page in its place. Dev skips it because Vite's HMR needs inline scripts.
 const csp = (): Plugin => ({
   name: 'harness-csp',
   apply: 'build',
   transformIndexHtml: (html) =>
     html.replace(
       '<head>',
-      `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: nino-media:; media-src 'self' blob: data: nino-media:; connect-src 'self'; frame-src http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'" />`,
+      `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: nino-media:; media-src 'self' blob: data: nino-media:; connect-src 'self'; frame-src http: https:; object-src 'none'; base-uri 'none'" />`,
     ),
 })
 

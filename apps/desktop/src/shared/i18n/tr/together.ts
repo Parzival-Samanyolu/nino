@@ -4,7 +4,7 @@ export default {
   'work.checkOk': 'Geçti: {command}',
   'work.checkFailed': 'Henüz geçmedi: {command}',
   'settings.safety.jobSandbox': 'Arka plandaki işler kendi proje klasöründe kalsın',
-  'settings.safety.jobSandboxHint': 'Arka planda bir iş sürerken komutları yalnızca proje klasörüne, geçici klasörlere ve paket önbelleklerine yazabilir. Böylece her seferinde size sormadan çalışabilir.',
+  'settings.safety.jobSandboxHint': 'Arka planda bir iş sürerken komutları yalnızca proje klasörüne, geçici klasörlere ve paket önbelleklerine yazabilir. Böylece her seferinde size sormadan çalışabilir. Bir şey silmek yine sorulur.',
   'settings.kw.jobSandbox': 'arka plan iş klasör korumalı alan sandbox ali',
   'chat.tool.reviewWork': 'İşi gözden geçirdi',
   'chat.tool.setCheck': 'İşin nasıl sınanacağını belirledi',
@@ -23,7 +23,5 @@ export default {
   'preview.down': 'Sayfa çalışmıyor',
   'preview.downHint': 'Onu burada gösteren program durmuş.',
   'preview.startAgain': 'Yeniden başlat',
-  'preview.startAgainAsk': 'Önizlemeyi yeniden başlat: {url}',
   'preview.resize': 'Önizlemenin genişliğini değiştir',
-  'preview.noAnswer': 'Orada artık yanıt veren bir şey yok.',
 }
