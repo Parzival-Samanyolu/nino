@@ -49,10 +49,13 @@ export class ThemeStore {
     return MY_THEME.test(id) ? path.join(this.dir, `${id.slice(3)}${THEME_EXT}`) : null
   }
 
+  /** A number that changes with the file. Its size counts too: two writes can fall in one tick of the clock (Windows). */
   private stat(id: string): number | null {
     const file = this.fileOf(id)
     try {
-      return file ? Math.round(fs.statSync(file).mtimeMs) : null
+      if (!file) return null
+      const { mtimeMs, size } = fs.statSync(file)
+      return Math.round(mtimeMs) * 1000 + (size % 1000)
     } catch {
       return null
     }

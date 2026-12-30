@@ -203,6 +203,11 @@ body.resizing iframe {
 
 /* The chips keep only their icons there (names are in the menus and tooltips), so nothing reaches the send button. */
 @container (max-width: 400px) {
+  .composer textarea::placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .composer-tools {
     gap: 4px;
   }

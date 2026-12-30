@@ -62,7 +62,11 @@ describe('the theme store', () => {
   it('a theme that is gone or broken is the main one, and without that black and white', () => {
     const id = add('caspian')
     expect(store.dress(id, false)).toMatchObject({ id, base: 'dark' })
-    fs.writeFileSync(path.join(dir, 'themes', 'caspian.ninotheme'), '{')
+    const file = path.join(dir, 'themes', 'caspian.ninotheme')
+    const { atime, mtime } = fs.statSync(file)
+    fs.writeFileSync(file, '{')
+    // As when both writes fall in one tick of the clock.
+    fs.utimesSync(file, atime, mtime)
     expect(store.dress(id, true)).toMatchObject({ id: 'azerbaijan', base: 'dark' })
     expect(store.dress(id, false)).toMatchObject({ id: 'azerbaijan', base: 'light' })
     expect(store.dress('oled', true)).toBeNull()
