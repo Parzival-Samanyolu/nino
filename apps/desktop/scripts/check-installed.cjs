@@ -29,7 +29,7 @@ const check = (what, ok, more = '') => {
 const logs = () => (fs.existsSync(path.join(data, 'logs')) ? fs.readdirSync(path.join(data, 'logs')).map((f) => fs.readFileSync(path.join(data, 'logs', f), 'utf8')).join('') : '')
 
 async function run(expression) {
-  const page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page' && !/quick|panel/.test(t.url))
+  const page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page' && !/(quick|panel)\.html/.test(t.url))
   const ws = new WebSocket(page.webSocketDebuggerUrl)
   await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)))
   const answer = new Promise((ok) => (ws.onmessage = (m) => ok(JSON.parse(m.data).result?.result?.value)))

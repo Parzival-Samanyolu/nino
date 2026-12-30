@@ -3,7 +3,7 @@ import type { AppState, ImportReport, PermissionMode, ProviderTestResult, Settin
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { Nino } from './Nino'
-import { ThemePicker } from './ThemePicker'
+import { ThemePicker, useThemeName } from './ThemePicker'
 import { Toggle } from './fields'
 import { LayoutPicker, withLayout } from './LayoutPicker'
 import { PROFILE_EXPERIENCE, PROFILE_ROLES, PROFILE_USES, ShareInfoText, experienceLabels, languageOptions, purposeLabels, roleLabels } from './profile'
@@ -470,7 +470,7 @@ function HowStep({ app, save, heading }: StepProps) {
       </fieldset>
       <div className="onboard-field">
         <div className="onboard-label">{t('bots.onboard.theme')}</div>
-        <ThemePicker value={s.appearance.theme} onChange={(v) => save((x) => (x.appearance.theme = v))} />
+        <ThemePicker simple value={s.appearance.theme} onChange={(v) => save((x) => (x.appearance.theme = v))} />
       </div>
       <div className="onboard-row">
         <span>
@@ -507,6 +507,7 @@ function SelectById({ id, value, options, onChange }: { id: string; value: strin
 
 function DoneStep({ app, save, heading, onState, onError }: StepProps & Pick<Props, 'onState' | 'onError'>) {
   const { t, lang } = useT()
+  const themeName = useThemeName()
   const s = app.settings
   const p = s.profile
   const def = s.models.default
@@ -518,7 +519,7 @@ function DoneStep({ app, save, heading, onState, onError }: StepProps & Pick<Pro
     [t('bots.dialog.model'), app.ready[def.providerId] ? refText(def) : t('bots.onboard.notConnected')],
     [t('bots.onboard.layout'), s.appearance.layout === 'elite' ? t('bots.onboard.layoutElite') : t('bots.onboard.layoutBasic')],
     [t('bots.onboard.mode'), modeChoices(t).find((m) => m.id === s.permissions.mode)?.label ?? s.permissions.mode],
-    [t('bots.onboard.theme'), t(`settings.theme.${s.appearance.theme}`)],
+    [t('bots.onboard.theme'), themeName({ id: s.appearance.theme, name: '' })],
     [t('bots.onboard.replyLanguage'), languageOptions(p.language, t, lang).find((o) => o.value === p.language)?.label ?? p.language],
     [t('bots.onboard.voiceInput'), s.voice.enabled ? t('common.on') : t('common.off')],
   ]

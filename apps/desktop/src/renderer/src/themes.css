@@ -1,0 +1,438 @@
+/*
+ * The color themes. Their colors, sizes and pictures are variables on <html>, set by lib/wear.ts from
+ * a theme file; `data-look` is there while one is on, and `data-parts` names what it has besides
+ * colors. Black and white, and everything about layout, is in styles.css and shell.css.
+ */
+
+/* ---------- the left edge: a color of its own ---------- */
+[data-look] .rail {
+  background: var(--rail-bg);
+  border-right-color: var(--rail-line);
+  color: var(--rail-quiet);
+}
+[data-look] .rail-label {
+  color: var(--rail-quiet);
+}
+[data-look] :is(.rail-item.on, .rail-item:hover) .rail-label {
+  color: var(--rail-text);
+}
+[data-look] .rail-item:hover .rail-tile {
+  background: var(--rail-hover);
+  color: var(--rail-text);
+}
+[data-look] .rail-item.on .rail-tile {
+  background: var(--rail-text);
+  color: var(--rail-bg);
+}
+[data-look] .rail-item:focus-visible .rail-tile {
+  outline-color: var(--rail-text);
+}
+[data-look] .rail-dot {
+  background: var(--rail-text);
+  border-color: var(--rail-bg);
+}
+[data-look] .rail-item.on .rail-dot {
+  background: var(--rail-bg);
+  border-color: var(--rail-text);
+}
+[data-look] .user::selection,
+[data-look] .user ::selection {
+  background: var(--on-accent);
+  color: var(--accent-strong);
+}
+
+[data-look] ::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* ---------- three colors along the top, and around Nino ---------- */
+[data-parts~='stripe'] {
+  --stripe: linear-gradient(90deg, var(--stripe-1) 33.33%, var(--stripe-2) 0 66.66%, var(--stripe-3) 0);
+}
+[data-parts~='stripe'] :is(.app, .onboard) {
+  box-sizing: border-box;
+  padding-top: 6px;
+  background: var(--stripe) top / 100% 6px no-repeat var(--bg);
+}
+[data-parts~='stripe'] .with-top {
+  --clear: 118px;
+  --clear-says: 148px;
+}
+[data-parts~='stripe'] .top-nino {
+  top: 18px;
+}
+[data-parts~='stripe'] .top-nino-face {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--stripe-1),
+    0 0 0 9px var(--stripe-2),
+    0 0 0 12px var(--stripe-3);
+}
+[data-parts~='stripe'] .top-nino-says {
+  margin-top: 15px;
+}
+[data-parts~='stripe'] .top-nino-card {
+  top: calc(var(--n) + 24px);
+}
+/* At work, the same colors run under her words. */
+[data-parts~='stripe'] .top-nino-says:has(.busy)::after {
+  content: '';
+  display: block;
+  height: 3px;
+  margin: 1px 0 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--stripe-1) 0 33.33%, var(--stripe-2) 0 66.66%, var(--stripe-3) 0) 0 0 / 200% 100%;
+  animation: stripe-run 2.4s linear infinite;
+}
+@keyframes stripe-run {
+  to {
+    background-position: -200% 0;
+  }
+}
+[data-motion='off'] .top-nino-says::after,
+.app-resting .top-nino-says::after {
+  animation: none !important;
+}
+@container (max-width: 600px) {
+  [data-parts~='stripe'] .with-top {
+    --clear: 90px;
+    --clear-says: 90px;
+  }
+  [data-parts~='stripe'] .with-top > .top-nino {
+    top: 16px;
+  }
+  [data-parts~='stripe'] .with-top > .chat > .chat-inner {
+    padding-top: 100px;
+  }
+}
+@media (max-height: 660px) {
+  [data-parts~='stripe'] .with-top {
+    --clear: 90px;
+    --clear-says: 90px;
+  }
+  [data-parts~='stripe'] .with-top > .top-nino {
+    top: 16px;
+  }
+  [data-parts~='stripe'] .with-top > .chat > .chat-inner {
+    padding-top: 100px;
+  }
+}
+
+/* ---------- the strip beside the left edge ---------- */
+[data-parts~='border'] .app > .rail {
+  position: relative;
+  margin-right: var(--strip-w);
+  border-right: none;
+}
+[data-parts~='border'] .app > .rail::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 100%;
+  width: var(--strip-w);
+  background: var(--strip) 0 0 / var(--strip-w) var(--strip-h) repeat-y;
+}
+
+/* ---------- behind Nino ---------- */
+[data-parts~='pattern'] .with-top > .main-head::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(var(--clear-says) + 20px);
+  background: var(--pattern) 50% 0 / var(--pattern-size);
+  opacity: var(--pattern-strength);
+  mask: linear-gradient(#000, transparent);
+  pointer-events: none;
+}
+[data-parts~='pattern'] .with-top:has(> .chat .empty) > .main-head::after {
+  height: 250px;
+}
+
+/* ---------- the start page's scene ---------- */
+[data-parts~='scene'] .main:has(> .chat .empty)::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 28% 0 0;
+  background: var(--scene) 50% 100% / max(100%, 900px) auto no-repeat;
+  mask: linear-gradient(transparent, #000 22%);
+  pointer-events: none;
+}
+[data-parts~='scene'] .main:has(> .chat .empty) > :is(.chat, .chat-foot) {
+  position: relative;
+  z-index: 1;
+}
+[data-parts~='scene'] .main:has(> .chat .empty) .composer-box {
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.4);
+}
+/* The hello stands above the scene, and what may still reach into it has a ground of its own. */
+[data-parts~='scene'] .main > .chat .empty {
+  margin-top: 4vh;
+}
+[data-parts~='scene'] .main > .chat .empty :is(.chip, .link) {
+  background: var(--panel);
+}
+[data-parts~='scene'] .main > .chat .empty .link {
+  padding: 3px 12px;
+  border-radius: 10px;
+}
+/* Small words over the scene get the page's own ground under them. */
+[data-parts~='scene'] .main:has(> .chat .empty) .chat-foot > .statusbar > * {
+  background: var(--panel);
+  border-radius: 8px;
+}
+
+/* ---------- the points of lists ---------- */
+[data-parts~='mark'] .md ul > li:not(:has(> input[type='checkbox']))::marker {
+  content: var(--mark);
+  color: var(--mark-color);
+}
+
+/* ---------- the send button ---------- */
+[data-parts~='send'] .send:not(.stop) {
+  width: 46px;
+  height: 46px;
+  margin: -3px 0;
+  border-radius: 14px;
+  background: var(--send) center / contain no-repeat;
+  color: var(--send-icon);
+}
+[data-parts~='send'] :is(.auto-say, .quick-foot) .send:not(.stop) {
+  width: 38px;
+  height: 38px;
+  margin: -1px 0;
+}
+[data-parts~='send'] .send:not(.stop):disabled {
+  opacity: 0.62;
+}
+[data-parts~='send'] .send:not(.stop):hover:not(:disabled) {
+  opacity: 1;
+  filter: brightness(1.08);
+}
+
+/* ---------- pictures of themes ---------- */
+.theme-groups {
+  display: grid;
+  gap: 14px;
+}
+.theme-groups h4 {
+  margin: 14px 0 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+.theme-groups .themes {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+.so .s-rows:has(> .theme-groups) {
+  padding: 0;
+  border: none;
+}
+.theme-card {
+  min-width: 0;
+}
+.theme-card > .ellipsis {
+  max-width: 100%;
+}
+.theme-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.theme-own {
+  position: relative;
+  min-width: 0;
+}
+.theme-own > .theme-card {
+  width: 100%;
+}
+.theme-own > .pop {
+  position: absolute;
+  z-index: 1;
+  top: 7px;
+  right: 7px;
+}
+.theme-more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.theme-own > .theme-card {
+  padding: 0;
+}
+.theme-new .theme-frame {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  color: var(--muted);
+}
+.theme-file {
+  justify-self: start;
+}
+.theme-said:empty {
+  display: none;
+}
+.theme-said {
+  margin: 0;
+}
+.look-shot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  background: var(--bg);
+}
+/* A theme with two looks: light on the left half, dark on the right. */
+.look-shot + .look-shot {
+  clip-path: inset(0 0 0 50%);
+}
+.look-shot i {
+  display: block;
+}
+.ls-rail {
+  flex: none;
+  width: 13%;
+  background: var(--rail-bg);
+}
+.ls-strip {
+  display: none !important;
+}
+[data-shot-parts~='border'] > .ls-strip {
+  display: block !important;
+  flex: none;
+  width: 9px;
+  background: var(--strip) 0 0 / 9px auto repeat-y;
+}
+.ls-page {
+  position: relative;
+  flex: 1;
+}
+.ls-page > i {
+  position: absolute;
+  border-radius: 99px;
+}
+.ls-page > .ls-scene {
+  inset: 0;
+  border-radius: 0;
+}
+[data-shot-parts~='scene'] .ls-scene {
+  background: var(--scene) 50% 100% / 100% auto no-repeat;
+}
+.ls-page > .ls-bubble {
+  right: 8%;
+  top: 17%;
+  width: 34%;
+  height: 11%;
+  background: var(--accent-strong);
+}
+.ls-page > .ls-line {
+  left: 8%;
+  right: 30%;
+  top: 37%;
+  height: 4.5%;
+  background: var(--text);
+}
+.ls-page > .ls-line.short {
+  right: 48%;
+  top: 48%;
+  background: var(--muted);
+}
+.ls-page > .ls-box {
+  left: 8%;
+  right: 8%;
+  bottom: 9%;
+  height: 21%;
+  border: 1px solid var(--control-border);
+  border-radius: 5px;
+  background: var(--panel);
+}
+.ls-send {
+  position: absolute;
+  right: 4%;
+  top: 50%;
+  height: 66%;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border-radius: 3px;
+  background: var(--accent-strong);
+}
+[data-shot-parts~='send'] .ls-send {
+  background: var(--send) center / contain no-repeat;
+}
+[data-shot-parts~='stripe'] > .ls-stripe {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--stripe-1) 33.33%, var(--stripe-2) 0 66.66%, var(--stripe-3) 0);
+}
+
+/* ---------- trying one on, and one from a file ---------- */
+.theme-bar {
+  position: fixed;
+  z-index: 40;
+  top: 66px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(460px, 60vw);
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 8px 22px var(--shadow);
+}
+.theme-bar > span {
+  flex: 1;
+  min-width: 0;
+}
+.dialog.ask-dialog {
+  width: min(440px, 92vw);
+}
+.ask-dialog > p {
+  margin: 0;
+}
+.ask-dialog .dialog-actions {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.offer {
+  display: grid;
+  gap: 14px;
+}
+.offer > div {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.offer .theme-frame {
+  display: block;
+}
+.credits {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.credits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+.credits b {
+  min-width: 96px;
+}
+/* The ring that slides to the chosen theme (motion.css) belongs to the group it is in. */
+.themes:not(:has(.theme-card.on))::before {
+  display: none;
+}

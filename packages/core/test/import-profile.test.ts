@@ -52,7 +52,7 @@ describe('bringing in a Xarı profile', () => {
     expect(applyImport(to)).toBe(true)
     expect(applyImport(to)).toBe(false)
     const s = loadSettingsFile(to)
-    expect(s.appearance.theme).toBe('light')
+    expect(s.appearance.theme).toBe('azerbaijan')
     expect(s.app).toMatchObject({ onboarded: true, launchAtLogin: false, openWorkspaces: ['/code/app'] })
     expect(s.gateways.whatsapp).toMatchObject({ enabled: false, cwd: path.join(to, 'home') })
     expect(s.schedules[0]).toMatchObject({ name: 'Morning', enabled: false })

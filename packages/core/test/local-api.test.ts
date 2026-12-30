@@ -82,7 +82,7 @@ describe('local API', () => {
     const { d, settings } = await start()
     const got = await request(d, 'GET', '/v1/settings')
     expect(got.status).toBe(200)
-    expect(got.body.settings.appearance.theme).toBe('system')
+    expect(got.body.settings.appearance.theme).toBe('azerbaijan')
     expect(got.headers['cache-control']).toBe('no-store')
 
     const r = await patchJson(d, { appearance: { theme: 'dark' } })

@@ -75,7 +75,7 @@ export function InstructionsPage({ app, save }: PageProps) {
 const SIZES = { small: 13, medium: 14, large: 16 } as const
 type Size = keyof typeof SIZES | 'custom'
 
-export function AppearancePage({ app, save }: PageProps) {
+export function AppearancePage({ app, save, onState, onError }: PageProps) {
   const a = app.settings.appearance
   const { t } = useT()
   // Each language is named in itself; "Match computer" names the one it resolves to now.
@@ -90,7 +90,7 @@ export function AppearancePage({ app, save }: PageProps) {
   return (
     <>
       <Section title={t('settings.general.theme')}>
-        <ThemePicker value={a.theme} onChange={(v) => save((s) => ((s.appearance.theme = v), s))} />
+        <ThemePicker value={a.theme} onChange={(v) => save((s) => ((s.appearance.theme = v), s))} mode={a.themeMode} onMode={(v) => save((s) => ((s.appearance.themeMode = v), s))} onState={onState} onError={onError} />
       </Section>
       <Section title={t('shell.look.text')}>
         <Row label={t('settings.general.language')} search="Language">

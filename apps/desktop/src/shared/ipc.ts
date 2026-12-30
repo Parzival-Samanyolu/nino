@@ -1,4 +1,5 @@
 // Contract between the Electron main process and the renderer. Type-only imports from core.
+import type { ThemeInfo, ThemeOffer, ThemesNow } from './themes'
 import type { AutomationRun, MailDraft, Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState } from '@harness/core'
 import type { Project } from '@harness/core'
 export type { Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState }
@@ -579,6 +580,10 @@ export type UiEvent =
   | { type: 'media'; jobs: MediaJobView[]; items?: MediaItem[] }
   /** Accounts, keys or models for media changed: ask `media.options` again. */
   | { type: 'media_options' }
+  /** A theme is being made, or yours changed. */
+  | { type: 'themes'; now: ThemesNow }
+  /** A theme file was opened with the app. */
+  | { type: 'theme_offer'; offer: ThemeOffer }
 
 /** A file on disk (`path`) or a pasted image (`data`, base64). Main reads and validates it. */
 export interface AttachmentInput {
@@ -741,6 +746,29 @@ export interface HarnessApi {
     export(): Promise<boolean>
     /** Validates a file and applies it; rejects with the invalid fields named (nothing changes). Null when cancelled. */
     import(): Promise<AppState | null>
+  }
+  /** The color themes. The app's own and yours are both named by id; a theme that is gone is ignored. */
+  themes: {
+    now(): Promise<ThemesNow>
+    info(id: string): Promise<ThemeInfo | null>
+    /** Keeps the theme on show and puts it on. */
+    keep(): Promise<AppState>
+    drop(): Promise<void>
+    /** Shows one of yours to change it with Nino. */
+    edit(id: string): Promise<void>
+    rename(id: string, name: string): Promise<void>
+    copy(id: string, name: string): Promise<string | null>
+    remove(id: string): Promise<AppState>
+    /** Saves a theme as a file to share; false when cancelled. `name` is for the app's own, whose names are translated. */
+    export(id: string, name?: string): Promise<boolean>
+    /** Picks a theme file; null when cancelled. */
+    open(): Promise<ThemeOffer | null>
+    /** Reads a theme file that was dropped on the window. */
+    read(text: string): Promise<ThemeOffer>
+    /** Opened with the app and not answered yet. */
+    waiting(): Promise<ThemeOffer | null>
+    /** Adds an offered theme and puts it on, or forgets it. */
+    answer(ticket: string, yes: boolean): Promise<AppState | void>
   }
   keys: {
     set(providerId: string, key: string | null): Promise<AppState>

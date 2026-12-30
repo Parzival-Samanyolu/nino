@@ -13,4 +13,7 @@ export const PLAIN_TOOLS: Record<string, MessageKey> = {
   set_automation: 'chat.tool.setAutomation',
   list_automations: 'chat.tool.listAutomations',
   remove_automation: 'chat.tool.removeAutomation',
+  read_themes: 'chat.tool.readThemes',
+  make_theme: 'chat.tool.makeTheme',
+  save_theme: 'chat.tool.saveTheme',
 }

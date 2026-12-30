@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { Dress } from '@harness/core/themes'
+import { wear, wears } from './wear'
 
 // Everything that decides whether and when things move. The CSS side is motion.css.
 // `data-motion` on <html> is "off" when Settings › Appearance › Animation is off or the computer
@@ -39,9 +41,9 @@ export const pointer = { x: 0, y: 0, seen: false }
 if (inPage) window.addEventListener('pointermove', (e) => ((pointer.x = e.clientX), (pointer.y = e.clientY), (pointer.seen = true)), { passive: true })
 
 /** Switches the theme; the new one spreads out from the pointer. */
-export function changeTheme(theme: string) {
-  if (root.dataset.theme === theme) return
-  const swap = () => void (root.dataset.theme = theme)
+export function changeTheme(theme: string, dress: Dress | null = null) {
+  if (wears(theme, dress)) return
+  const swap = () => wear(theme, dress)
   // The first theme, and any change while the window is hidden, just appears.
   if (!root.dataset.theme || !root.hasAttribute('data-ready') || isStill() || document.visibilityState !== 'visible') return swap()
   const { x, y } = pointer.seen ? pointer : { x: innerWidth / 2, y: innerHeight / 2 }

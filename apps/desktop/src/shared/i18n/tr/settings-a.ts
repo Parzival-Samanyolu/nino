@@ -230,7 +230,7 @@ export default {
   'settings.kw.budgets': 'harcama sınırı',
   'settings.kw.layout': 'temel elit paneller terminal',
   'settings.kw.language': 'arayüz çeviri',
-  'settings.kw.theme': 'koyu açık oled siyah kontrast',
+  'settings.kw.theme': 'renkler kendi temanız arka plan koyu açık oled siyah kontrast azerbaycan halı yanar dağ i̇çerişehir şeki göygöl kâğıt hazar nar',
   'settings.kw.uiFont': 'yazı tipi',
   'settings.kw.codeFont': 'eş aralıklı',
   'settings.kw.density': 'sıkı kompakt',

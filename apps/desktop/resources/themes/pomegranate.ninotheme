@@ -1,0 +1,23 @@
+{
+ "format": "nino-theme",
+ "version": 1,
+ "name": "Pomegranate",
+ "by": "Nino",
+ "dark": {
+  "colors": {
+   "background": "#1a0d10",
+   "rail": "#120709",
+   "panel": "#26131a",
+   "raised": "#381b23",
+   "line": "#4a2630",
+   "outline": "#a0737c",
+   "text": "#fbeeee",
+   "quiet": "#cda6ab",
+   "accent": "#c2324a",
+   "onAccent": "#ffffff",
+   "danger": "#ffb38a",
+   "added": "#86d39c",
+   "link": "#ff8fa1"
+  }
+ }
+}

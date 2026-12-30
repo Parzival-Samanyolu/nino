@@ -1,0 +1,22 @@
+{
+ "format": "nino-theme",
+ "version": 1,
+ "name": "Paper",
+ "by": "Nino",
+ "light": {
+  "colors": {
+   "background": "#f8f1e3",
+   "rail": "#efe5d1",
+   "panel": "#fffaf0",
+   "raised": "#ebdfc8",
+   "line": "#ddcfb4",
+   "outline": "#8c7b60",
+   "text": "#33261a",
+   "quiet": "#6d5a45",
+   "accent": "#6b4423",
+   "onAccent": "#fff8ea",
+   "danger": "#a8281e",
+   "added": "#2f6b2f"
+  }
+ }
+}

@@ -300,7 +300,7 @@ describe('what share info says about models and setup', () => {
     mcp: { servers: [{ id: 'my-private-mcp', name: 'my-private-mcp', transport: 'http', url: 'https://internal.acme.corp/mcp', headers: { authorization: 'secret-mcp-token' } }] },
     schedules: [{ id: 's1', name: 'Nightly secret report', cwd: '/Users/murad/clients/acme', prompt: 'summarize acme' }],
     profile: { name: 'Murad Qasimov', role: 'developer', experience: 'experienced', language: 'Turkish' },
-    appearance: { layout: 'elite', theme: 'dark' },
+    appearance: { layout: 'elite', theme: 'dark', colorThemes: true },
     permissions: { mode: 'auto' },
     memory: { enabled: true },
     gateways: { whatsapp: { enabled: true, cwd: '/Users/murad/clients/acme', prefix: 'Grumpy Pirate: ' } },

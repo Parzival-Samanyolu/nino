@@ -18,6 +18,7 @@ const api: HarnessApi = {
     export: call('settings.export') as any,
     import: call('settings.import') as any,
   },
+  themes: Object.fromEntries(['now', 'info', 'keep', 'drop', 'edit', 'rename', 'copy', 'remove', 'export', 'open', 'read', 'waiting', 'answer'].map((k) => [k, call(`themes.${k}`)])) as any,
   keys: { set: call('keys.set') as any },
   accounts: { add: call('accounts.add') as any, setKey: call('accounts.setKey') as any, remove: call('accounts.remove') as any },
   providers: { test: call('providers.test') as any, probe: call('providers.probe') as any, synapseAccount: call('providers.synapseAccount') as any },

@@ -87,7 +87,7 @@ describe('settings', () => {
   })
 
   it('turns a provider this version lacks (an earlier "edge") into the system voice', () => {
-    const s = parseSettings({ voice: { tts: { provider: 'edge', voice: 'en-GB-SoniaNeural', readAloud: true } }, appearance: { theme: 'dark' } })
+    const s = parseSettings({ voice: { tts: { provider: 'edge', voice: 'en-GB-SoniaNeural', readAloud: true } }, appearance: { theme: 'dark', colorThemes: true } })
     expect(s.voice.tts).toMatchObject({ provider: 'system', voice: null, readAloud: true })
     expect(s.appearance.theme).toBe('dark')
   })

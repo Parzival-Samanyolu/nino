@@ -229,7 +229,7 @@ export default {
   'settings.kw.budgets': 'spending limit',
   'settings.kw.layout': 'basic elite panels terminal',
   'settings.kw.language': 'locale interface translation',
-  'settings.kw.theme': 'dark light oled black contrast',
+  'settings.kw.theme': 'colors your own wallpaper background dark light oled black contrast azerbaijan carpet yanar dağ old city sheki göygöl paper caspian pomegranate',
   'settings.kw.uiFont': 'typeface',
   'settings.kw.codeFont': 'monospace',
   'settings.kw.density': 'compact',

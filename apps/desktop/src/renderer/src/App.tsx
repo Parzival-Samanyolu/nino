@@ -3,7 +3,9 @@ import { ChatGptWelcome } from './components/ChatGpt'
 import type { AgentEvent, AppState, MemoryFact, PermissionAnswer, PermissionRequest, UpdateStatus } from '../../shared/ipc'
 import { api } from './lib/api'
 import { Chat } from './components/Chat'
-import { Composer, hasDraft } from './components/Composer'
+import { Composer, hasDraft, startWriting } from './components/Composer'
+import { ThemeBar, ThemeOfferDialog } from './components/Themes'
+import { useTalkToNino, useWearing } from './lib/themes'
 import { ModelPicker } from './components/ModelPicker'
 import { Resizer, RightPanel, type RightTab } from './components/Panels'
 import { SettingsPage } from './components/settings/SettingsPage'
@@ -38,7 +40,7 @@ import { I18nProvider, useT } from './lib/i18n'
 import { makeT, type Vars } from '@harness/core/i18n'
 import { CATALOGS, type MessageKey } from '../../shared/i18n/catalog'
 import { errorInfo, errorText } from './lib/errors'
-import { changeTheme, setMotion } from './lib/motion'
+import { setMotion } from './lib/motion'
 import { MediaPage } from './components/media/MediaPage'
 import type { MediaArea } from './lib/media'
 
@@ -279,6 +281,8 @@ export function App() {
   /** The automation another screen asked to see. */
   const [autoOpen, setAutoOpen] = useState<string | null>(null)
   const openAutos = useRef<(id: string | null) => void>(() => {})
+  const talk = useRef((_text: string) => {})
+  useTalkToNino((text) => talk.current(text))
   useEffect(() => onOpenAutomations((id) => openAutos.current(id)), [])
   const showChat = useCallback(() => {
     pageChat.current = null
@@ -414,13 +418,11 @@ export function App() {
 
   // Appearance settings → CSS.
   const appearance = app?.settings.appearance
+  useWearing(appearance)
   useEffect(() => {
     if (!appearance) return
     const root = document.documentElement
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
     setMotion(appearance.motion)
-    const apply = () => changeTheme(appearance.theme === 'system' ? (media.matches ? 'dark' : 'light') : appearance.theme)
-    apply()
     root.dataset.ready = ''
     root.dataset.density = appearance.density
     root.dataset.diff = appearance.diffColors ? 'color' : 'plain'
@@ -429,8 +431,6 @@ export function App() {
     root.style.setProperty('--mono', appearance.codeFontFamily)
     if (appearance.fontFamily) root.style.setProperty('--sans', appearance.fontFamily)
     else root.style.removeProperty('--sans')
-    media.addEventListener('change', apply)
-    return () => media.removeEventListener('change', apply)
   }, [appearance, app?.platform])
 
   const live = lives[activeId(app)] ?? emptyLive
@@ -632,6 +632,7 @@ export function App() {
       .catch(fail)
   }
   openAutos.current = (id) => (setAutoOpen(id), chooseArea('automations'))
+  talk.current = (text) => (chooseArea('home'), startWriting(app.main.id, text))
   const home = inMain && !page
   const composer = (placeholder?: string) => <Composer key={activeId(app)} app={app} onState={setState} onError={fail} onOpenPicker={() => setPickerOpen(true)} onUndo={onUndo} placeholder={placeholder} />
 
@@ -757,6 +758,8 @@ export function App() {
           return cp ? <UndoDialog key={`${undoAsk.sessionId}:${undoAsk.at}`} checkpoint={cp} cwd={app.session.meta.cwd} onCancel={() => setUndoAsk(null)} onConfirm={() => confirmUndo(cp.at)} /> : null
         })()}
         {pickerOpen && <ModelPicker app={app} onClose={() => setPickerOpen(false)} onState={setState} onError={fail} onPlans={() => openSettings('providers.accounts')} />}
+        <ThemeBar onState={setState} onError={fail} />
+        <ThemeOfferDialog onState={setState} onError={fail} />
         <ChatGptWelcome app={app} onState={setState} />
         {newProject && <NewProjectDialog onClose={() => setNewProject(false)} onState={setState} onError={fail} onMade={openProject} />}
         {lobbyDialog && <LobbyDialog key={lobbyDialog.lobbyId ?? 'new'} app={app} lobbyId={lobbyDialog.lobbyId} onClose={() => setLobbyDialog(null)} onState={setState} onError={fail} />}

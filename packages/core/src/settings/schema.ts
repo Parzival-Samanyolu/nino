@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BUILTIN_THEMES, DEFAULT_THEME, MY_THEME, PLAIN_THEMES } from '../themes/look.js'
 import { EFFORT_LEVELS } from '../providers/effort.js'
 import { PROFILE_EXPERIENCE, PROFILE_ROLES, PROFILE_USES } from './profile.js'
 import { OPENAI_TTS_MODELS, TTS_PROVIDERS } from '../voice/speech-text.js'
@@ -512,13 +513,21 @@ export const ProjectSchema = z.object({
 })
 export type Project = z.infer<typeof ProjectSchema>
 
+/** Every theme a setting may name; whether one of your own still exists is only known to the app. */
+export const ThemeIdSchema = z.union([z.enum([...PLAIN_THEMES, ...BUILTIN_THEMES]), z.string().regex(MY_THEME)])
+export type ThemeId = z.infer<typeof ThemeIdSchema>
+
 /** Themes that no longer exist → what replaces them. */
 const OLD_THEMES: Record<string, string> = { sepia: 'light' }
 
 function migrateTheme(raw: unknown): unknown {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
-  const a = (raw as { appearance?: { theme?: unknown } }).appearance
-  const next = a && typeof a === 'object' && typeof a.theme === 'string' && Object.hasOwn(OLD_THEMES, a.theme) ? OLD_THEMES[a.theme] : undefined
+  const a = (raw as { appearance?: { theme?: unknown; colorThemes?: unknown } }).appearance
+  if (!a || typeof a !== 'object') return raw
+  // Settings from before the color themes: everyone sees the new one once, and can go back. High
+  // contrast is there for the eyes and not for the looks, so it stays.
+  if (!a.colorThemes) return { ...raw, appearance: { ...a, colorThemes: true, theme: a.theme === 'contrast' ? 'contrast' : DEFAULT_THEME } }
+  const next = typeof a.theme === 'string' && Object.hasOwn(OLD_THEMES, a.theme) ? OLD_THEMES[a.theme] : undefined
   return next ? { ...raw, appearance: { ...a, theme: next } } : raw
 }
 
@@ -938,7 +947,12 @@ export const SettingsSchema = z.object({
 
   appearance: z
     .object({
-      theme: z.enum(['system', 'dark', 'light', 'oled', 'contrast']).default('system'),
+      /** Black and white, one of the app's color themes, or one of your own (`my:…`); one that is gone or broken shows as the main theme. */
+      theme: ThemeIdSchema.default(DEFAULT_THEME),
+      /** Which side of a theme that has both; one with a single look ignores it. */
+      themeMode: z.enum(['system', 'light', 'dark']).catch('system').default('system'),
+      /** False only in settings from before the color themes (see migrateTheme). */
+      colorThemes: z.boolean().default(true),
       fontSize: z.number().int().min(10).max(24).default(14),
       /** Interface and chat font (a CSS font stack); empty = the system font. */
       fontFamily: z.string().default(''),

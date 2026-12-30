@@ -45,7 +45,7 @@ async function open(name, port, data, fn, extra = {}) {
     const page = await until(`the ${name} window`, async () => {
       if (exited) return { gone: exited }
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
-      return list.find((t) => t.type === 'page' && !/quick|panel/.test(t.url))
+      return list.find((t) => t.type === 'page' && !/(quick|panel)\.html/.test(t.url))
     })
     if (page.gone) throw new Error(`The app did not stay open: ${page.gone}`)
     ws = new WebSocket(page.webSocketDebuggerUrl)
@@ -119,11 +119,21 @@ async function ask(page, expression) {
 async function main() {
   fs.mkdirSync(shots, { recursive: true })
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'nino-check-'))
-  const model = http.createServer((req, res) => {
-    req.resume()
+  const colors = { background: '#0a1420', rail: '#071019', panel: '#11202f', raised: '#1a2f42', line: '#22394e', outline: '#6e8ba3', text: '#edf5fa', quiet: '#9db5c6', accent: '#3fc3b8', onAccent: '#04211e', danger: '#ff8f86', added: '#86d58a' }
+  const drawing = (box, d) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"><path fill="#1f8f86" d="${d}"/></svg>`
+  const theme = { name: 'Test night', colors, stripe: ['#3fc3b8', '#e8b85a', '#1f5f9a'], border: { svg: drawing('0 0 32 48', 'M16 0L32 24L16 48L0 24Z') }, scene: { svg: drawing('0 0 1000 480', 'M0 300L250 240L500 320L760 230L1000 300V480H0Z') } }
+  const model = http.createServer(async (req, res) => {
+    let body = ''
+    for await (const part of req) body += part
     if (req.method !== 'POST') return res.setHeader('content-type', 'application/json').end('{"data":[{"id":"stand-in"}]}')
     res.setHeader('content-type', 'text/event-stream')
     const part = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', model: 'stand-in', choices: [{ index: 0, delta, finish_reason }] })}\n\n`)
+    const messages = JSON.parse(body).messages
+    if (/make me a theme/.test(JSON.stringify(messages.filter((m) => m.role === 'user').slice(-1))) && messages.at(-1).role === 'user') {
+      part({ role: 'assistant', tool_calls: [{ index: 0, id: 'theme-1', type: 'function', function: { name: 'make_theme', arguments: JSON.stringify(theme) } }] })
+      part({}, 'tool_calls')
+      return res.end('data: [DONE]\n\n')
+    }
     part({ role: 'assistant', content: 'The packaged app works.' })
     part({}, 'stop')
     res.end('data: [DONE]\n\n')
@@ -167,6 +177,22 @@ async function main() {
       await until('the main window', () => run(`!!document.querySelector('.rail') && !!document.querySelector('.composer textarea')`))
       if (!(await run(`!!document.querySelector('.home-hello')`))) throw new Error('The main chat is not what opens first')
       console.log('ok  main window')
+      // Settings from before the color themes: the main one is on, with its pictures from the app's own files.
+      const look = await until('the Azerbaijan theme', () => run(`document.documentElement.dataset.look`))
+      if (look !== 'azerbaijan') throw new Error(`The app opened in the wrong theme: ${look}`)
+      const themes = await run(`(async () => {
+        const seen = []
+        for (const id of ['azerbaijan', 'carpet', 'yanar-dag', 'old-city', 'sheki', 'goygol', 'paper', 'caspian', 'pomegranate']) {
+          const t = await window.harness.themes.info(id)
+          for (const l of [t.light, t.dark]) for (const p of l ? [l.border, l.pattern, l.scene, l.send] : []) if (p) { const i = new Image(); i.src = p.image; await i.decode() }
+          seen.push(id)
+        }
+        return seen.length
+      })()`)
+      if (themes !== 9) throw new Error(`Only ${themes} themes can be read`)
+      await sleep(600)
+      await shot('start')
+      console.log('ok  nine themes with their pictures')
       // The system draws the window buttons, so only a picture of the screen shows them.
       if (process.platform === 'darwin') {
         await sleep(1500)
@@ -184,6 +210,14 @@ async function main() {
       await sleep(800)
       await shot('chat')
       console.log('ok  chat')
+
+      await run(`window.harness.agent.send('make me a theme')`)
+      await until('the theme she makes', () => run(`document.documentElement.dataset.look === 'draft' && document.documentElement.dataset.parts === 'stripe border scene'`))
+      await run(`window.harness.themes.keep()`)
+      await until('the kept theme', () => run(`document.documentElement.dataset.look === 'my:test-night'`))
+      await sleep(600)
+      await shot('own-theme')
+      console.log('ok  a theme made in the chat and kept')
 
       if (process.platform === 'darwin') {
         const pages = async () => (await fetch('http://127.0.0.1:9342/json')).json()

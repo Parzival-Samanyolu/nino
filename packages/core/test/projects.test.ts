@@ -228,12 +228,12 @@ describe('projects in settings', () => {
 
   it('drops a damaged project instead of losing every setting', () => {
     const good = newProject({ name: 'Good' })
-    const s = parseSettings({ appearance: { theme: 'light' }, projects: [good, { name: 5 }, null] })
+    const s = parseSettings({ appearance: { theme: 'light', colorThemes: true }, projects: [good, { name: 5 }, null] })
     expect(s.projects.map((p) => p.name)).toEqual(['Good'])
     expect(s.appearance.theme).toBe('light')
   })
 
   it('moves the old Sepia theme to Light', () => {
-    expect(parseSettings({ appearance: { theme: 'sepia' } }).appearance.theme).toBe('light')
+    expect(parseSettings({ appearance: { theme: 'sepia', colorThemes: true } }).appearance.theme).toBe('light')
   })
 })

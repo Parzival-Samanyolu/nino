@@ -25,6 +25,15 @@ extraResources:
       - package.json
       - package-lock.json
       - README.md
+  # The color themes, in the same format as the ones people make and share.
+  - from: resources/themes
+    to: themes
+# A theme file opens with a double click.
+fileAssociations:
+  - ext: ninotheme
+    name: Nino theme
+    description: A theme for Nino
+    role: Viewer
 afterPack: scripts/after-pack.cjs
 afterSign: scripts/self-sign.cjs
 asarUnpack:

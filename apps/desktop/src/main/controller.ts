@@ -221,6 +221,8 @@ import { EDITION } from '../shared/edition'
 import { Automations } from './automations'
 import { Scheduler } from './scheduler'
 import { settingsTools, type SettingsToolHost } from './settings-tools'
+import type { ThemeStore } from './themes'
+import { themeTools, type ThemeHost } from './theme-tools'
 import { SecretStore } from './secrets'
 import { Terminals } from './terminals'
 import { isMediaFile, MediaStudio } from './media'
@@ -380,6 +382,8 @@ export class AppController {
       shareInfoOff?: boolean
       /** The app's copy of the WhatsApp bridge source. */
       whatsappBridge?: string
+      /** The color themes, and what draws new ones; without them chats can't make any. */
+      themes?: { store: ThemeStore; artist: ThemeHost['artist'] }
       /** Makes the small copies of a chat's pictures. */
       shrink?: Shrink
       /** Called when the language or the character changes, so main's menus, dialogs and the app's name follow. */
@@ -1133,6 +1137,31 @@ export class AppController {
     }
   }
 
+  /** Puts a theme on, from a chat or the bar that shows while one is being made. */
+  async useTheme(id: string): Promise<AppState> {
+    const state = await this.setSettings({ ...this.settings, appearance: { ...this.settings.appearance, theme: id } })
+    this.pushState()
+    this.opts.onSettingsChanged?.()
+    return state
+  }
+
+  /** Making themes, for a chat you write in yourself. */
+  private themeTools(id: string): Tool[] {
+    const { themes } = this.opts
+    if (!themes) return []
+    const session = () => {
+      const s = this.talkOf(id)?.session
+      return s && !this.removed.has(id) && this.isLocalPrimaryChat(s.meta) ? s : undefined
+    }
+    return themeTools({
+      ...themes,
+      allowed: () => !!session(),
+      current: () => this.settings.appearance.theme,
+      use: async (theme) => void (await this.useTheme(theme)),
+      attached: () => session()?.messages.flatMap((m) => (m.role === 'user' ? (m.images ?? []) : [])).at(-1) ?? null,
+    })
+  }
+
   private automationHost(id: string): AutomationHost {
     const chat = () => {
       const s = this.talkOf(id)?.session
@@ -1168,7 +1197,7 @@ export class AppController {
   /** `base` plus the tools for the app's settings and automations when `session` is a chat that may have them. */
   private withSettingsTools(session: SessionMeta, base: Tool[], schedule = false): Tool[] {
     if (schedule || !this.isLocalPrimaryChat(session)) return base
-    const own = [...settingsTools(this.settingsHost(session.id)), ...(isWork(session) ? [] : [...automationTools(this.automationHost(session.id)), ...(session.main ? homeTools(this.homeHost(session.id)) : workTools(this.workHost(session.id)))])]
+    const own = [...settingsTools(this.settingsHost(session.id)), ...this.themeTools(session.id), ...(isWork(session) ? [] : [...automationTools(this.automationHost(session.id)), ...(session.main ? homeTools(this.homeHost(session.id)) : workTools(this.workHost(session.id)))])]
     return [...base.filter((t) => !own.some((o) => o.name === t.name)), ...own]
   }
 
@@ -3337,10 +3366,11 @@ export class AppController {
   quickEntryTaken = false
 
   /** What the quick entry box shows. */
-  quickState(theme: QuickState['theme']): QuickState {
+  quickState({ theme, dress }: Pick<QuickState, 'theme' | 'dress'>): QuickState {
     const { appearance, projects } = this.settings
     return {
       theme,
+      dress,
       language: appearance.language,
       systemLanguages: systemLanguages(),
       platform: process.platform,
@@ -3371,13 +3401,13 @@ export class AppController {
   }
 
   /** What the panel at the menu bar icon shows. */
-  panelState(theme: PanelState['theme']): PanelState {
-    const { theme: _theme, projects: _projects, model: _model, ...look } = this.quickState(theme)
+  panelState(worn: Pick<PanelState, 'theme' | 'dress'>): PanelState {
+    const { projects: _projects, model: _model, ...look } = this.quickState(worn)
     const times = this.settings.schedulesPaused ? [] : this.scheduler.status().flatMap((x) => (x.nextRun ? [{ id: x.id, at: x.nextRun }] : []))
     const soon = times.sort((a, b) => a.at - b.at)[0]
     const s = soon && this.settings.schedules.find((x) => x.id === soon.id)
     const { enabled, shortcut } = this.settings.app.quickEntry
-    return { ...look, theme, ...this.goingOn(), next: s ? { ...soon, name: s.name } : null, shortcut: enabled && !this.quickEntryTaken ? shortcut : null }
+    return { ...look, ...this.goingOn(), next: s ? { ...soon, name: s.name } : null, shortcut: enabled && !this.quickEntryTaken ? shortcut : null }
   }
 
   /** Starts a chat in a project from the quick entry box and shows it. Resolves to why it couldn't, or null once it runs. */

@@ -527,7 +527,7 @@ export const TABS: TabDef[] = [
         label: 'settings.section.about.version',
         description: 'settings.section.about.version.desc',
         page: VersionPage,
-        rows: [['settings.data.version', 'settings.kw.version'], ['settings.data.autoUpdate', 'settings.kw.autoUpdate'], ['settings.data.sourceCode', 'settings.kw.source']],
+        rows: [['settings.data.version', 'settings.kw.version'], ['settings.data.autoUpdate', 'settings.kw.autoUpdate'], ['settings.data.sourceCode', 'settings.kw.source'], ['themes.credits']],
       },
       {
         id: 'extras',

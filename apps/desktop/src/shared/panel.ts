@@ -1,4 +1,5 @@
 import type { TaskItem } from '@harness/core/tasks'
+import type { Dress } from './themes'
 
 /** The panel's card, without the room for its shadow. */
 export const PANEL_WIDTH = 304
@@ -6,6 +7,8 @@ export const PANEL_WIDTH = 304
 /** What the panel at the menu bar icon needs to know, and all it can do. */
 export interface PanelState {
   theme: 'dark' | 'light' | 'oled' | 'contrast'
+  /** The color theme over it, if one is on. */
+  dress: Dress | null
   language: string
   systemLanguages: string[]
   platform: string

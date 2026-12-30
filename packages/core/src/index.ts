@@ -87,6 +87,7 @@ export { AppleNotes, NotesHub, NotionPages, ObsidianVault, notionBlockText, noti
 export * from './automations/runs.js'
 export * from './automations/plan.js'
 export * from './automations/tools.js'
+export * from './themes/index.js'
 export { checkpointChanges, MAX_DIFF_BYTES, type FileChange } from './sessions/changes.js'
 export { listDir, readPreview, rootFor, TREE_SKIP, MAX_DIR_ENTRIES, MAX_PREVIEW_BYTES, type DirEntry, type DirListing, type FilePreview } from './host/files.js'
 export { PLUGIN_CATALOG, PLUGIN_REPO, pluginFileUrl, pluginTreeUrl, type CatalogPlugin, type PluginDetect, type PluginFile, type PluginIncludes } from './plugins/catalog.js'

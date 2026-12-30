@@ -31,7 +31,7 @@ describe('readLiveSettings', () => {
     const s = sample()
     readLiveSettings(s).appearance.theme = 'oled'
     readLiveSettings(s).app.notify.failed = false
-    expect(s.appearance.theme).toBe('system')
+    expect(s.appearance.theme).toBe('azerbaijan')
     expect(s.app.notify.failed).toBe(true)
   })
 

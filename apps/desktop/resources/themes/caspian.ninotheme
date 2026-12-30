@@ -1,0 +1,22 @@
+{
+ "format": "nino-theme",
+ "version": 1,
+ "name": "Caspian",
+ "by": "Nino",
+ "dark": {
+  "colors": {
+   "background": "#0d1b2e",
+   "rail": "#081322",
+   "panel": "#13253d",
+   "raised": "#1c3250",
+   "line": "#24405f",
+   "outline": "#6a88a8",
+   "text": "#e8f1fa",
+   "quiet": "#9db4cc",
+   "accent": "#8cc4ee",
+   "onAccent": "#0a1a2c",
+   "danger": "#ff968d",
+   "added": "#7fd6a0"
+  }
+ }
+}

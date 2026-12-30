@@ -52,7 +52,10 @@ export function importSettings(raw: unknown, current: Settings): ImportResult {
   // Any JSON object parses (every section has defaults), so a stray file would quietly reset everything.
   const known = Object.keys(SettingsSchema.shape)
   if (!Object.keys(raw).some((k) => known.includes(k))) return { ok: false, errors: ['The file has none of the settings sections, so it is probably not a settings file.'] }
-  const res = SettingsSchema.safeParse(migrateSettings(raw))
+  // Bringing an old file back is asking for what was in it, its theme too.
+  const look = (raw as { appearance?: object }).appearance
+  const file = look && typeof look === 'object' ? { ...raw, appearance: { ...look, colorThemes: true } } : raw
+  const res = SettingsSchema.safeParse(migrateSettings(file))
   if (!res.success) {
     const errors = res.error.issues.slice(0, 8).map((i) => `${i.path.join('.') || 'settings'}: ${i.message}`)
     if (res.error.issues.length > 8) errors.push(`…and ${res.error.issues.length - 8} more.`)

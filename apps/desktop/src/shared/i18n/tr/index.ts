@@ -8,5 +8,6 @@ import main from './main'
 import automations from './automations'
 import media from './media'
 import skills from './skills'
+import themes from './themes'
 
-export default { ...common, ...chat, ...bots, ...shell, ...settingsA, ...settingsB, ...main, ...automations, ...media, ...skills }
+export default { ...common, ...chat, ...bots, ...shell, ...settingsA, ...settingsB, ...main, ...automations, ...media, ...skills, ...themes }

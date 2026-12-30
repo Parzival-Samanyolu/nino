@@ -145,7 +145,7 @@ Say it in any chat: "every morning at 8, check my mail", "remind me tomorrow at 
 <details>
 <summary><b>Settings</b></summary>
 
-Eight groups with a search box: Models, Agent, Permissions, Tools, Automations, Usage, Appearance and System. Themes are Light, Dark, Black (for OLED screens) and High contrast, or match the computer. One switch in Appearance turns every animation off; the system's reduced-motion setting does too. Settings can be exported and imported for your team.
+Eight groups with a search box: Models, Agent, Permissions, Tools, Automations, Usage, Appearance and System. The main theme is Azerbaijan, light or dark like your computer. Carpet, Yanar Dağ, Old City, Sheki, Göygöl, Paper, Caspian and Pomegranate are there too, and Light, Dark, Black (for OLED screens) and High contrast in black and white. Or tell Nino to make you one, and share it as a file; see [Themes](docs/themes.md). One switch in Appearance turns every animation off; the system's reduced-motion setting does too. Settings can be exported and imported for your team.
 </details>
 
 ## Quick start (from source)
@@ -268,8 +268,8 @@ After that, in proposed priority order:
 
 ## Credits
 
-Nino is drawn in code; see [docs/brand](docs/brand/README.md). Provider and model logos are from [LobeHub icons](https://github.com/lobehub/lobe-icons) (MIT).
+Nino is drawn in code; see [docs/brand](docs/brand/README.md). Provider and model logos are from [LobeHub icons](https://github.com/lobehub/lobe-icons) (MIT). The scenes of four themes are drawn from photos by Frokor, Interfase, Petar Milošević and GulyaH on Wikimedia Commons, shared under CC BY-SA; see [Themes](docs/themes.md#pictures).
 
 ## License
 
-MIT
+MIT, except the four theme scenes named above (CC BY-SA)
