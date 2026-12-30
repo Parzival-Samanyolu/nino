@@ -18,7 +18,7 @@ The download buttons take the newest version, alphas too, from GitHub's list of 
 ## What is real and what isn't
 
 - The chat window is rebuilt from the app's own code, sizes and words, so it can play and speak four languages. It is not a recording.
-- The Tasks picture is a screenshot of 0.0.6-alpha, with sample chats, in English and made black and white.
+- The Tasks picture and the live preview are screenshots of 0.0.8-alpha, in English, with sample chats, a sample site and a stand-in for the model. The Tasks one is made black and white.
 - The theme pictures in `src/img/themes/` are screenshots of 0.0.8-alpha, in English, for wide and narrow screens. In the one where a theme is made, a stand-in for the model answered, so the page calls it a sample chat.
 - The media pictures are samples drawn in code, not made by Nino.
 - The example mail, times and jobs are samples from the app's test data.

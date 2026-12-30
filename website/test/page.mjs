@@ -46,6 +46,11 @@ await Promise.all([
     await p.waitForTimeout(4600); is('it stays on the one you press', await worn(), [['pomegranate.webp', true]])
     await p.click('#th0'); await p.evaluate(() => { document.documentElement.dataset.theme = 'dark' }); await p.waitForTimeout(400)
     is('Azerbaijan by night', await worn(), [['azerbaijan-dark.webp', true]])
+    const steps = () => p.evaluate(() => [...document.querySelectorAll('#job li')].map((l) => l.querySelector('img')?.alt ?? 'app'))
+    is('who does the job', await steps(), ['Nino', 'Ali', 'app', 'Nino'])
+    await p.click('#p-ali'); is('and the other way round', await steps(), ['Ali', 'Nino', 'app', 'Ali'])
+    await p.click('#l-az'); await p.waitForTimeout(500); is('the theme stays when the language changes', await worn(), [['azerbaijan-dark.webp', true]])
+    is('no name left out', await p.evaluate(() => /\{[nov]\}/.test(document.body.innerText)), false)
     is('four photos named', await p.evaluate(() => document.querySelectorAll('#photos a[href*="commons.wikimedia.org"]').length), 4)
   })(),
   (async () => {

@@ -32,7 +32,7 @@ const ua = navigator.userAgent
 const phone = /iPhone|iPad|Android/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)
 const here = phone ? null : /Windows/.test(ua) ? 'win' : /Mac/.test(ua) ? 'mac' : /Linux|X11/.test(ua) ? 'linux' : null
 let os = here || 'mac'
-const names = (s) => s.replaceAll('{n}', CAST[who].name).replaceAll('{v}', version)
+const names = (s) => s.replaceAll('{n}', CAST[who].name).replaceAll('{o}', CAST[who === 'nino' ? 'ali' : 'nino'].name).replaceAll('{v}', version)
 const t = (k) => { const v = k.split('.').reduce((o, p) => o[p], STRINGS[lang]); return typeof v === 'string' ? names(v) : v }
 
 // ---------- faces: the app's drawing and moods, painted on canvases while on screen ----------
@@ -142,16 +142,16 @@ function putOn(i) {
   worn = i
   for (const b of $$('#themes button')) b.setAttribute('aria-pressed', +b.dataset.i === i)
   const name = 'themes/' + THEMES[i] + (i === 0 && dark ? '-dark' : ''), alt = t('inApp').replace('{x}', t('names')[i])
-  let p = $$('picture', wear).find((x) => x.dataset.name === name)
+  let p = $$('picture', wear).find((x) => x.dataset.look === name)
   if (!p) {
     p = document.createElement('picture')
-    p.dataset.name = name
+    p.dataset.look = name
     p.innerHTML = `<source media="(max-width:700px)" srcset="${name}-phone.webp" width="1000" height="1146"><img src="${name}.webp" width="1920" height="1200" alt="">`
     wear.append(p)
   }
   $('img', p).alt = alt
   // It comes over the last one once it is there, so nothing flashes.
-  const show = () => { if (worn === i) for (const x of $$('picture', wear)) x.classList.toggle('on', x.dataset.name === name) }
+  const show = () => { if (worn === i) for (const x of $$('picture', wear)) x.classList.toggle('on', x.dataset.look === name) }
   $('img', p).decode().then(show, show)
 }
 $('#themes').onclick = (e) => { const b = e.target.closest('button'); if (b) { clearInterval(turns); turns = -1; putOn(+b.dataset.i) } }
@@ -179,6 +179,10 @@ function write() {
   for (const b of $$('.langs button')) b.setAttribute('aria-pressed', b.lang === lang)
   links()
   $('#says').innerHTML = t('says').map(([q, n, w], i) => `<li><q>${q}</q><div class="row">${icon(['mail', 'bell', 'clock'][i])}<span><b>${n}</b><small>${w}</small></span><button type="button" role="switch" id="sw${i}" aria-checked="${on[i]}" aria-label="${n}"></button></div></li>`).join('')
+  // Who does each step: the one you talk to, the other one, the app itself, and back.
+  const other = who === 'nino' ? 'ali' : 'nino', by = (k) => `<img src="${still(CAST[k].who)}" alt="${CAST[k].name}">`
+  $('#job').innerHTML = t('job').map((x, i) => `<li>${[by(who), by(other), `<i>${icon('tasks')}</i>`, by(who)][i]}<span>${names(x)}</span></li>`).join('')
+  $('#live').alt = t('liveAlt')
   $('#briefli').innerHTML = t('briefLi').map((x) => `<li>${x}</li>`).join('')
   $('#themes').innerHTML = t('names').map((n, i) => `<li><button type="button" id="th${i}" data-i="${i}" aria-pressed="${i === worn}">${n}</button></li>`).join('')
   if ($('picture', wear)) putOn(worn)
