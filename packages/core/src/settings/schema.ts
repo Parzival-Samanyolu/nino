@@ -1026,6 +1026,7 @@ export const SettingsSchema = z.object({
         .object({
           right: z.number().int().min(220).max(1200).default(360),
           bottom: z.number().int().min(120).max(1000).default(260),
+          preview: z.number().int().min(300).max(2000).default(560),
           rightOpen: z.boolean().default(false),
           bottomOpen: z.boolean().default(false),
         })

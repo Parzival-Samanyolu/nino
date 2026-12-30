@@ -17,6 +17,7 @@ import { TrayPanel } from './tray-panel'
 import type { PanelAct } from '../shared/panel'
 import { errText, log } from './logger'
 import { tidySoon } from './tidy'
+import { PagePicker } from './page-picker'
 import { sampleResources } from './resources'
 import { loadShellPath } from './shell-path'
 import { initUpdater, checkForUpdates, installUpdate, updatePending } from './updater'
@@ -383,6 +384,8 @@ function windowButtons() {
   return { x: major >= 26 || major === 16 ? 12 : 15, y: 19 }
 }
 
+const picker = new PagePicker(() => win)
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -399,8 +402,11 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: true,
+      // A page in the live preview that asks and asks can be told to stop.
+      safeDialogs: true,
     },
   })
+  picker.guard(win)
   win.once('ready-to-show', () => win?.show())
   win.on('show', () => controller.seen())
   win.once('closed', () => {
@@ -545,6 +551,13 @@ function registerIpc() {
   handle('agent.retry', () => c.retry())
   handle('agent.revert', (at, file) => c.revert(at, file))
   handle('agent.undo', (at?: number) => c.undo(at))
+  handle('preview.open', (on) => c.openPreview(!!on))
+  handle('preview.show', (what) => c.againPreview(what))
+  handle('preview.check', () => c.checkPreview())
+  handle('preview.reload', () => picker.reload(true))
+  handle('preview.pick', (where) => picker.pick(where))
+  handle('preview.stopPick', () => picker.stop())
+  handle('preview.ask', (text, pick) => c.askPreview(String(text), pick))
   handle('works.stop', (id) => c.endWork(String(id)))
   handle('works.read', (id) => c.readWork(String(id)))
   handle('works.undo', (id) => c.undoWork(String(id)))
@@ -789,7 +802,7 @@ app.whenReady().then(async () => {
   })
   if (applyImport(app.getPath('userData'))) log.info('app', 'Settings brought in from Xarı are in place')
   network.online = () => net.isOnline()
-  controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, shrink, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings(), online: () => net.isOnline(), watching })
+  controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, shrink, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings(), online: () => net.isOnline(), watching, reloadPreview: () => void picker.reload() })
   languageChanged()
   telemetry.event('app.start', { packaged: app.isPackaged })
   telemetry.start()
@@ -812,6 +825,7 @@ app.whenReady().then(async () => {
   })
   serveMedia()
   setPermissionHandlers()
+  PagePicker.allowFrames()
   await controller.restoreWorkspace()
   controller.startMcp()
   controller.startSchedules()

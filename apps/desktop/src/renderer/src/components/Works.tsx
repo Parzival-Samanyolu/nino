@@ -262,12 +262,19 @@ export function WorkFiles({ work, onState, onError }: { work: Work; onState: (s:
   const { t } = useT()
   const mine = useContext(WorkContext)?.app.works.find((w) => w.id === work.sessionId)
   const { ask, dialog } = useUndoWork(work.sessionId, onState, onError)
-  if (!work.files || !mine) return null
+  const page = useContext(WorkContext)?.app.preview
+  const shows = page?.work === work.sessionId && !page.open
+  if ((!work.files && !shows) || !mine) return null
   return (
     <>
       <div className={`revert-bar ${mine.undone ? 'undone' : ''}`}>
-        <span className="muted small">{mine.undone ? t('work.undone') : t('work.files', { count: work.files })}</span>
-        {!mine.undone && (
+        {shows && (
+          <button className="btn small preview-open" onClick={() => void api.preview.open(true).then(onState, onError)}>
+            <AppIcon name="eye" size={16} /> {t('preview.open')}
+          </button>
+        )}
+        {!!work.files && <span className="muted small">{mine.undone ? t('work.undone') : t('work.files', { count: work.files })}</span>}
+        {!!work.files && !mine.undone && (
           <button className="link small undo-turn" onClick={ask}>
             <span aria-hidden>↶ </span>
             {t('chat.undo.button')}
@@ -285,7 +292,7 @@ export function lookedOver(messages: ChatMessage[], running: boolean): Map<numbe
   const last = new Map<string, number>()
   messages.forEach((m, i) => m.role === 'user' && m.work && last.set(m.work.sessionId, i))
   messages.forEach((m, i) => {
-    if (m.role !== 'user' || !m.work?.quiet || !m.work.files || last.get(m.work.sessionId) !== i) return
+    if (m.role !== 'user' || !m.work?.quiet || last.get(m.work.sessionId) !== i) return
     const next = messages.findIndex((x, j) => j > i && x.role === 'user' && x.synthetic !== 'reminder' && !(x.work?.quiet) && !x.aside)
     if (next < 0 && running) return
     const end = next < 0 ? messages.length - 1 : next - 1
@@ -362,6 +369,11 @@ export function WorkCard({ work, fresh, chat, onState, onError }: { work: Work; 
         {(mine || chat) && (
           <button className="link small" aria-expanded={steps} onClick={() => setSteps(!steps)}>
             {t('work.steps')}
+          </button>
+        )}
+        {ctx?.app.preview?.work === work.sessionId && !ctx.app.preview.open && (
+          <button className="link small" onClick={() => void api.preview.open(true).then(onState, onError)}>
+            {t('preview.open')}
           </button>
         )}
         {!!work.files && <span className="muted small">{t('work.files', { count: work.files })}</span>}

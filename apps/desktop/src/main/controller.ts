@@ -83,6 +83,9 @@ import {
   MAX_PICKED,
   PAIR,
   partnerOf,
+  previewTool,
+  type Job,
+  type PreviewWhat,
   workTools,
   type WorkHost,
   type Aside,
@@ -224,7 +227,7 @@ import {
   computeStats,
 } from '@harness/core'
 import { fetchSynapseAccount, SYNAPSE_PROVIDER_ID, type SynapseAccount } from '@harness/core/synapse'
-import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView, WorkSteps, WorkView } from '../shared/ipc'
+import type { AccountView, AppState, AttachmentInput, BotAvatarRequest, BotRow, LobbyRow, ProgramInfo, ProjectView, EndpointProbe, EndpointProbeInput, ExtensionsInfo, MemoryInfo, PluginInfo, ProviderTestResult, SessionView, UiEvent, UndoResult, SpeechAudio, VoiceDownload, VoiceState, UsageStatsView, PreviewPick, WorkSteps, WorkView } from '../shared/ipc'
 import { LocalModels } from './local-models'
 import type { PanelState } from '../shared/panel'
 import type { QuickState } from '../shared/quick'
@@ -240,6 +243,7 @@ import { Terminals } from './terminals'
 import { isMediaFile, MediaStudio } from './media'
 import { MediaAccounts } from './media-accounts'
 import type { MessageKey } from '../shared/i18n/catalog'
+import { LivePreviews, pickText } from './live-preview'
 import { Previews, type Shrink } from './previews'
 
 const MAX_ATTACHMENTS = 10
@@ -387,6 +391,13 @@ export class AppController {
   private readonly startedAt = Date.now()
   private readonly chatsSentIn = new Set<string>()
   readonly paths: AppState['paths']
+  /** Pages that run beside the chats while they are worked on. */
+  readonly livePreviews = new LivePreviews({
+    start: (from, command, signal) => this.startServer(from, command, signal),
+    busy: (id) => this.atWork(id),
+    onChange: () => this.pushState(),
+    onReload: (chat) => chat === this.activeId && this.opts.reloadPreview?.(),
+  })
   readonly previews = new Previews((data) => this.opts.shrink?.(data) ?? null)
 
   constructor(
@@ -409,6 +420,8 @@ export class AppController {
       online?: () => boolean
       /** Whether the user can see the chat: the window shows, or for the main chat the quick entry box does. */
       watching?: (sessionId: string) => boolean
+      /** What the live preview on screen shows has changed. */
+      reloadPreview?: () => void
     } = {},
   ) {
     this.paths = {
@@ -1192,7 +1205,7 @@ export class AppController {
   /** `base` plus the tools for the app's settings and automations when `session` is a chat that may have them. */
   private withSettingsTools(session: SessionMeta, base: Tool[], schedule = false): Tool[] {
     if (schedule || !this.isLocalPrimaryChat(session)) return base
-    const own = [...settingsTools(this.settingsHost(session.id)), ...(isWork(session) ? (session.work ? jobTools(this.jobHost(session)) : []) : [...automationTools(this.automationHost(session.id)), ...(session.main ? homeTools(this.homeHost(session.id)) : workTools(this.workHost(session.id)))])]
+    const own = [...settingsTools(this.settingsHost(session.id)), previewTool({ show: (what, signal) => this.showPreview(session, what, signal) }), ...(isWork(session) ? (session.work ? jobTools(this.jobHost(session)) : []) : [...automationTools(this.automationHost(session.id)), ...(session.main ? homeTools(this.homeHost(session.id)) : workTools(this.workHost(session.id)))])]
     return [...base.filter((t) => !own.some((o) => o.name === t.name)), ...own]
   }
 
@@ -1364,6 +1377,7 @@ export class AppController {
     this.cancelPending()
     for (const c of this.checking.values()) c.stop.abort(new Error('The app closes.'))
     this.terminals.dispose()
+    this.livePreviews.dispose()
     if (this.offlineTimer) clearInterval(this.offlineTimer)
     if (this.priceTimer) clearInterval(this.priceTimer)
     for (const t of this.talks()) t.stop()
@@ -2425,6 +2439,8 @@ export class AppController {
     } catch {
       /* logging never breaks a chat */
     }
+    // What it changed shows in the live preview.
+    if (event.type === 'tool_end' && (event.result.display?.kind === 'diff' || event.name === 'bash')) this.livePreviews.touched(sessionId)
     // A saved skill shows up in Settings and in the folder's other chats.
     if (event.type === 'tool_end' && event.name === SAVE_SKILL_TOOL && !event.result.isError) void this.reloadExtensions().then(() => this.pushState())
     // Share info gets the tool's kind only: MCP and extension tool names can carry the user's own names.
@@ -2606,6 +2622,7 @@ export class AppController {
     this.lobbies.delete(id)
     const r = this.agents.get(id)
     this.removed.add(id)
+    this.livePreviews.forget(id)
     this.cancelPending(id)
     this.dropExternal(id)
     r?.agent.dispose()
@@ -3048,7 +3065,8 @@ export class AppController {
     const files: FileAttachment[] = []
     const images: ImageAttachment[] = []
     for (const a of attachments) {
-      if (a.data && a.mediaType) images.push(imageFromData(a.name, a.mediaType, a.data))
+      if (a.text !== undefined) files.push({ name: a.name, text: a.text })
+      else if (a.data && a.mediaType) images.push(imageFromData(a.name, a.mediaType, a.data))
       else if (a.path) {
         const loaded = loadAttachment(a.path)
         if (loaded.kind === 'image') images.push(loaded.image)
@@ -3291,6 +3309,55 @@ export class AppController {
     else void this.runOn(talk, text).catch((e: Error) => this.reportTo.delete(id) && void this.afterWork(id, chat, 'error', e.message))
   }
 
+  // ---------- the live preview ----------
+
+  /** A chat, or one of its jobs, shows a page. A job's waits behind a button: the window never changes by itself. */
+  private showPreview(meta: SessionMeta, what: PreviewWhat, signal: AbortSignal) {
+    const chat = meta.work?.chat ?? meta.id
+    return this.livePreviews.show({ chat, from: meta.id, cwd: meta.cwd, what, open: chat === meta.id }, signal)
+  }
+
+  /** Starts what serves a page, by the rules that commands of that chat go by. */
+  private async startServer(from: string, command: string, signal: AbortSignal): Promise<Job> {
+    await this.openQuietly(from)
+    const { agent } = this.runningOf(from)!
+    const { content, isError } = await agent.lend(`preview-${Date.now()}`, 'bash', { command, run_in_background: true }, signal)
+    const id = /\b(job\d+)\b/.exec(content)?.[1]
+    const job = isError || !id ? undefined : agent.jobs.release(id)
+    if (!job) throw new Error(content)
+    return job
+  }
+
+  async openPreview(on: boolean): Promise<AppState> {
+    if (this.activeId) await this.livePreviews.setOpen(this.activeId, on)
+    return this.state()
+  }
+
+  /** From the card of a page that this chat showed. */
+  async againPreview(what: PreviewWhat): Promise<AppState> {
+    const meta = this.shown?.meta
+    if (meta) await this.livePreviews.show({ chat: meta.id, from: meta.id, cwd: meta.cwd, what, open: true }, new AbortController().signal)
+    return this.state()
+  }
+
+  async checkPreview(): Promise<AppState> {
+    if (this.activeId) await this.livePreviews.check(this.activeId)
+    return this.state()
+  }
+
+  /** What should change about a part of the page, as your next message in its chat. */
+  async askPreview(text: string, pick: PreviewPick): Promise<void> {
+    const view = this.livePreviews.view(this.activeId)
+    if (!view || !text.trim()) return
+    const work = view.work ? this.index?.get(view.work) : undefined
+    const by = work && { name: PAIR[partnerOf(this.face)].name, title: work.title, id: work.id }
+    const label = pick.label.replace(/\s+/g, ' ').slice(0, 60) || view.title
+    await this.sendMessage(text.trim(), [
+      { name: label, text: pickText(pick, by) },
+      ...(pick.picture ? [{ name: `${label}.png`, mediaType: 'image/png', data: pick.picture }] : []),
+    ])
+  }
+
   /** Stops one job. The chat it belongs to goes on. */
   private stopWork(id: string): boolean {
     const talk = this.talkOf(id)
@@ -3477,6 +3544,8 @@ export class AppController {
     } catch (e) {
       log.warn('agent', `A report did not reach its chat: ${(e as Error).message}`)
     } finally {
+      // What it left running goes too; the page it shows is looked after by the preview.
+      if (this.index?.get(id)?.work) this.runningOf(id)?.agent.jobs.killAll()
       // A plan's program is only kept open for work.
       this.pruneExternals()
     }
@@ -4133,6 +4202,7 @@ export class AppController {
       sandbox: sandboxSupport(),
       running: (this.talkOf(this.activeId) ?? this.lobby)?.running ?? false,
       works: this.works(),
+      preview: this.livePreviews.view(this.activeId),
       runningSessions: [...this.talks().filter((t) => t.running).map((t) => t.session.meta.id), ...[...this.checking.keys()].filter((id) => !this.talkOf(id)?.running), ...[...this.lobbies.entries()].filter(([, l]) => l.running).map(([id]) => id)],
       external: this.external?.view() ?? null,
       quickEntryTaken: this.quickEntryTaken,

@@ -23,6 +23,7 @@ import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello } from './Home'
+import { PreviewTile } from './PreviewPanel'
 import { lookedOver, WorkCard, WorkFiles, WorkMessage, WorkTile } from './Works'
 import { restAt } from '../lib/chat-rest'
 import { drawnFrom, PAGE, windowStart } from '../lib/chat-window'
@@ -920,6 +921,7 @@ const ToolCard = memo(function ToolCard(props: {
   if (call.name in MEDIA_TOOL_KIND && pending && !approval) return <MakingInline kind={MEDIA_TOOL_KIND[call.name]} text={subject} note={live?.progress} />
   if (display?.kind === 'automation' && result) return <AutomationCard id={display.id} name={display.name} change={display.change} />
   if (display?.kind === 'work' && result) return <WorkTile id={display.id} title={display.title} />
+  if (display?.kind === 'preview' && result) return <PreviewTile what={display} />
   if (call.name === 'learn_skill') return <LearnLine skill={String(input.skill ?? '')} state={state} approval={approval} who={props.who} />
   if (call.name === 'ask_user') return <AskUserCard input={input} result={result} question={question} />
 

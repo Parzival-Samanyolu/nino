@@ -44,6 +44,7 @@ export { LENT_TOOLS, ToolLender, type LentTools } from './acp/tools.js'
 export { quietUntil, type QuietHours } from './quiet.js'
 export { ChatArchive } from './home/archive.js'
 export { HOME_TOOLS, homeTools, jobTools, WORK_TOOLS, workTools, type HomeHost, type HomeProject, type WorkHost } from './home/tools.js'
+export { localUrl, PREVIEW_TOOL, previewTool, printedUrl, type PreviewHost, type PreviewWhat } from './home/preview.js'
 export { afterFailure, checkMessage, goOnMessage, homePrompt, jobChanges, jobPrompt, lookOverMessage, MAX_PICKED, MAX_SENT, MAX_WENT, pickUpMessage, reviewText, told, workMessage, workPrompt, type JobChange } from './home/job.js'
 export { PAIR, partnerOf, type FaceId } from './context/prompt/sections.js'
 export { briefContext, DONE_DAYS, DONE_MAX, taskBoard, type TaskBoard, type TaskItem, type TaskSources, type TaskState } from './sessions/tasks.js'
@@ -57,6 +58,7 @@ export { LocalApi, LocalApiError, localApiDescriptorPath, localApiEndpoint, scru
 export { gatherEnvironment, type PromptEnvironment } from './context/system-prompt.js'
 export { destructiveReason, outsideWriteReason } from './permissions/destructive.js'
 export { findFiles } from './tools/fs-walk.js'
+export { JobRegistry, type Job } from './tools/jobs.js'
 export { transcribe, buildTranscriptionRequest, audioFileName, canTranscribe, TRANSCRIPTION_SUGGESTIONS, type TranscriptionRequest } from './voice/transcribe.js'
 export {
   WHISPER_BINARIES,
