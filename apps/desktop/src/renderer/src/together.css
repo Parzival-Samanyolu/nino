@@ -185,3 +185,16 @@ body.resizing iframe {
   gap: 6px;
   margin-top: 8px;
 }
+/* With a sidebar there's no room for both in a small window: the page covers the chat until it's closed. */
+@media (max-width: 1080px) {
+  .main:not(.home-chat) ~ .side-preview {
+    grid-column: 2 / -1;
+    z-index: 4;
+    width: auto !important;
+    max-width: none;
+    border-left: none;
+  }
+  .main:not(.home-chat) ~ .side-preview > .resizer {
+    display: none;
+  }
+}
