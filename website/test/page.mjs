@@ -19,9 +19,9 @@ const visit = async (releases, opts = {}) => {
 }
 const top = (p) => p.evaluate(() => [document.querySelector('#dl').href, document.querySelector('.hello [data-t=alpha]').textContent])
 await Promise.all([
-  (async () => is('newest version', await top(await visit([rel('v0.0.9-alpha', ['.dmg']), rel('v0.1.0-alpha', three, true), rel('v0.0.8-alpha', three), rel('v0.0.7-alpha', three)])), [at + 'v0.0.8-alpha/Nino-x.dmg', 'Alpha 0.0.8']))(),
-  (async () => is('GitHub out of reach', await top(await visit(null)), [at + 'v0.0.7-alpha/Nino-0.0.7-alpha-mac-universal.dmg', 'Alpha 0.0.7']))(),
-  (async () => is('a link from somewhere else is ignored', await top(await visit([{ tag_name: 'v9.9.9', assets: three.map((e) => ({ name: 'x' + e, size: 1, browser_download_url: 'https://example.com/x' + e })) }])), [at + 'v0.0.7-alpha/Nino-0.0.7-alpha-mac-universal.dmg', 'Alpha 0.0.7']))(),
+  (async () => is('newest version', await top(await visit([rel('v0.1.0-alpha', ['.dmg']), rel('v0.2.0-alpha', three, true), rel('v0.0.9-alpha', three), rel('v0.0.8-alpha', three)])), [at + 'v0.0.9-alpha/Nino-x.dmg', 'Alpha 0.0.9']))(),
+  (async () => is('GitHub out of reach', await top(await visit(null)), [at + 'v0.0.8-alpha/Nino-0.0.8-alpha-mac-universal.dmg', 'Alpha 0.0.8']))(),
+  (async () => is('a link from somewhere else is ignored', await top(await visit([{ tag_name: 'v9.9.9', assets: three.map((e) => ({ name: 'x' + e, size: 1, browser_download_url: 'https://example.com/x' + e })) }])), [at + 'v0.0.8-alpha/Nino-0.0.8-alpha-mac-universal.dmg', 'Alpha 0.0.8']))(),
   (async () => {
     const p = await visit(null)
     await p.evaluate(() => document.querySelector('#strip').scrollIntoView({ block: 'center', behavior: 'instant' }))
