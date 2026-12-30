@@ -2667,7 +2667,7 @@ export class AppController {
 
   /** Programs of idle chats off screen end; their chats open again where they were. */
   private pruneExternals() {
-    for (const [id, x] of this.externals) if (id !== this.activeId && !this.atWork(id) && !this.awaiting(id)) this.dropExternal(id, true)
+    for (const [id, x] of this.externals) if (id !== this.activeId && !this.atWork(id) && !x.chat.engaged && !this.toLookOver.get(id)?.length && !this.awaiting(id)) this.dropExternal(id, true)
   }
 
   private dropExternal(id: string, host = true) {
@@ -3500,7 +3500,7 @@ export class AppController {
       delete meta.owes
       if (message.role === 'user' && message.work) return this.addTo(chat, told(message))
     }
-    void talk.wake(message).then((reason) => reason === null && talk instanceof AcpChat && failed(), failed)
+    void talk.wake(message).then((reason) => (reason === null && talk instanceof AcpChat ? failed() : undefined), failed)
     return true
   }
 

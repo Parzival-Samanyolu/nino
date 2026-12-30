@@ -198,6 +198,11 @@ export class AcpChat {
     return this.busy
   }
 
+  /** It works, or its program is starting so that it can: not the moment to end the program. */
+  get engaged(): boolean {
+    return this.busy || !!this.starting
+  }
+
   view(): AcpView {
     return { program: this.o.program.id, state: this.state, ...(this.error && { error: this.error }), signIns: this.signIns, options: this.options, canSignOut: this.canSignOut }
   }

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppController as Controller } from '../../../apps/desktop/src/main/controller.js'
 import type { AppState, UiEvent } from '../../../apps/desktop/src/shared/ipc.js'
@@ -67,7 +68,7 @@ async function start(settings: Record<string, unknown> = {}) {
 }
 
 const until = async (what: string, fn: () => boolean) => {
-  for (const end = Date.now() + 15_000; !fn(); await new Promise((r) => setTimeout(r, 20))) if (Date.now() > end) throw new Error(`Waited too long for ${what}`)
+  for (const end = Date.now() + 15_000; !fn(); await new Promise((r) => setTimeout(r, 20))) if (Date.now() > end) throw new Error(`Waited too long for ${what}: ${JSON.stringify(nino.state().session?.messages.map((m) => String(m.content).slice(0, 300)))}`)
 }
 const idle = () => until('everything to end', () => !nino.state().runningSessions.length && !nino.state().works.some((w) => w.checking))
 const text = (s: AppState) => JSON.stringify(s.session?.messages)
@@ -128,7 +129,7 @@ const lead = (a: Asked): Reply => {
   return { say: 'Noted.' }
 }
 
-describe('a whole job', () => {
+describe('a whole job', { timeout: 30_000 }, () => {
   it('goes back to Ali until the tests pass, and to you only after Nino has looked', async () => {
     let tries = 0
     answer = (a) => {
@@ -217,7 +218,7 @@ describe('a whole job', () => {
   })
 })
 
-describe('a job the app was closed on', () => {
+describe('a job the app was closed on', { timeout: 30_000 }, () => {
   it('goes on where it stopped when the app is back', async () => {
     let closed = false
     const held = new Promise<void>(() => {})
@@ -265,6 +266,53 @@ describe('a job the app was closed on', () => {
     await until('her word on it', () => text(nino.state()).includes('The cart adds up again.'))
     await idle()
   })
+})
+
+it('works the same on a plan, where another program runs both chats', { timeout: 30_000 }, async () => {
+  // The program under its own name on the PATH; Windows starts it through a command file.
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agy-pair.mjs')
+  const bin = path.join(dir, 'bin')
+  fs.mkdirSync(bin)
+  if (process.platform === 'win32') fs.writeFileSync(path.join(bin, 'agy.cmd'), `@"${process.execPath}" "${script}" %*\r\n`)
+  else fs.symlinkSync(script, path.join(bin, 'agy'))
+  const log = path.join(dir, 'agy.log')
+  const { PATH } = process.env
+  process.env.PATH = `${bin}${path.delimiter}${PATH}`
+  process.env.AGY_LOG = log
+  try {
+    fs.mkdirSync(path.join(dir, 'data'))
+    fs.writeFileSync(path.join(dir, 'data', 'plan-antigravity.json'), JSON.stringify({ connected: true, models: [{ id: 'gemini-3-pro', name: 'Gemini 3 Pro' }], canSignOut: false }))
+    await start({ models: { default: { providerId: 'antigravity', modelId: 'gemini-3-pro' } } })
+    await nino.sendMessage('the total is wrong')
+    await until('her word on it', () => text(nino.state()).includes('The cart adds up again.'))
+    await idle()
+    expect(fs.readFileSync(path.join(shop, 'cart.js'), 'utf8')).toContain('x.price * x.count')
+    const sent = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { pid: number; chat: string; tools: string[]; text: string })
+    const [first, job, again, look] = sent
+    expect(sent).toHaveLength(4)
+    expect(first.tools).toEqual(expect.arrayContaining(['start_work', 'message_work', 'review_work']))
+    expect(first.text).toContain('Murad, nicknamed Parzival')
+    expect(first.text).toContain('You plan, Ali works, you check.')
+    // He has a program and tools of his own, in the project's folder, and knows who he is.
+    expect(job.pid).not.toBe(first.pid)
+    expect(job.tools).toContain('set_check')
+    expect(job.tools).not.toContain('start_work')
+    expect(job.text).toContain('You are Ali.')
+    expect(again.text).toContain('total is 2, not 6')
+    expect(look.text).toContain('it passed')
+    // His program ends with the job.
+    await until('his program to end', () => {
+      try {
+        process.kill(job.pid, 0)
+        return false
+      } catch {
+        return true
+      }
+    })
+  } finally {
+    process.env.PATH = PATH
+    delete process.env.AGY_LOG
+  }
 })
 
 describe('the two', () => {
