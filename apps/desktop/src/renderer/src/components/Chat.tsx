@@ -23,7 +23,7 @@ import { Notices } from './Notices'
 import { ProgramCard } from './Programs'
 import type { MessageKey } from '../../../shared/i18n/catalog'
 import { BriefMark, BriefOffer, ChatDrafts, Earlier, HomeHello } from './Home'
-import { WorkCard, WorkMessage, WorkTile } from './Works'
+import { lookedOver, WorkCard, WorkFiles, WorkMessage, WorkTile } from './Works'
 import { restAt } from '../lib/chat-rest'
 import { drawnFrom, PAGE, windowStart } from '../lib/chat-window'
 import { isQuiet } from '../lib/quiet-tools'
@@ -260,13 +260,14 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
   const startsReply = (i: number) => {
     for (let j = i - 1; j >= 0; j--) {
       const p = session.messages[j]
-      if (p.role === 'user' && p.synthetic === 'reminder') continue
+      if (p.role === 'user' && (p.synthetic === 'reminder' || p.synthetic === 'check' || (home && p.work?.quiet))) continue
       return p.role === 'user'
     }
     return !bot?.greeting?.trim()
   }
+  const jobsDone = useMemo(() => (home ? lookedOver(session.messages, app.running) : null), [home, session.messages, app.running])
   const acts = useMemo(() => ({ app, onState, onError }), [app, onState, onError])
-  const lastVisible = session.messages.findLast((m) => !(m.role === 'user' && m.synthetic === 'reminder'))
+  const lastVisible = session.messages.findLast((m) => !(m.role === 'user' && (m.synthetic === 'reminder' || (home && m.work?.quiet))))
 
   return (
     <AutomationActs.Provider value={acts}>
@@ -312,7 +313,9 @@ function OneChat({ app, live, onDismiss, onSettings, approval, question, onRetry
         {session.messages.map((m, i) => {
           if (i < first) return null
           const end = turns.endsAt.get(i)
-          const bar = end && settled(end.at) && <UndoBar key={`r${end.at}`} turn={end} cwd={session.meta.cwd} running={app.running} onUndo={onUndo} />
+          const undo = end && settled(end.at) && <UndoBar key={`r${end.at}`} turn={end} cwd={session.meta.cwd} running={app.running} onUndo={onUndo} />
+          const works = jobsDone?.get(i)?.map((w) => <WorkFiles key={`w${w.sessionId}`} work={w} onState={onState} onError={onError} />)
+          const bar = works ? [works, undo] : undo
           if (m.role === 'user' && m.synthetic === 'work' && m.work) {
             const { work } = m
             if (home) return <WorkMessage key={i} work={work} fresh={i >= oldCount} onState={onState} onError={onError} />
@@ -531,7 +534,7 @@ const UserBubble = memo(function UserBubble({
   const [undo, setUndo] = useState(true)
   const text = message.content
   // Reminders are notes for the model (mode switches, files changed on disk), not part of the chat.
-  if (message.synthetic === 'reminder') return null
+  if (message.synthetic === 'reminder' || message.synthetic === 'check') return null
   const summary = text.startsWith('[Summary of the earlier conversation]')
   if (summary) return <div className="user summary"><details><summary>{t('chat.user.summary')}</summary><Markdown text={text} /></details></div>
   if (message.synthetic === 'review')

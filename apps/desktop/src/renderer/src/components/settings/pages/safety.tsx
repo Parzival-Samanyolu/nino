@@ -31,7 +31,12 @@ export function SafetyPage({ app, save, onState, onError }: PageProps) {
         <Row label={t('settings.safety.sandbox')} search="Sandbox shell commands" hint={app.sandbox.ok ? t('settings.safety.sandboxHint') : t('settings.safety.sandboxUnavailable', { reason: app.sandbox.reason ?? '' })}>
           <Toggle label={t('settings.safety.sandbox')} value={sb.enabled} onChange={(v) => save((s) => ((s.tools.sandbox.enabled = v), s))} />
         </Row>
-        {sb.enabled && (
+        {!sb.enabled && app.sandbox.ok && (
+          <Row label={t('settings.safety.jobSandbox')} search="Keep background jobs in their project folder" hint={t('settings.safety.jobSandboxHint')}>
+            <Toggle label={t('settings.safety.jobSandbox')} value={sb.jobs} onChange={(v) => save((s) => ((s.tools.sandbox.jobs = v), s))} />
+          </Row>
+        )}
+        {(sb.enabled || (sb.jobs && app.sandbox.ok)) && (
           <Row label={t('settings.safety.sandboxWritable')} search="Extra writable folders" hint={t('settings.safety.sandboxWritableHint')} wide>
             <ListField label={t('settings.safety.sandboxWritable')} value={sb.writable} placeholder="~/.config/my-tool" onChange={(v) => save((s) => ((s.tools.sandbox.writable = v), s))} />
           </Row>

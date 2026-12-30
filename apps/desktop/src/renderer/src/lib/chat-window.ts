@@ -4,7 +4,7 @@ import type { ChatMessage } from '../../../shared/ipc'
 export const PAGE = 24
 
 /** Whether a message shows anything of its own (tool results show inside the card of their call). */
-const drawn = (m: ChatMessage) => (m.role === 'user' && m.synthetic !== 'reminder') || (m.role === 'assistant' && !!(m.content?.trim() || m.toolCalls?.length || m.reasoning))
+const drawn = (m: ChatMessage) => (m.role === 'user' && m.synthetic !== 'reminder' && m.synthetic !== 'check' && !m.work?.quiet) || (m.role === 'assistant' && !!(m.content?.trim() || m.toolCalls?.length || m.reasoning))
 
 /**
  * The first message to draw so that `count` of those before `end` show. It goes on back to what you
