@@ -16,6 +16,8 @@ const letOut = { name: 'let-out', setup: (b) => {
 } }
 const faces = (await build({ entryPoints: [src('faces.ts')], bundle: true, write: false, format: 'iife', globalName: 'NinoFaces', target: 'es2020', plugins: [letOut] })).outputFiles[0].text
 const fonts = [500, 700, 900].map((w) => `@font-face{font-family:'Alegreya Sans';font-weight:${w};font-display:swap;src:url(${data(`fonts/alegreya-sans-${w}.woff2`, 'font/woff2')}) format('woff2')}`).join('\n')
+  // The š of a photographer's name, which the others were cut without.
+  + `\n@font-face{font-family:'Alegreya Sans';font-weight:500;font-display:swap;unicode-range:U+161;src:url(${data('fonts/alegreya-sans-500-s.woff2', 'font/woff2')}) format('woff2')}`
 const LOGOS = ['anthropic', 'cerebras', 'google', 'groq', 'lmstudio', 'mistral', 'nvidia', 'ollama', 'openai', 'openrouter', 'xai', 'zai']
 const logos = Object.fromEntries(LOGOS.map((n) => {
   const svg = fs.readFileSync(path.join(app, 'assets/providers', n + '.svg'), 'utf8').trim()
@@ -35,6 +37,8 @@ if (fs.existsSync(src('clips'))) for (const f of fs.readdirSync(src('clips')).fi
   for (const x of has ? [f, poster] : [f]) fs.copyFileSync(src('clips/' + x), path.join(out, 'clips', x))
   clips[n] = { src: 'clips/' + f, poster: has ? 'clips/' + poster : '' }
 }
+// So are the pictures of the themes: together they are too heavy for the page itself, and each loads when it is wanted.
+fs.cpSync(src('img/themes'), path.join(out, 'themes'), { recursive: true })
 // Only on the web: the address, the icon and the picture that a shared link shows.
 const at = process.env.SITE_URL
 const site = at ? `<link rel="canonical" href="${at}"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="apple-touch-icon" href="icon.png"><meta property="og:type" content="website"><meta property="og:url" content="${at}"><meta property="og:title" content="Nino"><meta property="og:description" content="An open source AI app for Mac, Windows and Linux."><meta property="og:image" content="${at}social.png"><meta name="twitter:card" content="summary_large_image">` : ''

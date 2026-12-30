@@ -157,6 +157,22 @@ h1{font-size:clamp(56px,7.6vw,118px);margin-bottom:.24em}
 .two [aria-pressed=true] canvas{scale:1}
 .two button:hover:not([aria-pressed=true]) canvas{scale:.9}
 
+/* ---- themes: the only colors on the page are the app's own ---- */
+.looks .head{padding-inline:0}
+#themes{display:flex;flex-wrap:wrap;gap:0 .5em;margin:clamp(28px,3.6vw,50px) 0 clamp(26px,3vw,42px);font-weight:900;font-size:clamp(29px,3.9vw,58px);line-height:1.1;letter-spacing:-.01em}
+#themes button{min-height:48px;color:var(--soft);transition:color .2s}
+#themes button:hover{color:var(--ink)}
+#themes button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-thickness:.08em;text-underline-offset:.16em}
+.looks figure{margin:0}
+.wear{display:grid;aspect-ratio:1.6;border-radius:18px;overflow:hidden;background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.wear picture{grid-area:1/1;display:block;opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
+.wear picture.on{opacity:1;visibility:visible;transition:opacity .45s;z-index:1}
+.looks img{width:100%;height:auto;display:block}
+.own{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(34px,5vw,80px);align-items:center;margin-top:clamp(64px,9vw,130px)}
+.own q{quotes:none;display:block;width:fit-content;padding:13px 24px 16px;border-radius:24px;background:var(--ink);color:var(--inv);font-weight:700;font-size:clamp(23px,2vw,30px);line-height:1.2}
+.own p{font-size:24px;line-height:1.36;margin-top:26px}
+.own img{border-radius:18px;box-shadow:0 0 0 1px var(--line)}
+
 /* ---- you decide ---- */
 .decide{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(44px,6vw,100px);align-items:center}
 #rules{margin-top:clamp(28px,3.5vw,48px)}
@@ -179,7 +195,7 @@ figcaption{font-size:17px;color:var(--soft);margin-top:10px}
 .nb{white-space:nowrap}.xari{letter-spacing:.035em}
 code{font:.8em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 40px;padding-block:44px 56px;font-size:19px}
-footer p:first-child{display:flex;flex-wrap:wrap;gap:6px 28px}footer a{padding:8px 0}footer p:last-child{color:var(--soft);padding:8px 0}
+footer p:first-child{display:flex;flex-wrap:wrap;gap:6px 28px}footer a{padding:8px 0}footer p:not(:first-child){color:var(--soft);padding:8px 0}.photos{flex:1 0 100%;font-size:17px;max-width:62em}.photos a{padding:0}
 
 /* Ali looks the other way, so he stands on the other side. */
 @media (min-width:861px){[data-who=ali].hero{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}[data-who=ali] .stand{grid-column:2;justify-self:start}[data-who=ali] .hello{grid-column:1;padding:0 1.6vw 90px var(--pad);justify-self:end;width:100%}[data-who=ali] .moon{left:2%}}
@@ -190,7 +206,7 @@ footer p:first-child{display:flex;flex-wrap:wrap;gap:6px 28px}footer a{padding:8
 h1{font-size:clamp(52px,14.5vw,104px)}
 .hello .btn{width:100%;max-width:440px}
 .stand{align-self:center;width:min(118vw,640px);margin:42px 0 -2px -12vw}[data-who=ali] .stand{margin-left:0}[data-who=ali] .moon{left:-7%}
-.head,.once,.decide,.get{grid-template-columns:minmax(0,1fr)}
+.head,.once,.decide,.get,.own{grid-template-columns:minmax(0,1fr)}
 .win{height:640px;min-height:0;width:calc(100% + 16px);margin-inline:-8px}
 .brief time{font-size:40vw}
 #rules li:nth-child(-n+3){font-size:26px}#rules li{font-size:22px}
@@ -198,8 +214,10 @@ h1{font-size:clamp(52px,14.5vw,104px)}
 .two canvas{width:189.6%}.two #p-nino canvas{left:26%}
 .models>p,.note{font-size:22px}
 #steps{min-height:0}
+.own p{font-size:22px}
 .tabs{gap:22px}
 }
+@media (max-width:700px){.wear{aspect-ratio:1000/1146}}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .moon{display:block}}
 :root[data-theme=dark] .moon{display:block}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.zs,.party{display:none}.strip{scrollbar-width:thin}}

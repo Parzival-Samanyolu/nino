@@ -42,7 +42,7 @@ const WHOLE = [-60, 0, 720, 600]
 let dark = false
 const look = () => { const set = document.documentElement.dataset.theme; dark = set ? set === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches }
 look()
-const themed = () => { look(); for (const f of faces) f.still() }
+const themed = () => { look(); for (const f of faces) f.still(); if (worn === 0 && $('#wear picture')) putOn(0) }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', themed)
 const themeMO = new MutationObserver(themed); themeMO.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 function face(el, get, { whole, light = () => false } = {}) {
@@ -132,6 +132,37 @@ $('#strip').innerHTML = `<div class="track">${PICS.map(([k, r]) => k === 'voice'
   ? `<figure class="voice" style="--r:${r}"><div class="bars">${Array.from({ length: 34 }, (_, i) => `<i style="--i:${i};--h:${Math.round(18 + 78 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .43)))}"></i>`).join('')}</div><span data-t="voiceT"></span><figcaption data-t="voice"></figcaption></figure>`
   : `<figure style="--r:${r}"><img src="${IMG[k]}" data-alt="pics.${k}" alt=""><figcaption data-t="pics.${k}"></figcaption></figure>`).join('')}</div>`
 
+// The nine themes: pictures of the real app, files of their own beside the page. Azerbaijan is light or dark like the page.
+const THEMES = ['azerbaijan', 'carpet', 'yanar-dag', 'old-city', 'sheki', 'goygol', 'paper', 'caspian', 'pomegranate']
+// Where the traced scenes come from: theme, photo, who, licence.
+const PHOTOS = [[2, 'Yanar_Dagh.JPG', 'Frokor', '3.0'], [3, 'Shamakhi_gates_of_the_Fortress_of_Baku.jpg', 'Interfase', '3.0'], [4, 'Palace_of_Shaki_Khans_(%C5%9E%C9%99ki_xan_saray%C4%B1).jpg', 'Petar Milošević', '4.0'], [5, 'Lake_Goy-Gol_and_Kapaz_mountain.jpg', 'GulyaH', '4.0']]
+let worn = 0, turns = 0, wearing = false
+const wear = $('#wear')
+function putOn(i) {
+  worn = i
+  for (const b of $$('#themes button')) b.setAttribute('aria-pressed', +b.dataset.i === i)
+  const name = 'themes/' + THEMES[i] + (i === 0 && dark ? '-dark' : ''), alt = t('inApp').replace('{x}', t('names')[i])
+  let p = $$('picture', wear).find((x) => x.dataset.name === name)
+  if (!p) {
+    p = document.createElement('picture')
+    p.dataset.name = name
+    p.innerHTML = `<source media="(max-width:700px)" srcset="${name}-phone.webp" width="1000" height="1146"><img src="${name}.webp" width="1920" height="1200" alt="">`
+    wear.append(p)
+  }
+  $('img', p).alt = alt
+  // It comes over the last one once it is there, so nothing flashes.
+  const show = () => { if (worn === i) for (const x of $$('picture', wear)) x.classList.toggle('on', x.dataset.name === name) }
+  $('img', p).decode().then(show, show)
+}
+$('#themes').onclick = (e) => { const b = e.target.closest('button'); if (b) { clearInterval(turns); turns = -1; putOn(+b.dataset.i) } }
+// Until you press a name, it shows them by itself, one after the other, while you can see them.
+const wearIO = new IntersectionObserver((e) => {
+  wearing = e.at(-1).isIntersecting
+  if (wearing && !$('picture', wear)) putOn(0)
+  if (wearing && !turns && !calm.matches) turns = setInterval(() => wearing && !document.hidden && putOn((worn + 1) % THEMES.length), 4200)
+}, { rootMargin: '200px' })
+wearIO.observe(wear)
+
 // Words that must not break or run together.
 const tidy = (s) => s.replace(/e-posta[\p{L}]*/gu, '<span class="nb">$&</span>').replace(/Xarı/g, '<span class="xari">$&</span>')
 const on = [true, true, true]
@@ -149,6 +180,10 @@ function write() {
   links()
   $('#says').innerHTML = t('says').map(([q, n, w], i) => `<li><q>${q}</q><div class="row">${icon(['mail', 'bell', 'clock'][i])}<span><b>${n}</b><small>${w}</small></span><button type="button" role="switch" id="sw${i}" aria-checked="${on[i]}" aria-label="${n}"></button></div></li>`).join('')
   $('#briefli').innerHTML = t('briefLi').map((x) => `<li>${x}</li>`).join('')
+  $('#themes').innerHTML = t('names').map((n, i) => `<li><button type="button" id="th${i}" data-i="${i}" aria-pressed="${i === worn}">${n}</button></li>`).join('')
+  if ($('picture', wear)) putOn(worn)
+  $('#make').alt = t('ownAlt')
+  $('#photos').innerHTML = PHOTOS.map(([i, file, by, v]) => `<a href="https://commons.wikimedia.org/wiki/File:${file}">${t('names')[i]}</a>, ${by}, <a href="https://creativecommons.org/licenses/by-sa/${v}/">CC BY-SA ${v}</a>`).join('; ') + '.'
   $('#rules').innerHTML = t('rules').map((x) => `<li>${x}</li>`).join('')
   for (const [k, f] of Object.entries(picks)) {
     const b = $('#p-' + k), mine = k === who

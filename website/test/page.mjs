@@ -1,4 +1,4 @@
-// The parts of the page that change by themselves: the newest version, the drifting pictures, themes, one clock.
+// The parts of the page that change by themselves: the newest version, the drifting pictures, the app's themes, day and night, one clock.
 import { createRequire } from 'node:module'
 import path from 'node:path'
 const { chromium } = createRequire(process.env.PLAYWRIGHT || import.meta.url)('playwright')
@@ -36,6 +36,17 @@ await Promise.all([
     await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await p.waitForTimeout(400)
     const pic = () => p.evaluate(() => document.querySelector('#heroface').toDataURL())
     const one = await pic(); await p.waitForTimeout(200); is('and starts again', one !== await pic(), true)
+  })(),
+  (async () => {
+    const p = await visit(null, { colorScheme: 'light' }), worn = () => p.evaluate(() => [...document.querySelectorAll('#wear .on img')].map((i) => [i.currentSrc.split('/').pop(), i.naturalWidth > 0]))
+    await p.evaluate(() => document.querySelector('#wear').scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(900)
+    is('Azerbaijan by day', await worn(), [['azerbaijan.webp', true]])
+    await p.waitForTimeout(4400); is('then the next one', await worn(), [['carpet.webp', true]])
+    for (let i = 0; i < 9; i++) { await p.click('#th' + i); await p.waitForTimeout(350); is('theme ' + (i + 1), (await worn()).map(([, ok]) => ok), [true]) }
+    await p.waitForTimeout(4600); is('it stays on the one you press', await worn(), [['pomegranate.webp', true]])
+    await p.click('#th0'); await p.evaluate(() => { document.documentElement.dataset.theme = 'dark' }); await p.waitForTimeout(400)
+    is('Azerbaijan by night', await worn(), [['azerbaijan-dark.webp', true]])
+    is('four photos named', await p.evaluate(() => document.querySelectorAll('#photos a[href*="commons.wikimedia.org"]').length), 4)
   })(),
   (async () => {
     const p = await visit(null, { reducedMotion: 'reduce' }), pic = () => p.evaluate(() => document.querySelector('#heroface').toDataURL())
