@@ -394,6 +394,12 @@
   flex: 1;
   min-width: 0;
 }
+/* In a narrow window it stops before her face, which is in the middle of what the rail leaves. */
+@media (max-width: 1080px) {
+  .theme-bar {
+    max-width: calc((100vw - 110px) / 2 - 74px);
+  }
+}
 .dialog.ask-dialog {
   width: min(440px, 92vw);
 }

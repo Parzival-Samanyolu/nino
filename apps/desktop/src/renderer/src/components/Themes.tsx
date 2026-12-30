@@ -17,7 +17,7 @@ export function ThemeBar({ onState, onError }: Acts) {
   if (!draft) return null
   return (
     <div className="theme-bar" role="region" aria-label={t('themes.trying', { name: draft.name })}>
-      <span className="ellipsis">{t('themes.trying', { name: draft.name })}</span>
+      <span className="ellipsis" title={draft.name}>{t('themes.trying', { name: draft.name })}</span>
       <button className="btn ghost" onClick={() => void api.themes.drop().catch(onError)}>
         {t('themes.drop')}
       </button>
