@@ -106,6 +106,12 @@
     padding-top: 100px;
   }
 }
+/* Squeezed beside the preview, her ring would reach the buttons next to her. */
+@container (max-width: 400px) {
+  [data-parts~='stripe'] .with-top > .top-nino {
+    --n: 34px;
+  }
+}
 @media (max-height: 660px) {
   [data-parts~='stripe'] .with-top {
     --clear: 90px;

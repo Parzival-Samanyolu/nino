@@ -198,3 +198,26 @@ body.resizing iframe {
     display: none;
   }
 }
+
+/* ---------- a chat squeezed between the sidebar and the preview ---------- */
+
+/* The chips keep only their icons there (names are in the menus and tooltips), so nothing reaches the send button. */
+@container (max-width: 400px) {
+  .composer-tools {
+    gap: 4px;
+  }
+  .composer-tools .chip {
+    padding-inline: 9px;
+  }
+  .composer-tools :is(.model-chip, .mode-chip, .thinking-picker > .chip) > svg:last-child {
+    display: none;
+  }
+  .composer-tools > .thinking-picker {
+    flex: none;
+    min-width: 0;
+  }
+  .composer-tools .mode-chip-in {
+    gap: 0;
+    font-size: 0;
+  }
+}
