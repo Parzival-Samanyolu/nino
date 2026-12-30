@@ -126,6 +126,8 @@ export interface WorkView {
   undone?: boolean
   /** An automation's run that is told in this chat; listed only while it goes on. */
   run?: boolean
+  /** The command that proves it done runs right now. */
+  checking?: string
 }
 
 export interface WorkSteps {

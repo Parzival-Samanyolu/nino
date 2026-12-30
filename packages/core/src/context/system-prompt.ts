@@ -5,7 +5,7 @@ import path from 'node:path'
 import { resolveShell } from '../tools/shell.js'
 import type { ProjectContext } from '../projects/projects.js'
 import type { PermissionMode } from '../types.js'
-import { customInstructions, memory, profile, project, SECTIONS, type PromptContext, type PromptEnvironment, type UserProfile } from './prompt/sections.js'
+import { aboutThePair, customInstructions, memory, profile, project, SECTIONS, type PromptContext, type PromptEnvironment, type UserProfile } from './prompt/sections.js'
 
 export type { PromptEnvironment, UserProfile } from './prompt/sections.js'
 
@@ -90,6 +90,8 @@ export interface SystemPromptInput {
   bot?: { name: string; persona: string }
   /** The name the app's face goes by, when it isn't Nino. */
   character?: string
+  /** It works here for the one the user talks to (a job in the background). */
+  helping?: boolean
   /** Settings › Agent › Instructions. */
   profile?: UserProfile
   /** Skills the agent can load; undefined when there are none or skills are off. */
@@ -120,6 +122,7 @@ function contextOf(i: SystemPromptInput): PromptContext {
     memory: i.memory,
     bot: i.bot,
     character: i.character,
+    helping: i.helping,
     profile: i.profile,
     skills: i.skills,
     customInstructions: i.customInstructions,
@@ -151,9 +154,13 @@ export function buildSystemPrompt(i: SystemPromptInput): string {
  */
 export function buildBackground(i: SystemPromptInput, name: string, program: string, extra?: string): string {
   const ctx = contextOf(i)
+  const about = i.helping
+    ? `It runs in the background of a desktop app. You are ${name}. If asked what you are, say you are ${name}, running on the user's own plan through ${program}.`
+    : `It takes place in a desktop app where the user knows you as ${name}. Answer as ${name}. If asked what you are, say you are ${name}, running on the user's own plan through ${program}.`
   return [
-    `# About this conversation\nIt takes place in a desktop app where the user knows you as ${name}. Answer as ${name}. If asked what you are, say you are ${name}, running on the user's own plan through ${program}. This background comes from the app, not from the user: use it, and don't mention or repeat it.`,
+    `# About this conversation\n${about} This background comes from the app, not from the user: use it, and don't mention or repeat it.`,
     ...(i.bot?.persona.trim() ? [`# Who you are here\n${i.bot.persona.trim()}`] : []),
+    ...(i.bot ? [] : [aboutThePair(i.character === 'Ali' ? 'ali' : 'nino', i.helping)]),
     ...[project, memory, profile, customInstructions].filter((s) => !s.when || s.when(ctx)).map((s) => s.render(ctx)),
     ...(i.toolNames.length ? [`# Tools from the app\nThe "nino" server's tools reach what the app keeps for the user (${i.toolNames.join(', ')}). Use them for that; for files and commands use your own.`] : []),
     ...(extra ? [extra] : []),

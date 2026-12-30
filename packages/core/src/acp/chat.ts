@@ -416,21 +416,24 @@ export class AcpChat {
     return out
   }
 
-  private async run(message: string, attach: { files?: FileAttachment[]; images?: ImageAttachment[] }): Promise<TurnEndReason> {
+  /** `note`: nobody wrote the message, so it's in the history as what it is (a job that is done). */
+  private async run(message: string, attach: { files?: FileAttachment[]; images?: ImageAttachment[] }, note?: ChatMessage): Promise<TurnEndReason> {
     const s = this.session
     this.stopped = false
     if (!s.messages.length && s.meta.title === 'New chat') this.firstTitle = s.meta.title = titleFrom(message || [...(attach.files ?? []), ...(attach.images ?? [])].map((f) => f.name).join(', '))
     s.turn = { state: 'running', at: (this.turnStart = Date.now()) }
     this.o.onEvent({ type: 'turn_start' })
     this.joinAsides(true)
-    this.turnAt = this.push({ role: 'user', content: message, ...(attach.files?.length && { files: attach.files }), ...(attach.images?.length && { images: attach.images }) })
+    const at = note ? this.push(note) : this.push({ role: 'user', content: message, ...(attach.files?.length && { files: attach.files }), ...(attach.images?.length && { images: attach.images }) })
+    // What it changes after a note belongs to the turn that asked for it.
+    this.turnAt = note ? Math.max(0, s.messages.findLastIndex((m) => m.role === 'user' && !m.synthetic && !m.aside)) : at
     this.o.onSave(s)
     if (attach.images?.length && !this.canSendImages) this.o.onEvent({ type: 'notice', level: 'warn', text: `${this.o.program.name} takes no pictures in this chat, so they were not sent.` })
     let reason: TurnEndReason = 'done'
     const used: (Usage | undefined)[] = []
     try {
       await this.followMode()
-      const prompt = [...this.along(this.turnAt), ...this.blocks(message, attach)]
+      const prompt = [...this.along(at), ...this.blocks(message, attach)]
       let r = this.stopped ? { stopReason: 'cancelled' } : await this.prompt(prompt)
       used.push(turnUsage(r))
       for (;;) {
@@ -574,6 +577,18 @@ export class AcpChat {
     if (this.busy) return void this.idle().then(() => this.add(message))
     this.push(message)
     this.o.onSave(this.session)
+  }
+
+  /** The same for one that has to be taken up: it starts a turn, after the running one. Resolves to how that ended, or null when the program didn't start. */
+  async wake(message: ChatMessage): Promise<TurnEndReason | null> {
+    while (this.turn) await this.turn
+    await this.start()
+    if (this.state !== 'ready') return null
+    if (this.turn) return this.wake(message)
+    this.busy = true
+    const turn = this.run(message.content as string, {}, message)
+    this.turn = turn.then(() => {}).finally(() => (this.turn = null))
+    return turn
   }
 
   /** Sends your last message again, in place of what came of it. */

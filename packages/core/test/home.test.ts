@@ -3,7 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ChatArchive } from '../src/home/archive.js'
-import { homeTools, workMessage, workTools, type HomeHost } from '../src/home/tools.js'
+import { workMessage } from '../src/home/job.js'
+import { homeTools, workTools, type HomeHost } from '../src/home/tools.js'
 import { newSession } from '../src/sessions/store.js'
 import type { ToolContext } from '../src/tools/types.js'
 
@@ -30,6 +31,8 @@ function host(over: Partial<HomeHost> = {}): HomeHost & { started: unknown[]; to
     start: async (w) => (started.push(w), 'new-id'),
     message: async (id, t) => void told.push([id, t]),
     stop: () => false,
+    face: () => 'nino',
+    review: (id) => (id === 'w1' ? 'a diff' : null),
     ...over,
   }
 }
@@ -77,7 +80,7 @@ describe('the main chat', () => {
       const t = tools.find((x) => x.name === name)!
       return t.execute(t.parse(input), ctx)
     }
-    expect(tools.map((t) => t.name)).toEqual(['start_work', 'message_work', 'stop_work'])
+    expect(tools.map((t) => t.name)).toEqual(['start_work', 'message_work', 'review_work', 'stop_work'])
     expect((await go('start_work', { title: 'Tests', instructions: 'Run them', project: 'shop' })).display).toEqual({ kind: 'work', id: 'new-id', title: 'Tests' })
     expect(h.started).toEqual([{ title: 'Tests', instructions: 'Run them' }])
     expect((await go('message_work', { id: 'w1', message: 'and lint' })).content).toBe('Sent.')
