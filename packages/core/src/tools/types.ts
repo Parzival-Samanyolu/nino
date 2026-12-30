@@ -118,6 +118,8 @@ export type ToolDisplay =
   | { kind: 'automation'; id: string; name: string; change: 'made' | 'changed' | 'removed' }
   /** A job started in the background of this chat (home/tools.ts); the card shows it as it is now. */
   | { kind: 'work'; id: string; title: string }
+  /** A page shown in the live preview (home/preview.ts), with what brings it back. */
+  | { kind: 'preview'; title: string; url?: string; path?: string; command?: string }
 
 export interface ToolResult {
   content: string

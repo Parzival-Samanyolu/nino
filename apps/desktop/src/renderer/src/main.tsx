@@ -9,6 +9,7 @@ import './shell.css'
 import './media.css'
 import './motion.css'
 import './themes.css'
+import './together.css'
 
 // index.html is shared by both apps; the window title follows this build's app.
 document.title = new URLSearchParams(location.search).get('face') === 'ali' ? 'Ali' : EDITION.name

@@ -686,6 +686,8 @@ export const SettingsSchema = z.object({
       sandbox: z
         .object({
           enabled: z.boolean().default(false),
+          /** Jobs in the background always run in it, where the computer has one, so they can go on while nobody watches. */
+          jobs: z.boolean().default(true),
           /** Extra folders commands may write to; `~/` means the home folder. */
           writable: z.array(z.string()).default([]),
         })
@@ -1038,6 +1040,7 @@ export const SettingsSchema = z.object({
         .object({
           right: z.number().int().min(220).max(1200).default(360),
           bottom: z.number().int().min(120).max(1000).default(260),
+          preview: z.number().int().min(300).max(2000).default(560),
           rightOpen: z.boolean().default(false),
           bottomOpen: z.boolean().default(false),
         })

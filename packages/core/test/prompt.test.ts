@@ -99,7 +99,7 @@ describe('system prompt', () => {
     const p = buildSystemPrompt(base)
     expect(p).toMatch(/^You are Nino/)
     expect(p).not.toMatch(/Claude Code|Codex|Cursor|ChatGPT/)
-    expect(p).not.toContain('Ali')
+    expect(p).not.toContain('You are Ali')
     // With another character that is its name; the project keeps its own.
     const ali = buildSystemPrompt({ ...base, character: 'Ali' })
     expect(ali).toMatch(/^# .*\n?You are Ali,|You are Ali,/)

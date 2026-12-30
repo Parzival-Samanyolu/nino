@@ -18,9 +18,11 @@ export type ChatMessage =
       files?: FileAttachment[]
       images?: ImageAttachment[]
       /** Written by the engine, not the user (e.g. the end-of-turn review). Shown as a note. */
-      synthetic?: 'review' | 'reminder' | 'work'
+      synthetic?: 'review' | 'reminder' | 'work' | 'check'
       /** `synthetic: 'work'`: the background chat this reports on (the main chat's cards). */
-      work?: { sessionId: string; title: string; ok: boolean; report: string; /** How many files it changed. */ files?: number; /** You stopped it. */ stopped?: boolean }
+      work?: { sessionId: string; title: string; ok: boolean; report: string; /** How many files it changed. */ files?: number; /** You stopped it. */ stopped?: boolean; /** Only the model has it so far: it looks the work over and tells you itself. */ quiet?: boolean }
+      /** `synthetic: 'check'`: the command the app ran on a job that said it was done. */
+      check?: { command: string; ok: boolean }
       /** Written while a turn ran, and taken up by it: it starts no turn of its own. */
       aside?: true
       /** Sent to the model after the text but not shown (e.g. "the user reverted these files"). */

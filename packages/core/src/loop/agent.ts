@@ -3,6 +3,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { compactionSplit, estimateTokens, summarize } from '../context/compact.js'
 import { buildBackground, buildSystemPrompt, gatherEnvironment, type PromptEnvironment, type SystemPromptInput } from '../context/system-prompt.js'
+import { PAIR, partnerOf, type FaceId } from '../context/prompt/sections.js'
 import { Reminders } from './reminders.js'
 import { answerAside, ASIDE_LATER, ASIDE_TOOLS, ASIDE_NOTE, ASIDE_TAIL, asideRequest, nothingLeft, type Aside } from './aside.js'
 import { asksToContinue, isCodePath } from './askback.js'
@@ -128,7 +129,6 @@ function fileMtime(abs: string): number | null {
 const ASIDE_WAIT = 20_000
 /** The same once the job is done: nothing else waits for it then. */
 const ASIDE_TAIL_WAIT = 120_000
-export const CHARACTER_NAME = { nino: 'Nino', ali: 'Ali' } as const
 
 /** Share of a model's context the tool definitions may take. */
 const TOOL_BUDGET = 0.3
@@ -184,6 +184,8 @@ export interface AgentOptions {
   cancelAsks?: () => void
   /** Messages that left the history (summarized or dropped to make room), oldest first. */
   onArchive?: (messages: ChatMessage[]) => void
+  /** Its commands run in the OS sandbox where there is one, whatever the setting for chats: jobs in the background, and their helpers. */
+  confined?: () => boolean
   /** More for the system prompt, read for each request (the main chat's). */
   extraPrompt?: () => string | undefined
   /** Media beyond the providers' keys: signed-in accounts, OpenRouter's list, and where files go. */
@@ -291,7 +293,12 @@ export class Agent {
 
   /** The sandbox setting is on and this machine can run it; bash refuses to run when it is on but can't. */
   private sandboxOn(): boolean {
-    return this.settings.tools.sandbox.enabled && sandboxSupport().ok
+    return this.sandboxWanted && sandboxSupport().ok
+  }
+
+  /** A job is confined only where that works: there bash must not refuse to run, as it does when you turned the sandbox on yourself. */
+  private get sandboxWanted(): boolean {
+    return this.settings.tools.sandbox.enabled || (!!this.o.confined?.() && sandboxSupport().ok)
   }
 
   /** Swap providers (e.g. after API keys change) without losing session state. */
@@ -464,20 +471,44 @@ export class Agent {
 
   /** Adds a message nobody wrote here (a report from background work, the morning brief), now or before the next step. */
   add(message: ChatMessage): void {
-    if (this.abort) this.waiting.push(message)
+    if (this.abort) this.waiting.push({ message })
     else this.push(message)
   }
-  private waiting: ChatMessage[] = []
-  private takeWaiting(): boolean {
-    const all = this.waiting.splice(0)
-    for (const m of all) this.push(m)
-    return all.length > 0
+
+  /**
+   * The same for one that has to be taken up: by the running turn, before it ends, or in a turn of
+   * its own. Resolves to how that turn ended, or null when a running one took it.
+   */
+  async wake(message: ChatMessage): Promise<TurnEndReason | null> {
+    if (this.abort) {
+      this.waiting.push({ message, wakes: true })
+      return null
+    }
+    const abort = (this.abort = new AbortController())
+    this.emit({ type: 'turn_start' })
+    this.repairInterrupted()
+    const note = message.role === 'user' && !this.started ? this.resumeNote() : null
+    this.started = true
+    this.push(note ? { ...message, note } as ChatMessage : message)
+    // What it changes belongs to the turn that asked for it.
+    this.turnAt = Math.max(0, this.session.messages.findLastIndex((m) => m.role === 'user' && !m.synthetic && !m.aside))
+    return this.run(abort)
   }
 
-  /** Who the user talks to: the chat's bot, or the character they chose. */
-  /** Who answers here: the chat's bot, or the app's character. */
+  private waiting: { message: ChatMessage; wakes?: boolean }[] = []
+  private takeWaiting() {
+    for (const w of this.waiting.splice(0)) this.push(w.message)
+  }
+
+  /** The one of the two who works here: the character the user chose, or in a job handed over the other one. */
+  get face(): FaceId {
+    const { character } = this.settings.appearance
+    return this.session.meta.work || this.o.subagent ? partnerOf(character) : character
+  }
+
+  /** Who answers here: the chat's bot, or one of the two. */
   get name(): string {
-    return this.bot?.name ?? CHARACTER_NAME[this.settings.appearance.character]
+    return this.bot?.name ?? PAIR[this.face].name
   }
 
   private closeBrowser() {
@@ -717,7 +748,7 @@ export class Agent {
       project: this.o.project?.(),
       mode: this.o.permissions.mode,
       afk: this.o.permissions.afk,
-      sandbox: this.settings.tools.sandbox.enabled && tools.some((t) => t.name === 'bash'),
+      sandbox: this.sandboxWanted && tools.some((t) => t.name === 'bash'),
       model: ref.modelId,
       instructionFiles: this.settings.agent.projectInstructionFiles,
       customInstructions: this.settings.agent.customInstructions,
@@ -729,7 +760,8 @@ export class Agent {
       lean: this.leanPrompt(ref),
       memory: this.memoryOn ? this.promptMemory() : undefined,
       bot: this.bot && { name: this.bot.name, persona: this.bot.persona },
-      character: this.settings.appearance.character === 'ali' && !this.o.subagent ? 'Ali' : undefined,
+      character: this.face === 'ali' ? 'Ali' : undefined,
+      helping: !!this.session.meta.work || !!this.o.subagent,
       profile: this.settings.profile,
       skills: this.allowedSkills && withoutDoubles(this.allowedSkills).map((s) => ({ name: s.name, description: s.description })),
     }
@@ -1015,6 +1047,8 @@ export class Agent {
             tail = true
             continue
           }
+          // Something came that has to be taken up, such as a job that is done.
+          if (this.waiting.some((w) => w.wakes)) continue
           reason = 'done'
           break
         }
@@ -1065,6 +1099,9 @@ export class Agent {
       }
     } finally {
       await this.takeAsides(null)
+      // Came as the turn was ending: it gets one of its own.
+      const late = reason === 'done' ? this.waiting.filter((w) => w.wakes) : []
+      this.waiting = this.waiting.filter((w) => !late.includes(w))
       this.takeWaiting()
       this.busyWith.clear()
       this.stepAbort = null
@@ -1073,6 +1110,7 @@ export class Agent {
       this.session.turn = { state: reason, at: Date.now() }
       this.save()
       this.emit({ type: 'turn_end', reason })
+      for (const w of late) void this.wake(w.message)
     }
     // Runs after the turn has ended, so it never holds it up.
     if (reason === 'done' && this.memoryOn && this.settings.memory.autoReview && !this.o.subagent) void this.reviewMemory()
@@ -1139,7 +1177,8 @@ export class Agent {
     const failed = [...new Set(this.failedCalls)]
     const canCheck = !this.o.subagent && this.o.permissions.mode !== 'plan' && this.activeTools().some((t) => t.name === 'bash')
     const cwd = this.session.meta.cwd
-    const edited = canCheck ? [...this.unchecked].filter(isCodePath).map((f) => path.relative(cwd, f) || f) : []
+    // A job with a check has it run by the app once it ends.
+    const edited = canCheck && !this.session.meta.work?.check ? [...this.unchecked].filter(isCodePath).map((f) => path.relative(cwd, f) || f) : []
     const askBack =
       !this.o.subagent && this.o.permissions.mode !== 'plan' && !this.askedUser && (this.editedThisTurn || open.length > 0) && asksToContinue(finalText)
     if (!this.o.subagent) this.afkSkips.push(...this.o.permissions.takeAfkSkips())
@@ -1471,7 +1510,7 @@ export class Agent {
       checkpoint: (abs, before) => this.checkpoint(abs, before),
       checkAfterEdit: this.settings.tools.checkAfterEdit,
       checkTimeoutSec: this.settings.tools.checkTimeoutSec,
-      sandbox: this.settings.tools.sandbox.enabled ? { writable: this.settings.tools.sandbox.writable } : undefined,
+      sandbox: this.sandboxWanted ? { writable: this.settings.tools.sandbox.writable } : undefined,
     }
   }
 
@@ -1558,6 +1597,7 @@ export class Agent {
       skills: this.allowedSkills,
       sessions: this.o.sessions,
       subagent: { description: input.description, parentSessionId: this.session.meta.id },
+      confined: this.o.confined,
       jobs: this.jobs,
       secret: this.o.secret,
       mail: this.o.mail,
@@ -1707,7 +1747,7 @@ export class Agent {
   }
 
   /** Runs one of them for the program: the same hooks, rules and approvals as for the app's own agent. */
-  async lend(callId: string, name: string, raw: unknown, signal: AbortSignal): Promise<ToolResult> {
+  async lend(callId: string, name: string, raw: unknown, signal: AbortSignal): Promise<ToolResult & { denied?: boolean }> {
     const tool = this.activeTools().find((t) => t.name === name)
     if (!tool) return { content: `Unknown or unavailable tool "${name}".`, isError: true }
     try {
@@ -1716,13 +1756,13 @@ export class Agent {
       const known = this.cannotLearn(tool, subject)
       if (known) return known
       const pre = await this.hooks('pre', tool, subject, input, signal)
-      if (pre?.block) return { content: `Blocked by a hook: ${pre.block}`, isError: true }
+      if (pre?.block) return { content: `Blocked by a hook: ${pre.block}`, isError: true, denied: true }
       const asks = this.gate(tool, callId)
       const verdict = this.o.permissions.check(asks, subject)
-      if (verdict.decision === 'deny') return { content: `Permission denied: ${verdict.reason}`, isError: true }
+      if (verdict.decision === 'deny') return { content: `Permission denied: ${verdict.reason}`, isError: true, denied: true }
       if (verdict.decision === 'ask') {
         const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: verdict.reason, media: this.mediaCost(tool, input, callId), suggestedRule: this.o.permissions.suggestRule(asks, subject) })
-        if (answer.type === 'deny') return { content: this.denial(tool.name, input, answer.feedback), isError: true }
+        if (answer.type === 'deny') return { content: this.denial(tool.name, input, answer.feedback), isError: true, denied: true }
         if (answer.type === 'allowAlways') this.o.permissions.remember(asks, subject)
       }
       const result = await untilAborted(tool.execute(input, this.toolContext(callId, signal)), signal)

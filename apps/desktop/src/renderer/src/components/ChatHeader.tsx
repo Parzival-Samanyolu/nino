@@ -8,7 +8,7 @@ import { AppIcon } from './icons'
 interface Props {
   app: AppState
   /** Whether the files panel (right) and the terminal (bottom) are open, and their switches. */
-  panels: { bottom: boolean; right: boolean; /** The main chat has neither: it works in no folder of yours. */ hidden?: boolean; onBottom: () => void; onRight: () => void }
+  panels: { bottom: boolean; right: boolean; /** The main chat has neither: it works in no folder of yours. */ hidden?: boolean; onBottom: () => void; onRight: () => void; /** The page that runs beside this chat, once there is one. */ preview: boolean; onPreview: () => void }
   onProject: (id: string) => void
   /** Bot and group chats have a header of their own: only the panel buttons show, in its corner. */
   bare?: boolean
@@ -45,6 +45,12 @@ export function ChatHeader({ app, panels, onProject, bare }: Props) {
             )
           )}
         </div>
+      )}
+      {app.preview && (
+        <button className={`head-btn head-preview ${panels.preview ? 'on' : ''}`} aria-pressed={panels.preview} aria-label={t('preview.title')} title={`${t(panels.preview ? 'preview.close' : 'preview.open')}: ${app.preview.title}`} onClick={panels.onPreview}>
+          <AppIcon name="eye" size={22} />
+          {!panels.preview && app.preview.up && <i className="head-dot" />}
+        </button>
       )}
       {!panels.hidden && (<>
       <button className={`head-btn ${panels.right ? 'on' : ''}`} aria-pressed={panels.right} aria-label={t('chat.statusbar.files')} title={t('chat.statusbar.filesTitle', { key: mac ? '⌥⌘B' : 'Ctrl+Alt+B' })} onClick={panels.onRight}>

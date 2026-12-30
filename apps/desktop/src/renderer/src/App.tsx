@@ -27,6 +27,7 @@ import { StatusBar } from './components/StatusBar'
 import { TasksPage } from './components/TasksPage'
 import { AutomationsPage } from './components/AutomationsPage'
 import { onOpenAutomations, openAutomations } from './lib/automations'
+import { PreviewPanel } from './components/PreviewPanel'
 import { TerminalPanel } from './components/Terminal'
 import { onRunProgram } from './lib/run-program'
 import { Onboarding } from './components/Onboarding'
@@ -312,7 +313,7 @@ export function App() {
     setPanels((p) => {
       // First load: Basic opens nothing. Later layout changes (picker, Settings) open or close both.
       const saved = s.app.panels
-      return { ...saved, rightOpen: elite && saved.rightOpen, bottomOpen: elite && saved.bottomOpen, ...(p && { right: p.right, bottom: p.bottom }) }
+      return { ...saved, rightOpen: elite && saved.rightOpen, bottomOpen: elite && saved.bottomOpen, ...(p && { right: p.right, bottom: p.bottom, preview: p.preview }) }
     })
   }, [layout, layoutChosen, app === null])
   useEffect(() => {
@@ -586,7 +587,10 @@ export function App() {
   const anyReady = Object.values(app.ready).some(Boolean)
   const chat = !page
   const shownProject = page?.kind === 'project' ? app.projects.find((p) => p.id === page.id) : undefined
-  const showRight = chat && !inMain && !!app.workspace && !!panels?.rightOpen
+  const showPreview = chat && !!app.preview?.open && app.preview.chat === sessionId
+  const openPreview = (on: boolean) => void api.preview.open(on).then(setState, fail)
+  // One panel at a time on the right: the page takes the place of the files while it is open.
+  const showRight = chat && !inMain && !!app.workspace && !!panels?.rightOpen && !showPreview
   const showBottom = chat && !inMain && !!app.workspace && !!panels?.bottomOpen
   const bots = !!app.session?.meta.lobbyId || (isBotChat(app.settings, app.session?.meta ?? {}) && !!app.session)
   const dismiss = (id: number) => dispatch({ type: 'dismiss', id })
@@ -702,7 +706,7 @@ export function App() {
               <Welcome app={app} onState={setState} onError={fail} onSettings={openSettings} />
             ) : (
               <WorkContext.Provider value={works}>
-                {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, hidden: home, onBottom: toggleBottom, onRight: toggleRight }} onProject={openProject} bare={bots} />}
+                {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, hidden: home, onBottom: toggleBottom, onRight: showPreview ? () => (openPreview(false), savePanels({ rightOpen: true })) : toggleRight, preview: showPreview, onPreview: () => openPreview(!showPreview) }} onProject={openProject} bare={bots} />}
                 {!bots && app.settings.appearance.nino.show && <TopNino key={`top-${sessionId}`} app={app} live={live} waiting={approval ? 'approval' : question ? 'question' : null} onState={setState} onError={fail} onTask={openTask} />}
                 <Chat
                   key={sessionId}
@@ -739,6 +743,14 @@ export function App() {
             <aside className="side-right" style={{ width: panels.right }} aria-label={t('chat.app.filesPanel')}>
               <Resizer axis="x" label={t('chat.app.resizeFiles')} value={panels.right} min={220} max={Math.max(220, Math.min(1200, window.innerWidth - 700))} onChange={(right) => setPanels({ ...panels, right })} onCommit={(right) => savePanels({ right })} />
               <RightPanel app={app} onState={setState} onError={fail} onUndo={onUndo} tab={rightTab} onTab={setRightTab} />
+            </aside>
+            )}</WithT>
+          )}
+          {showPreview && panels && (
+            <WithT>{(t) => (
+            <aside className="side-right side-preview" style={{ width: panels.preview }} aria-label={t('preview.title')}>
+              <Resizer axis="x" label={t('preview.resize')} value={panels.preview} min={300} max={Math.max(300, Math.min(2000, window.innerWidth - 700))} onChange={(preview) => setPanels({ ...panels, preview })} onCommit={(preview) => savePanels({ preview })} />
+              <PreviewPanel key={app.preview!.chat} view={app.preview!} onState={setState} onError={fail} onClose={() => openPreview(false)} />
             </aside>
             )}</WithT>
           )}

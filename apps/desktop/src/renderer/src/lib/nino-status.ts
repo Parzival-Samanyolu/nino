@@ -39,6 +39,7 @@ export function useNinoStatus(app: AppState, live: LiveState, asked: 'approval' 
   const session = app.session
   const id = session?.meta.id
   const home = !!id && id === app.main.id
+  const behind = home ? 0 : app.works.filter((w) => w.chat === id && !w.run && app.runningSessions.includes(w.id)).length
   // What runs in the background of the main chat is hers too.
   const jobs = home ? app.works.filter((w) => w.chat === id && app.runningSessions.includes(w.id)).map((w) => w.id) : []
   const waiting = asked ?? (app.questions.some((q) => jobs.includes(q.sessionId)) ? 'question' : app.awaitingSessions.some((x) => jobs.includes(x)) ? 'approval' : null)
@@ -77,12 +78,13 @@ export function useNinoStatus(app: AppState, live: LiveState, asked: 'approval' 
 
   const ears = listening && !app.running && !waiting
   const tool = Object.values(live.tools).find((x) => !x.done)
-  const helping = home ? 0 : Object.values(live.tools).filter((x) => !x.done && x.name === 'task').length
+  const inTurn = home ? 0 : Object.values(live.tools).filter((x) => !x.done && x.name === 'task').length
+  const helping = inTurn + behind
   const doing = () => {
     if (!app.running) return t('bots.sidebar.working')
     if (tool && tool.name in MEDIA_TOOL_KIND) return t(MAKING[MEDIA_TOOL_KIND[tool.name]])
     if (tool?.name === 'learn_skill') return t('skills.learn.busy', { skill: skillName(t, tool.subject) })
-    if (tool?.name === 'task' && !home) return t('chat.live.helper', { name: cast.helper.name, count: helping })
+    if (tool?.name === 'task' && !home) return t('chat.live.helper', { name: cast.helper.name, count: inTurn })
     if (tool && !(home && isQuiet(tool.name, tool.subject))) return t('chat.live.running', { tool: tool.name })
     if (tool) return t('bots.sidebar.working')
     if (live.status) return t(live.status.key, live.status.vars)

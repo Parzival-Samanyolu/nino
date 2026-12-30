@@ -127,6 +127,49 @@ export interface WorkView {
   undone?: boolean
   /** An automation's run that is told in this chat; listed only while it goes on. */
   run?: boolean
+  /** The command that proves it done runs right now. */
+  checking?: string
+}
+
+/** A page that runs beside a chat. */
+export interface PreviewView {
+  chat: string
+  title: string
+  url: string
+  open: boolean
+  /** It answered when it was last asked. */
+  up: boolean
+  /** What serves it is still starting. */
+  starting: boolean
+  /** The job of this chat that works on it. */
+  work?: string
+}
+
+/** Where something is in the window, or in a page. */
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** The part of a live preview that was clicked. All but `picture` comes from the page itself. */
+export interface PreviewPick {
+  url: string
+  /** What it is, in a few words: its tag, and what it says. */
+  label: string
+  selector: string
+  html: string
+  styles: string
+  /** The components it belongs to, innermost last, when the page is built with React, Vue or Svelte. */
+  component: string
+  source: string
+  rect: Box
+  /** Where in the part the click was, for a game or a drawing. */
+  point?: { x: number; y: number }
+  view: { width: number; height: number }
+  /** A picture of it and what is around it (PNG, base64). */
+  picture?: string
 }
 
 export interface WorkSteps {
@@ -493,6 +536,8 @@ export interface AppState {
   runningSessions: string[]
   /** Jobs in the background of chats: the ones of the chat on screen, and recent ones of others. Newest first. */
   works: WorkView[]
+  /** The live preview of the chat on screen. */
+  preview: PreviewView | null
   /** When another program runs the chat on screen: its state, sign-ins and settings. */
   external: AcpView | null
   /** Every plan whose program can run a chat, and how it stands. */
@@ -591,6 +636,8 @@ export interface AttachmentInput {
   path?: string
   mediaType?: string
   data?: string
+  /** What it says, when it is no file (the part of a live preview you clicked). */
+  text?: string
   size?: number
 }
 
@@ -862,6 +909,21 @@ export interface HarnessApi {
     read(id: string): Promise<WorkSteps | null>
     /** Puts back every file it changed. */
     undo(id: string): Promise<AppState>
+  }
+  /** The live preview beside the chat on screen. */
+  preview: {
+    /** Opens or closes it; one that stopped starts again. */
+    open(on: boolean): Promise<AppState>
+    /** Brings back a page that the chat showed before. */
+    show(what: { title?: string; url?: string; path?: string; command?: string }): Promise<AppState>
+    /** Asks whether the page still answers. */
+    check(): Promise<AppState>
+    reload(): Promise<void>
+    /** Waits for a click on a part of the page. `box`: where the page is in the window. Null when it was given up. */
+    pick(box: Box): Promise<PreviewPick | null>
+    stopPick(): Promise<void>
+    /** Says in the chat what should change about a part. */
+    ask(text: string, pick: PreviewPick): Promise<void>
   }
   /** Plans whose own program runs the chats on their models, such as Google's. */
   plans: {
