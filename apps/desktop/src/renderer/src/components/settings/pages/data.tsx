@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PictureCredits } from '../../Themes'
 import { CHATGPT_PROVIDER_ID, ManageUsageLink } from '../../ChatGpt'
 import type { ProviderUsage, Settings, UpdateStatus, UsageTotals } from '../../../../../shared/ipc'
 import { api } from '../../../lib/api'
@@ -311,6 +312,9 @@ export function VersionPage({ app, save, update }: PageProps) {
         <button className="link small" onClick={() => api.app.openExternal('https://github.com/Parzival-Samanyolu/nino')}>
           github.com/Parzival-Samanyolu/nino ↗
         </button>
+      </Row>
+      <Row label={t('themes.credits')} hint={t('themes.creditsHint')} wide>
+        <PictureCredits />
       </Row>
     </Section>
   )

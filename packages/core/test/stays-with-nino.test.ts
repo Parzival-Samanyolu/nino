@@ -114,6 +114,7 @@ for (const where of ['the main chat', 'a project chat'] as const) {
     let go = () => {}
     const held = new Promise<void>((r) => (go = r))
     answer = (ask, n) => {
+      if (/which you handed over/.test(ask)) return { say: 'Noted.' }
       if (/tidy it up/.test(ask)) return n ? { say: 'Started.' } : { call: ['start_work', { title: 'Tidy the shop', instructions: 'HELPER: write done.txt' }] }
       if (/HELPER/.test(ask)) return n ? { say: 'The shop is tidy.', wait: held } : { call: ['write_file', { path: 'done.txt', content: 'x' }] }
       return { say: 'Noted.' }
@@ -139,23 +140,26 @@ for (const where of ['the main chat', 'a project chat'] as const) {
     go()
     await until('its report', () => text(nino.state()).includes('The shop is tidy.'))
     expect(nino.shownId).toBe(chat)
-    // In the main chat it is her own message, so she isn't asked to tell it again.
+    // In the main chat it stays with her: she looks it over and tells it herself.
     const report = nino.state().session!.messages.findLast((m) => m.role === 'user' && m.work)!
     expect(report).toMatchObject({ work: { sessionId: work.id, ok: true, report: 'The shop is tidy.', files: 1 } })
-    expect(/has read what follows as a message from you/.test(String(report.content))).toBe(where === 'the main chat')
+    expect((report as { work: { quiet?: boolean } }).work.quiet).toBe(where === 'the main chat' ? true : undefined)
+    expect(/The user knows nothing of this yet/.test(String(report.content))).toBe(where === 'the main chat')
+    await until('her word on it', () => !nino.state().runningSessions.length)
+    expect(nino.state().session!.messages.at(-1)).toMatchObject({ role: 'assistant', content: 'Noted.' })
     const lists = nino.state()
     expect([...lists.projects.flatMap((p) => p.sessions), ...lists.looseChats].map((s) => s.id)).not.toContain(work.id)
     expect(events.some((e) => e.type === 'state' && (e.show || e.state.session?.meta.id !== chat) && events.indexOf(e) > events.indexOf(ask))).toBe(false)
   })
 }
 
-it('tells a job of the main chat to write to you, and says nothing when you stop it', async () => {
+it('tells a job who it works for, and says nothing when you stop it', async () => {
   const held = new Promise<void>(() => {})
   answer = (ask, n) => (/tidy it up/.test(ask) ? (n ? { say: 'On it.' } : { call: ['start_work', { title: 'Tidy the shop', instructions: 'HELPER: tidy' }] }) : /HELPER/.test(ask) ? { say: 'Never said.', wait: held } : { say: 'Noted.' })
   await start()
   await nino.sendMessage('tidy it up')
   await until('the job', () => asked.some((x) => /HELPER/.test(x.ask)))
-  expect(asked.find((x) => /HELPER/.test(x.ask))!.system).toContain('as a message from you')
+  expect(asked.find((x) => /HELPER/.test(x.ask))!.system).toContain('Nino talks with the user, planned this job and handed it to you.')
   expect(asked.find((x) => /tidy it up/.test(x.ask))!.system).toContain('never speak of a job')
   const [work] = nino.state().works
   nino.endWork(work.id)
@@ -168,7 +172,7 @@ it('tells a job of the main chat to write to you, and says nothing when you stop
   expect(asked.at(-1)!.all).toContain('The user stopped the work \\"Tidy the shop\\"')
 })
 
-it('says that closing the app ended what she worked on', async () => {
+it('keeps quiet about a job that closing the app cut off, as it is picked up again', async () => {
   const held = new Promise<void>(() => {})
   answer = (ask, n) => (/tidy it up/.test(ask) ? (n ? { say: 'On it.' } : { call: ['start_work', { title: 'Tidy the shop', instructions: 'HELPER: tidy' }] }) : { say: 'Never said.', wait: held })
   await start()
@@ -176,9 +180,22 @@ it('says that closing the app ended what she worked on', async () => {
   await until('the job', () => asked.some((x) => /HELPER/.test(x.ask)))
   await nino.dispose()
   await start()
+  expect((await nino.openMain()).session!.messages.some((m) => m.role === 'user' && m.work)).toBe(false)
+  await nino.pickUp()
+  await until('the job again', () => nino.state().runningSessions.length > 0)
+  expect(nino.state().works[0]).toMatchObject({ title: 'Tidy the shop' })
+  // One that was cut off long ago isn't: she says how it ended.
+  await nino.dispose()
+  const sessions = path.join(dir, 'data', 'sessions')
+  for (const f of fs.readdirSync(sessions)) {
+    const s = JSON.parse(fs.readFileSync(path.join(sessions, f), 'utf8'))
+    if (s.meta.work) fs.writeFileSync(path.join(sessions, f), JSON.stringify({ ...s, meta: { ...s.meta, updatedAt: Date.now() - 30 * 86_400_000 } }))
+  }
+  await start()
+  await nino.pickUp()
   const last = (await nino.openMain()).session!.messages.at(-1)
-  expect(last).toMatchObject({ role: 'user', work: { title: 'Tidy the shop', ok: false, report: 'The app was closed before I was done.' } })
-  expect(last).not.toHaveProperty('work.stopped')
+  expect(last).toMatchObject({ role: 'user', work: { title: 'Tidy the shop', ok: false } })
+  expect(JSON.stringify(last)).toContain('The app was closed before I was done.')
 })
 
 it('runs an automation in the main chat while another chat stays on screen', async () => {

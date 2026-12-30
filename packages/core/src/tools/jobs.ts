@@ -83,6 +83,20 @@ export class JobRegistry {
     return [...this.jobs.values()]
   }
 
+  /** Hands a job over to whoever looks after it from now on; it is no longer listed or stopped here. */
+  release(id: string): Job | undefined {
+    const job = this.jobs.get(id)
+    this.jobs.delete(id)
+    return job
+  }
+
+  /** Looks after a job that another registry released, under an id of its own. */
+  adopt(job: Job): Job {
+    job.id = `job${this.next++}`
+    this.jobs.set(job.id, job)
+    return job
+  }
+
   /** Output produced since the last call. */
   takeNew(job: Job): string {
     const out = job.output.slice(job.read)

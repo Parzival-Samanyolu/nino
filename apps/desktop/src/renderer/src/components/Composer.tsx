@@ -1,3 +1,4 @@
+import { isThemeFile } from '../lib/themes'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AppState, AttachmentInput, PermissionMode } from '../../../shared/ipc'
 import { api } from '../lib/api'
@@ -38,6 +39,11 @@ let attachId = 0
 const drafts = new Map<string, { text: string; attachments: Pending[] }>()
 /** Whether something is written in a chat's message box but not sent. */
 export const hasDraft = (chatId: string) => drafts.has(chatId)
+/** Begins a message for somebody to finish, in a chat that is open or about to open. */
+export function startWriting(chatId: string, text: string) {
+  drafts.set(chatId, { text, attachments: drafts.get(chatId)?.attachments ?? [] })
+  window.dispatchEvent(new CustomEvent('nino:write', { detail: { chatId, text } }))
+}
 /** Sent messages, newest first, for the up arrow. */
 let sent: string[] = []
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/
@@ -166,7 +172,8 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
         ref.current?.focus()
         return
       }
-      add([...(e.dataTransfer?.files ?? [])])
+      // A theme isn't something to send: the window offers to add it (Themes.tsx).
+      add([...(e.dataTransfer?.files ?? [])].filter((f) => !isThemeFile(f.name)))
     }
     window.addEventListener('dragover', over)
     window.addEventListener('dragenter', enter)
@@ -204,6 +211,17 @@ export function Composer({ app, onState, onError, onOpenPicker, onUndo, placehol
       return before + piece + after
     })
   }
+
+  useEffect(() => {
+    const on = (e: Event) => {
+      const got = (e as CustomEvent<{ chatId: string; text: string }>).detail
+      if (got.chatId !== chatId) return
+      setText(got.text)
+      requestAnimationFrame(() => (ref.current?.focus(), ref.current?.setSelectionRange(got.text.length, got.text.length)))
+    }
+    window.addEventListener('nino:write', on)
+    return () => window.removeEventListener('nino:write', on)
+  }, [chatId])
 
   const pick = () =>
     api.files.pick().then((p) => p.length && setAttachments((a) => [...a, ...p.map((x) => ({ ...x, id: ++attachId }))]), onError)

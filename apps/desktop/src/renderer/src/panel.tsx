@@ -6,12 +6,14 @@ import { Nino } from './components/Nino'
 import { TASK_STATE } from './lib/task-state'
 import { CastContext, castOf, useCast } from './lib/cast'
 import { I18nProvider, useT } from './lib/i18n'
+import { wear } from './lib/wear'
 import { setMotion } from './lib/motion'
 import { useWhen } from './lib/when'
 import { formatCombo } from './lib/shortcuts'
 import './styles.css'
 import './shell.css'
 import './motion.css'
+import './themes.css'
 import './panel.css'
 
 const panel = (window as unknown as { panel: PanelApi }).panel
@@ -104,7 +106,7 @@ function Panel() {
   useEffect(() => {
     if (!state) return
     const root = document.documentElement
-    root.dataset.theme = state.theme
+    wear(state.theme, state.dress)
     setMotion(state.nino.move)
     if (state.fontFamily) root.style.setProperty('--sans', state.fontFamily)
   }, [state])

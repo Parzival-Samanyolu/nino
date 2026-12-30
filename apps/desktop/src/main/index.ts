@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, type WebContents } from 'electron'
-import { applyImport, LocalApi, LocalApiError, network, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl, quietUntil } from '@harness/core'
+import { applyImport, isPlainTheme, LocalApi, MAX_THEME_BYTES, THEME_EXT, ThemeError, LocalApiError, network, Telemetry, defaultScrubContext, scrubLocalApiEnv, telemetryUrl, quietUntil } from '@harness/core'
 import { characterIcon, showCharacter } from './character-icon'
 import { installedSettled, nameInstalled, showInstalled } from './installed-look'
 import { QuickEntry } from './quick-entry'
@@ -15,10 +15,14 @@ import { AppError, appName, buildAppMenu, setMainLanguage, tm } from './i18n'
 import { AppTray } from './tray'
 import { TrayPanel } from './tray-panel'
 import type { PanelAct } from '../shared/panel'
+import type { Dress, ThemeOffer } from '../shared/themes'
 import { errText, log } from './logger'
 import { tidySoon } from './tidy'
+import { PagePicker } from './page-picker'
 import { sampleResources } from './resources'
 import { loadShellPath } from './shell-path'
+import { ThemeArtist } from './theme-artist'
+import { ThemeStore } from './themes'
 import { initUpdater, checkForUpdates, installUpdate, updatePending } from './updater'
 
 let win: BrowserWindow | null = null
@@ -46,6 +50,12 @@ function serveMedia() {
     let file = ''
     try {
       const u = new URL(req.url)
+      if (u.hostname === 'theme') {
+        const [id = '', mode = '', part = ''] = u.pathname.slice(1).split('/').map(decodeURIComponent)
+        const got = themes?.picture(id, mode, part)
+        // Its address changes with the theme, so the page may keep it.
+        return got ? new Response(new Uint8Array(got.bytes), { headers: { 'content-type': got.type, 'x-content-type-options': 'nosniff', 'cache-control': 'max-age=31536000, immutable' } }) : new Response('Not found', { status: 404 })
+      }
       if (u.hostname === 'preview') {
         const got = controller?.previews.get(u.pathname.slice(1))
         return got ? new Response(new Uint8Array(got.data), { headers: { 'content-type': got.mediaType, 'x-content-type-options': 'nosniff' } }) : new Response('Not found', { status: 404 })
@@ -60,6 +70,8 @@ function serveMedia() {
   })
 }
 let controller: AppController
+let themes: ThemeStore | null = null
+const artist = new ThemeArtist()
 /** Share info. Made once the data folder is known; sends only while the user allows it and after first-run setup. */
 let telemetry: Telemetry | null = null
 /** The opt-in local settings API (Unix socket / named pipe); null unless started with --local-api or HARNESS_LOCAL_API=1. */
@@ -317,15 +329,19 @@ function showNote(n: Pick<BackgroundNotice, 'title' | 'body'> & Partial<Backgrou
   note.show()
 }
 
-/** The theme the window opens in ('system' resolved), passed to the page so its loading screen matches. */
-function windowTheme(): 'dark' | 'light' | 'oled' | 'contrast' {
-  const theme = controller?.getSettings().appearance.theme ?? 'system'
-  return theme === 'system' ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light') : theme
+/** What a window wears now: black and white under it, and the color theme over that. Passed to the page so its loading screen matches. */
+function windowTheme(): { theme: 'dark' | 'light' | 'oled' | 'contrast'; dress: Dress | null } {
+  const a = controller?.getSettings().appearance
+  const theme = a?.theme ?? 'system'
+  const dark = nativeTheme.shouldUseDarkColors
+  const dress = themes?.dress(theme, a?.themeMode === 'system' || !a ? dark : a.themeMode === 'dark') ?? null
+  return { dress, theme: dress ? dress.base : theme === 'dark' || theme === 'light' || theme === 'oled' || theme === 'contrast' ? theme : dark ? 'dark' : 'light' }
 }
 
 /** Shown before the renderer paints: each theme's --bg in sRGB, so the window doesn't flash. */
 function windowBackground(): string {
-  return { oled: '#000000', contrast: '#000000', dark: '#141414', light: '#ffffff' }[windowTheme()]
+  const { theme, dress } = windowTheme()
+  return dress?.vars['--bg'] ?? { oled: '#000000', contrast: '#000000', dark: '#141414', light: '#ffffff' }[theme]
 }
 
 /** True when `url` is the app's own page (the dev server, or the bundled index.html). */
@@ -383,6 +399,8 @@ function windowButtons() {
   return { x: major >= 26 || major === 16 ? 12 : 15, y: 19 }
 }
 
+const picker = new PagePicker(() => win)
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -399,11 +417,15 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: true,
+      // A page in the live preview that asks and asks can be told to stop.
+      safeDialogs: true,
     },
   })
+  picker.guard(win)
   win.once('ready-to-show', () => win?.show())
   win.on('show', () => controller.seen())
   win.once('closed', () => {
+    artist.close()
     // A hidden box must not keep the app open, unless the app is to stay.
     if (!keepRunning()) (quick?.close(), panel?.close())
     else if (!quitting && process.platform !== 'darwin' && tray.shown) noteStillRunning()
@@ -430,11 +452,11 @@ function createWindow() {
   })
 
   // The theme and the face ride along in the URL so the page paints its loading screen with them before settings arrive.
-  const theme = windowTheme()
+  const { theme, dress } = windowTheme()
   const face = controller?.getSettings().appearance.character ?? 'nino'
   showCharacter(face, win)
-  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}?theme=${theme}&face=${face}`)
-  else win.loadFile(path.join(__dirname, '../renderer/index.html'), { query: { theme, face } })
+  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}?theme=${theme}&face=${face}${dress ? `&dress=${encodeURIComponent(JSON.stringify(dress))}` : ''}`)
+  else win.loadFile(path.join(__dirname, '../renderer/index.html'), { query: { theme, face, ...(dress && { dress: JSON.stringify(dress) }) } })
 }
 
 /**
@@ -445,6 +467,52 @@ function createWindow() {
 function whatsappBridgeSource(): string {
   return app.isPackaged ? path.join(process.resourcesPath, 'whatsapp-bridge') : path.join(app.getAppPath(), 'resources', 'whatsapp-bridge')
 }
+
+/** The app's own themes: beside app.asar when packaged, the repo folder in development. */
+function ownThemes(): string {
+  return app.isPackaged ? path.join(process.resourcesPath, 'themes') : path.join(app.getAppPath(), 'resources', 'themes')
+}
+
+/** A theme file opened from outside, shown once the window is there. */
+let offered: ThemeOffer | null = null
+const themeFileIn = (args: string[]) => args.slice(1).find((a) => !a.startsWith('-') && a.toLowerCase().endsWith(THEME_EXT))
+
+/** Reads a theme file; the message is for whoever opened it. */
+function offerTheme(text: string): ThemeOffer {
+  try {
+    return themes!.offer(text)
+  } catch (e) {
+    if (!(e instanceof ThemeError)) throw e
+    throw new AppError(e.reason === 'newer' ? 'main.error.themeNewer' : e.reason === 'not-a-theme' ? 'main.error.notATheme' : 'main.error.themeBroken')
+  }
+}
+
+function readThemeFile(file: string): string {
+  if (fs.statSync(file).size > MAX_THEME_BYTES) throw new AppError('main.error.themeBroken')
+  return fs.readFileSync(file, 'utf8')
+}
+
+/** A theme file was opened with the app: the window shows what it is and asks whether to add it. */
+function openThemeFile(file: string) {
+  try {
+    offered = offerTheme(readThemeFile(file))
+  } catch (e) {
+    log.warn('themes', `A theme file can't be opened: ${errText(e)}`)
+    dialog.showErrorBox(appName(), e instanceof AppError ? e.message : tm('main.error.themeBroken'))
+    return
+  }
+  showWindow()
+  send({ type: 'theme_offer', offer: offered })
+}
+
+/** Opened before the app was ready (macOS sends it that early). */
+let openLater: string | null = null
+app.on('open-file', (e, file) => {
+  if (!file.toLowerCase().endsWith(THEME_EXT)) return
+  e.preventDefault()
+  if (themes && controller) openThemeFile(file)
+  else openLater = file
+})
 
 function handle(channel: string, fn: (...args: any[]) => unknown) {
   ipcMain.handle(channel, async (_e, ...args) => {
@@ -485,6 +553,49 @@ function registerIpc() {
       throw new Error(tm('main.error.invalidJson', { detail: (e as Error).message }))
     }
     return settingsChanged(c.importSettings(raw))
+  })
+  const t = themes!
+  handle('themes.now', () => t.now())
+  handle('themes.info', (id: unknown) => t.info(String(id)))
+  handle('themes.waiting', () => offered)
+  handle('themes.keep', async () => {
+    const id = t.keepDraft()
+    if (!id) return c.state()
+    const state = await settingsChanged(c.useTheme(id))
+    t.dropDraft()
+    return state
+  })
+  handle('themes.drop', () => t.dropDraft())
+  handle('themes.edit', (id: unknown) => {
+    const theme = t.get(String(id))
+    if (theme) t.setDraft(theme, String(id))
+  })
+  handle('themes.rename', (id: unknown, name: unknown) => t.rename(String(id), String(name)))
+  handle('themes.copy', (id: unknown, name: unknown) => t.copy(String(id), String(name)))
+  handle('themes.remove', (id: unknown) => {
+    t.remove(String(id))
+    // The one that was on is gone: the main theme, and the setting says so.
+    const on = c.getSettings().appearance.theme
+    return !isPlainTheme(on) && !t.info(on) ? settingsChanged(c.useTheme('azerbaijan')) : c.state()
+  })
+  handle('themes.export', async (id: unknown, name: unknown) => {
+    const out = t.export(String(id), typeof name === 'string' ? name : undefined)
+    if (!out) return false
+    const r = await dialog.showSaveDialog(win!, { defaultPath: out.name, filters: [{ name: tm('main.dialog.theme'), extensions: [THEME_EXT.slice(1)] }] })
+    if (r.canceled || !r.filePath) return false
+    fs.writeFileSync(r.filePath, out.text)
+    return true
+  })
+  handle('themes.open', async () => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], filters: [{ name: tm('main.dialog.theme'), extensions: [THEME_EXT.slice(1)] }] })
+    return r.canceled || !r.filePaths[0] ? null : offerTheme(readThemeFile(r.filePaths[0]))
+  })
+  handle('themes.read', (text: unknown) => offerTheme(String(text)))
+  handle('themes.answer', async (ticket: unknown, yes: unknown) => {
+    if (offered?.ticket === ticket) offered = null
+    if (yes !== true) return void t.decline(String(ticket))
+    const id = t.accept(String(ticket))
+    return id ? settingsChanged(c.useTheme(id)) : undefined
   })
   handle('keys.set', (id, key) => c.setKey(id, key))
   handle('accounts.add', (providerId, label, key) => c.addAccount(providerId, label, key))
@@ -545,6 +656,13 @@ function registerIpc() {
   handle('agent.retry', () => c.retry())
   handle('agent.revert', (at, file) => c.revert(at, file))
   handle('agent.undo', (at?: number) => c.undo(at))
+  handle('preview.open', (on) => c.openPreview(!!on))
+  handle('preview.show', (what) => c.againPreview(what))
+  handle('preview.check', () => c.checkPreview())
+  handle('preview.reload', () => picker.reload(true))
+  handle('preview.pick', (where) => picker.pick(where))
+  handle('preview.stopPick', () => picker.stop())
+  handle('preview.ask', (text, pick) => c.askPreview(String(text), pick))
   handle('works.stop', (id) => c.endWork(String(id)))
   handle('works.read', (id) => c.readWork(String(id)))
   handle('works.undo', (id) => c.undoWork(String(id)))
@@ -747,8 +865,10 @@ scrubLocalApiEnv()
 // One copy at a time: a second launch focuses the open window instead.
 const gotInstanceLock = app.requestSingleInstanceLock()
 if (!gotInstanceLock) app.quit()
-app.on('second-instance', () => {
-  if (controller) showWindow()
+app.on('second-instance', (_e, argv) => {
+  const file = themeFileIn(argv)
+  if (controller && themes && file) openThemeFile(file)
+  else if (controller) showWindow()
 })
 
 // Uncaught errors in main, for share info. The monitor leaves Electron's own handling as it is.
@@ -789,7 +909,8 @@ app.whenReady().then(async () => {
   })
   if (applyImport(app.getPath('userData'))) log.info('app', 'Settings brought in from Xarı are in place')
   network.online = () => net.isOnline()
-  controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, shareInfoOff: !url, shrink, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings(), online: () => net.isOnline(), watching })
+  themes = new ThemeStore(ownThemes(), path.join(app.getPath('userData'), 'themes'), () => send({ type: 'themes', now: themes!.now() }), (text) => log.warn('themes', text))
+  controller = new AppController(app.getPath('userData'), app.getVersion(), send, notify, { telemetry, themes: { store: themes, artist }, shareInfoOff: !url, shrink, whatsappBridge: whatsappBridgeSource(), onLanguage: languageChanged, onSettingsChanged: () => applyDesktopSettings(), online: () => net.isOnline(), watching, reloadPreview: () => void picker.reload() })
   languageChanged()
   telemetry.event('app.start', { packaged: app.isPackaged })
   telemetry.start()
@@ -812,6 +933,7 @@ app.whenReady().then(async () => {
   })
   serveMedia()
   setPermissionHandlers()
+  PagePicker.allowFrames()
   await controller.restoreWorkspace()
   controller.startMcp()
   controller.startSchedules()
@@ -819,6 +941,8 @@ app.whenReady().then(async () => {
   // Only the instance holding the profile's lock may own the socket: starting clears a stale one.
   if (localApiRequested && gotInstanceLock) await startLocalApi()
   createWindow()
+  const themeFile = openLater ?? themeFileIn(process.argv)
+  if (themeFile) openThemeFile(themeFile)
   if (controller.getSettings().app.onboarded) sendSnapshot()
   initUpdater(send, controller.getSettings().app.autoUpdate)
   controller.startPriceUpdates()

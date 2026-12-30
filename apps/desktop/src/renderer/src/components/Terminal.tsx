@@ -153,7 +153,7 @@ function TerminalView({ cwd, program, active, platform, font, onExit, onRestart,
     ro.observe(el)
     // Follow theme changes.
     const mo = new MutationObserver(() => (term.options.theme = themeFromCss()))
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-worn'] })
 
     return () => {
       disposed = true

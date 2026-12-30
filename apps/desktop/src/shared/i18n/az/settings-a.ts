@@ -230,7 +230,7 @@ export default {
   'settings.kw.budgets': 'xərc limiti',
   'settings.kw.layout': 'sadə elit panellər terminal',
   'settings.kw.language': 'interfeys tərcümə',
-  'settings.kw.theme': 'tünd açıq oled qara kontrast',
+  'settings.kw.theme': 'rənglər öz temanız fon tünd açıq oled qara kontrast azərbaycan xalça yanar dağ i̇çərişəhər şəki göygöl kağız xəzər nar',
   'settings.kw.uiFont': 'şrift',
   'settings.kw.codeFont': 'monoşrift',
   'settings.kw.density': 'yığcam sıx',

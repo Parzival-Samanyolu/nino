@@ -9,6 +9,7 @@ import { Markdown } from '../lib/Markdown'
 import { PLAIN_TOOLS } from '../lib/tool-names'
 import { Approval } from './Approval'
 import { Fold } from './Fold'
+import { HelperFace } from './Helper'
 import { AppIcon } from './icons'
 import { Question } from './Question'
 import { UndoDialog } from './UndoDialog'
@@ -34,7 +35,10 @@ const busy = (app: AppState, id: string) => app.runningSessions.includes(id)
 /** What a job does right now, in a few words. */
 function useStep(id: string): string {
   const { t } = useT()
-  const live = useContext(WorkContext)?.lives[id]
+  const ctx = useContext(WorkContext)
+  const checking = ctx?.app.works.find((w) => w.id === id)?.checking
+  const live = ctx?.lives[id]
+  if (checking) return t('work.checking', { command: checking })
   const tool = live && Object.values(live.tools).findLast((x) => !x.done)
   if (tool) return `${PLAIN_TOOLS[tool.name] ? t(PLAIN_TOOLS[tool.name]!) : tool.name} ${tool.subject.replace(/\s+/g, ' ')}`.trim()
   return t(live?.streamText ? 'shell.status.writing' : 'shell.status.thinking')
@@ -84,6 +88,7 @@ function WorkRow({ work, plain }: { work: WorkView; /** Nino asks, with nothing 
   const { t } = useT()
   const cast = useCast()
   const step = useStep(work.id)
+  const faces = app.settings.appearance.nino
   const [open, setOpen] = useState(false)
   const approval = pending.find((p) => p.sessionId === work.id)?.request
   const question = app.questions.find((q) => q.sessionId === work.id)?.request
@@ -93,7 +98,8 @@ function WorkRow({ work, plain }: { work: WorkView; /** Nino asks, with nothing 
       {plain ? <p className="muted small ellipsis">{work.title}</p> : (
       <header>
         <button className="work-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {asks ? <AppIcon name={approval ? 'shield' : 'chats'} size={16} /> : <Dots />}
+          {faces.show ? <HelperFace size={30} state={asks ? 'awaiting' : 'running'} move={faces.move} /> : asks ? <AppIcon name={approval ? 'shield' : 'chats'} size={16} /> : <Dots />}
+          <span className="helper-name">{cast.helper.name}</span>
           <b className="ellipsis">{work.title}</b>
           <span className="muted small ellipsis work-step-now">{approval ? t('shell.status.waiting') : question ? t('shell.status.question') : step}</span>
         </button>
@@ -102,7 +108,7 @@ function WorkRow({ work, plain }: { work: WorkView; /** Nino asks, with nothing 
           <AppIcon name="stop" size={18} />
         </button>
       </header>)}
-      {approval && <Approval keepFocus key={approval.callId} request={approval} who={cast.main.name} onAnswer={(a) => onAnswer(work.id, approval.callId, a)} />}
+      {approval && <Approval keepFocus key={approval.callId} request={approval} who={plain ? cast.main.name : cast.helper.name} onAnswer={(a) => onAnswer(work.id, approval.callId, a)} />}
       {question && <Question keepFocus key={question.callId} request={question} onAnswer={(text) => void api.agent.answer(work.id, question.callId, text).then(onState, onError)} />}
       <Fold open={open && !asks}>
         <Steps id={work.id} />
@@ -148,16 +154,26 @@ function Steps({ id, onRead }: { id: string; onRead?: (s: WorkSteps | null) => v
   // Read again after each step.
   const done = live ? Object.values(live.tools).filter((x) => x.done).length : 0
   const running = !!ctx && busy(ctx.app, id)
+  const { checking, startedAt } = ctx?.app.works.find((w) => w.id === id) ?? {}
   useEffect(() => {
     let on = true
     api.works.read(id).then((s) => on && (setGot(s), onRead?.(s)), () => {})
     return () => void (on = false)
     // Whoever shows them only listens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, done, running])
+  }, [id, done, running, checking, startedAt])
   if (!got) return null
   const results = new Map(got.messages.flatMap((m) => (m.role === 'tool' ? [[m.toolCallId, m.content] as const] : [])))
   const rows = got.messages.flatMap((m, i) => {
+    if (m.role === 'user' && m.check)
+      return [
+        <div key={i} className="work-step work-check">
+          <span className="tool-glyph" aria-hidden>
+            <AppIcon name={m.check.ok ? 'check' : 'close'} size={15} />
+          </span>
+          <span className="ellipsis" title={m.check.command}>{t(m.check.ok ? 'work.checkOk' : 'work.checkFailed', { command: m.check.command })}</span>
+        </div>,
+      ]
     if (m.role === 'user') return i === 0 || !m.synthetic ? [<p key={i} className="work-told muted small">{m.content}</p>] : []
     if (m.role !== 'assistant') return []
     return [
@@ -188,6 +204,14 @@ function Steps({ id, onRead }: { id: string; onRead?: (s: WorkSteps | null) => v
     <div className="work-steps" tabIndex={0} aria-label={t('work.steps')}>
       {rows}
       {running && live?.streamText && <div className="work-said"><Markdown text={live.streamText} /></div>}
+      {checking && (
+        <div className="work-step work-check">
+          <span className="tool-glyph" aria-hidden>
+            <Dots />
+          </span>
+          <span className="ellipsis" title={checking}>{t('work.checking', { command: checking })}</span>
+        </div>
+      )}
     </div>
   )
 }
@@ -218,31 +242,63 @@ type Work = NonNullable<Extract<ChatMessage, { role: 'user' }>['work']>
 /** What came of a job of the main chat, as Nino's own message, with the line that takes its changes back. */
 export function WorkMessage({ work, fresh, onState, onError }: { work: Work; fresh: boolean; onState: (s: AppState) => void; onError: (e: unknown) => void }) {
   const { t } = useT()
-  const ctx = useContext(WorkContext)
-  const mine = ctx?.app.works.find((w) => w.id === work.sessionId)
-  const { ask, dialog } = useUndoWork(work.sessionId, onState, onError)
   // You stopped it yourself, so there is nothing to tell.
   if (work.stopped && !work.files) return null
+  // She looks it over first; her words come with her own message, and what it changed under them.
+  if (work.quiet) return null
   const text = [work.ok || work.stopped ? '' : t('work.failed', { title: work.title }), work.stopped ? '' : work.report.trim()].filter(Boolean).join('\n\n')
   return (
     <>
       <div className={`assistant from-work ${fresh ? 'fresh' : ''}`}>
         <Markdown text={text || t('common.done')} />
       </div>
-      {!!work.files && mine && (
-        <div className={`revert-bar ${mine.undone ? 'undone' : ''}`}>
-          <span className="muted small">{mine.undone ? t('work.undone') : t('work.files', { count: work.files })}</span>
-          {!mine.undone && (
-            <button className="link small undo-turn" onClick={ask}>
-              <span aria-hidden>↶ </span>
-              {t('chat.undo.button')}
-            </button>
-          )}
-        </div>
-      )}
+      <WorkFiles work={work} onState={onState} onError={onError} />
+    </>
+  )
+}
+
+/** How many files a job changed, with the line that takes its changes back. */
+export function WorkFiles({ work, onState, onError }: { work: Work; onState: (s: AppState) => void; onError: (e: unknown) => void }) {
+  const { t } = useT()
+  const mine = useContext(WorkContext)?.app.works.find((w) => w.id === work.sessionId)
+  const { ask, dialog } = useUndoWork(work.sessionId, onState, onError)
+  const page = useContext(WorkContext)?.app.preview
+  const shows = page?.work === work.sessionId && !page.open
+  if ((!work.files && !shows) || !mine) return null
+  return (
+    <>
+      <div className={`revert-bar ${mine.undone ? 'undone' : ''}`}>
+        {shows && (
+          <button className="btn small preview-open" onClick={() => void api.preview.open(true).then(onState, onError)}>
+            <AppIcon name="eye" size={16} /> {t('preview.open')}
+          </button>
+        )}
+        {!!work.files && <span className="muted small">{mine.undone ? t('work.undone') : t('work.files', { count: work.files })}</span>}
+        {!!work.files && !mine.undone && (
+          <button className="link small undo-turn" onClick={ask}>
+            <span aria-hidden>↶ </span>
+            {t('chat.undo.button')}
+          </button>
+        )}
+      </div>
       {dialog}
     </>
   )
+}
+
+/** Where the main chat shows what a job changed that she looked over herself: under the turn that did, for the job's last time only. */
+export function lookedOver(messages: ChatMessage[], running: boolean): Map<number, Work[]> {
+  const at = new Map<number, Work[]>()
+  const last = new Map<string, number>()
+  messages.forEach((m, i) => m.role === 'user' && m.work && last.set(m.work.sessionId, i))
+  messages.forEach((m, i) => {
+    if (m.role !== 'user' || !m.work?.quiet || last.get(m.work.sessionId) !== i) return
+    const next = messages.findIndex((x, j) => j > i && x.role === 'user' && x.synthetic !== 'reminder' && !(x.work?.quiet) && !x.aside)
+    if (next < 0 && running) return
+    const end = next < 0 ? messages.length - 1 : next - 1
+    at.set(end, [...(at.get(end) ?? []), m.work])
+  })
+  return at
 }
 
 /** On the Tasks page: what a job of the main chat did so far, with a way to stop it or take its changes back. */
@@ -313,6 +369,11 @@ export function WorkCard({ work, fresh, chat, onState, onError }: { work: Work; 
         {(mine || chat) && (
           <button className="link small" aria-expanded={steps} onClick={() => setSteps(!steps)}>
             {t('work.steps')}
+          </button>
+        )}
+        {ctx?.app.preview?.work === work.sessionId && !ctx.app.preview.open && (
+          <button className="link small" onClick={() => void api.preview.open(true).then(onState, onError)}>
+            {t('preview.open')}
           </button>
         )}
         {!!work.files && <span className="muted small">{t('work.files', { count: work.files })}</span>}

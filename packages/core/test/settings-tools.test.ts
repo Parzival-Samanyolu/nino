@@ -61,7 +61,7 @@ describe('settings tools', () => {
     const { patch, c, settings } = setup()
     const out = await run(patch, { patch: { appearance: { theme: 'dark' }, permissions: { mode: 'auto' } } }, c)
     expect(out.isError).toBe(true)
-    expect(settings().appearance.theme).toBe('system')
+    expect(settings().appearance.theme).toBe('azerbaijan')
     expect(settings().permissions.mode).not.toBe('auto')
   })
 

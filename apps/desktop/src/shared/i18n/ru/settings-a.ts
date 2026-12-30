@@ -230,7 +230,7 @@ export default {
   'settings.kw.budgets': 'лимит расходов',
   'settings.kw.layout': 'базовая элитная панели терминал',
   'settings.kw.language': 'интерфейс перевод локализация',
-  'settings.kw.theme': 'тёмная светлая oled чёрная контраст',
+  'settings.kw.theme': 'цвета своя тема фон тёмная светлая oled чёрная контраст азербайджан ковёр янардаг ичери-шехер шеки гёйгёль бумага каспий гранат',
   'settings.kw.uiFont': 'гарнитура',
   'settings.kw.codeFont': 'моноширинный',
   'settings.kw.density': 'компактный плотность',

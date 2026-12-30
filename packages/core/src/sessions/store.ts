@@ -36,7 +36,9 @@ export interface SessionMeta {
   /** Work the main chat handed to this one; its result is reported there. Only in chats from before `work`. */
   fromMain?: boolean
   /** A job in the background of another chat, which shows it and gets its report. It isn't listed itself. */
-  work?: { chat: string; /** Its changes were put back. */ undone?: boolean }
+  work?: WorkMeta
+  /** A job this chat started is done and hasn't been looked over yet: its next turn is about that. */
+  owes?: boolean
   /** A morning brief's own run. The brief itself is told in the main chat, so this isn't listed. */
   brief?: boolean
   /** A run of an automation that tells its result in the main chat; it isn't listed either. */
@@ -47,6 +49,26 @@ export interface SessionMeta {
   gatewayEnded?: number
   /** How the latest turn is going or ended (the session's `turn`), for lists of chats. */
   ended?: 'running' | TurnEndReason
+}
+
+/** What the app keeps about a job, so it can go on after the app was closed. */
+export interface WorkMeta {
+  chat: string
+  /** Its changes were put back. */
+  undone?: boolean
+  /** Not told yet to the chat that started it. */
+  open?: boolean
+  /** The command that proves it done. The app runs it when the job says it is, and hands the job back while it fails. */
+  check?: string
+  /** The check it was given, before it named another. */
+  given?: string
+  /** Times the check failed since the job was last given something to do, and its last failure (the same again and again gets nowhere). */
+  tries?: number
+  failure?: string
+  /** Times it went on by itself after the step limit, was sent back after a look, and was picked up after the app was closed. */
+  went?: number
+  sent?: number
+  picked?: number
 }
 
 export interface Session {

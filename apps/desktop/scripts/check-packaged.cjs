@@ -45,13 +45,16 @@ async function open(name, port, data, fn, extra = {}) {
     const page = await until(`the ${name} window`, async () => {
       if (exited) return { gone: exited }
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
-      return list.find((t) => t.type === 'page' && !/quick|panel/.test(t.url))
+      return list.find((t) => t.type === 'page' && !/(quick|panel)\.html/.test(t.url))
     })
     if (page.gone) throw new Error(`The app did not stay open: ${page.gone}`)
     ws = new WebSocket(page.webSocketDebuggerUrl)
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = () => no(new Error('No connection to the window')))))
     const waiting = new Map()
     let id = 0
+    const click = async (x, y) => {
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 })
+    }
     ws.onmessage = (m) => {
       const r = JSON.parse(m.data)
       waiting.get(r.id)?.(r)
@@ -68,7 +71,7 @@ async function open(name, port, data, fn, extra = {}) {
       if (r?.result?.data) fs.writeFileSync(path.join(shots, `${process.platform}-${file}.png`), Buffer.from(r.result.data, 'base64'))
     }
     try {
-      await fn({ run, shot })
+      await fn({ run, shot, click })
     } catch (e) {
       await shot(`${name}-failed`)
       throw e
@@ -119,12 +122,36 @@ async function ask(page, expression) {
 async function main() {
   fs.mkdirSync(shots, { recursive: true })
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'nino-check-'))
-  const model = http.createServer((req, res) => {
-    req.resume()
+  const colors = { background: '#0a1420', rail: '#071019', panel: '#11202f', raised: '#1a2f42', line: '#22394e', outline: '#6e8ba3', text: '#edf5fa', quiet: '#9db5c6', accent: '#3fc3b8', onAccent: '#04211e', danger: '#ff8f86', added: '#86d58a' }
+  const drawing = (box, d) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"><path fill="#1f8f86" d="${d}"/></svg>`
+  const theme = { name: 'Test night', colors, stripe: ['#3fc3b8', '#e8b85a', '#1f5f9a'], border: { svg: drawing('0 0 32 48', 'M16 0L32 24L16 48L0 24Z') }, scene: { svg: drawing('0 0 1000 480', 'M0 300L250 240L500 320L760 230L1000 300V480H0Z') } }
+  const model = http.createServer(async (req, res) => {
+    let body = ''
+    for await (const part of req) body += part
     if (req.method !== 'POST') return res.setHeader('content-type', 'application/json').end('{"data":[{"id":"stand-in"}]}')
     res.setHeader('content-type', 'text/event-stream')
     const part = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', model: 'stand-in', choices: [{ index: 0, delta, finish_reason }] })}\n\n`)
-    part({ role: 'assistant', content: 'The packaged app works.' })
+    const messages = JSON.parse(body).messages
+    if (/make me a theme/.test(JSON.stringify(messages.filter((m) => m.role === 'user').slice(-1))) && messages.at(-1).role === 'user') {
+      part({ role: 'assistant', tool_calls: [{ index: 0, id: 'theme-1', type: 'function', function: { name: 'make_theme', arguments: JSON.stringify(theme) } }] })
+      part({}, 'tool_calls')
+      return res.end('data: [DONE]\n\n')
+    }
+    const last = messages.at(-1)
+    const asked = JSON.stringify(messages.findLast((m) => m.role === 'user')?.content ?? '')
+    const step = messages.length - 1 - messages.findLastIndex((m) => m.role === 'user')
+    const call = (name, args) => {
+      part({ role: 'assistant', tool_calls: [{ index: 0, id: `${name}-${messages.length}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] })
+      part({}, 'tool_calls')
+      return res.end('data: [DONE]\n\n')
+    }
+    // A whole job: she hands it over, his first try fails the check, his second passes, and she looks it over.
+    if (/The shop adds up wrong/.test(asked) && last.role === 'user') return call('start_work', { title: 'Fix the shop', instructions: 'JOB: sum.js should add', project: 'shop', check: 'node check.js' })
+    if (/JOB: sum\.js/.test(asked) && !/handed over/.test(asked) && step < 4) return [() => call('read_file', { path: 'sum.js' }), () => call('edit_file', { path: 'sum.js', old_string: 'a - b', new_string: 'a * b' })][step / 2 | 0]()
+    if (/and it failed/.test(asked) && step < 6) return [() => call('read_file', { path: 'sum.js' }), () => call('edit_file', { path: 'sum.js', old_string: 'a * b', new_string: 'a + b' }), () => call('preview', { path: '.', title: 'Shop' })][step / 2 | 0]()
+    if (/which you handed over/.test(asked) && last.role === 'user') return call('review_work', { id: /\(id ([\w-]+)\)/.exec(asked)[1] })
+    const says = /which you handed over/.test(asked) ? (/a \+ b/.test(JSON.stringify(last.content)) ? 'The shop adds up again.' : `Not right: ${last.content}`) : /live preview/.test(asked) ? (/button “Buy”/.test(asked) ? 'I see the Buy button.' : asked) : 'The packaged app works.'
+    part({ role: 'assistant', content: says })
     part({}, 'stop')
     res.end('data: [DONE]\n\n')
   })
@@ -153,6 +180,9 @@ async function main() {
     const code = fs.realpathSync.native(work) + path.sep + 'shop'
     fs.mkdirSync(data)
     fs.mkdirSync(code)
+    fs.writeFileSync(path.join(code, 'sum.js'), 'exports.sum = (a, b) => a - b\n')
+    fs.writeFileSync(path.join(code, 'check.js'), "if (require('./sum.js').sum(2, 3) !== 5) { console.log('2 + 3 is not', require('./sum.js').sum(2, 3)); process.exit(1) }\n")
+    fs.writeFileSync(path.join(code, 'index.html'), '<!doctype html><title>Shop</title><body style="font:20px sans-serif;padding:40px;background:#fdf6e8"><h1>Shop</h1><button style="font:inherit;position:absolute;left:40px;top:120px;width:200px;height:80px">Buy</button>')
     fs.writeFileSync(
       path.join(data, 'settings.json'),
       JSON.stringify({
@@ -161,12 +191,29 @@ async function main() {
         models: { default: { providerId: 'stand-in', modelId: 'stand-in' } },
         appearance: { theme: 'dark', language: 'en' },
         memory: { autoReview: false },
+        permissions: { mode: 'auto' },
       }),
     )
-    await open('main', 9342, data, async ({ run, shot }) => {
+    await open('main', 9342, data, async ({ run, shot, click }) => {
       await until('the main window', () => run(`!!document.querySelector('.rail') && !!document.querySelector('.composer textarea')`))
       if (!(await run(`!!document.querySelector('.home-hello')`))) throw new Error('The main chat is not what opens first')
       console.log('ok  main window')
+      // Settings from before the color themes: the main one is on, with its pictures from the app's own files.
+      const look = await until('the Azerbaijan theme', () => run(`document.documentElement.dataset.look`))
+      if (look !== 'azerbaijan') throw new Error(`The app opened in the wrong theme: ${look}`)
+      const themes = await run(`(async () => {
+        const seen = []
+        for (const id of ['azerbaijan', 'carpet', 'yanar-dag', 'old-city', 'sheki', 'goygol', 'paper', 'caspian', 'pomegranate']) {
+          const t = await window.harness.themes.info(id)
+          for (const l of [t.light, t.dark]) for (const p of l ? [l.border, l.pattern, l.scene, l.send] : []) if (p) { const i = new Image(); i.src = p.image; await i.decode() }
+          seen.push(id)
+        }
+        return seen.length
+      })()`)
+      if (themes !== 9) throw new Error(`Only ${themes} themes can be read`)
+      await sleep(600)
+      await shot('start')
+      console.log('ok  nine themes with their pictures')
       // The system draws the window buttons, so only a picture of the screen shows them.
       if (process.platform === 'darwin') {
         await sleep(1500)
@@ -184,6 +231,39 @@ async function main() {
       await sleep(800)
       await shot('chat')
       console.log('ok  chat')
+
+      await run(`window.harness.agent.send('make me a theme')`)
+      await until('the theme she makes', () => run(`document.documentElement.dataset.look === 'draft' && document.documentElement.dataset.parts === 'stripe border scene'`))
+      await run(`window.harness.themes.keep()`)
+      await until('the kept theme', () => run(`document.documentElement.dataset.look === 'my:test-night'`))
+      await sleep(600)
+      await shot('own-theme')
+      console.log('ok  a theme made in the chat and kept')
+
+      await run(`window.harness.agent.send('The shop adds up wrong')`)
+      await until('the job she handed over', () => run(`document.body.innerText.includes('The shop adds up again.')`))
+      if (!/a \+ b/.test(fs.readFileSync(path.join(code, 'sum.js'), 'utf8'))) throw new Error('The job is said to be done, and the file is not fixed')
+      console.log('ok  a job handed over, sent back by its check, fixed and looked over')
+      if (await run(`!!document.querySelector('.side-preview')`)) throw new Error('A job opened the preview by itself')
+      await run(`document.querySelector('.preview-open').click()`)
+      await until('the live preview', () => run(`!!document.querySelector('.side-preview iframe.in')`))
+      await sleep(600)
+      await shot('preview')
+      await run(`document.querySelector('.preview-pick').click()`)
+      await sleep(1000)
+      const at = await run(`(() => { const r = document.querySelector('.side-preview iframe').getBoundingClientRect(); return [r.x + 100, r.y + 160] })()`)
+      await click(at[0], at[1])
+      await until('what should change', () => run(`!!document.querySelector('.preview-ask')`), 15_000)
+      await shot('preview-ask')
+      await run(`(() => {
+        const box = document.querySelector('.preview-ask textarea')
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Bigger')
+        box.dispatchEvent(new Event('input', { bubbles: true }))
+        setTimeout(() => box.form.requestSubmit(), 200)
+      })()`)
+      await until('the clicked part in the chat', () => run(`document.body.innerText.includes('I see the Buy button.')`))
+      await run(`window.harness.preview.open(false)`)
+      console.log('ok  live preview, and a click on a part of it')
 
       if (process.platform === 'darwin') {
         const pages = async () => (await fetch('http://127.0.0.1:9342/json')).json()

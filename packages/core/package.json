@@ -1,6 +1,6 @@
 {
   "name": "@harness/core",
-  "version": "0.0.7-alpha",
+  "version": "0.0.8-alpha",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
@@ -26,7 +26,8 @@
     "./tasks": "./src/sessions/tasks.ts",
     "./automations": "./src/automations/plan.ts",
     "./schedule": "./src/schedule/next.ts",
-    "./ask-reasons": "./src/permissions/reasons.ts"
+    "./ask-reasons": "./src/permissions/reasons.ts",
+    "./themes": "./src/themes/look.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

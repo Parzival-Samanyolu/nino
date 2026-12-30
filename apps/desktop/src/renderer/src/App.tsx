@@ -3,7 +3,9 @@ import { ChatGptWelcome } from './components/ChatGpt'
 import type { AgentEvent, AppState, MemoryFact, PermissionAnswer, PermissionRequest, UpdateStatus } from '../../shared/ipc'
 import { api } from './lib/api'
 import { Chat } from './components/Chat'
-import { Composer, hasDraft } from './components/Composer'
+import { Composer, hasDraft, startWriting } from './components/Composer'
+import { ThemeBar, ThemeOfferDialog } from './components/Themes'
+import { useTalkToNino, useWearing } from './lib/themes'
 import { ModelPicker } from './components/ModelPicker'
 import { Resizer, RightPanel, type RightTab } from './components/Panels'
 import { SettingsPage } from './components/settings/SettingsPage'
@@ -25,6 +27,7 @@ import { StatusBar } from './components/StatusBar'
 import { TasksPage } from './components/TasksPage'
 import { AutomationsPage } from './components/AutomationsPage'
 import { onOpenAutomations, openAutomations } from './lib/automations'
+import { PreviewPanel } from './components/PreviewPanel'
 import { TerminalPanel } from './components/Terminal'
 import { onRunProgram } from './lib/run-program'
 import { Onboarding } from './components/Onboarding'
@@ -38,7 +41,7 @@ import { I18nProvider, useT } from './lib/i18n'
 import { makeT, type Vars } from '@harness/core/i18n'
 import { CATALOGS, type MessageKey } from '../../shared/i18n/catalog'
 import { errorInfo, errorText } from './lib/errors'
-import { changeTheme, setMotion } from './lib/motion'
+import { setMotion } from './lib/motion'
 import { MediaPage } from './components/media/MediaPage'
 import type { MediaArea } from './lib/media'
 
@@ -279,6 +282,8 @@ export function App() {
   /** The automation another screen asked to see. */
   const [autoOpen, setAutoOpen] = useState<string | null>(null)
   const openAutos = useRef<(id: string | null) => void>(() => {})
+  const talk = useRef((_text: string) => {})
+  useTalkToNino((text) => talk.current(text))
   useEffect(() => onOpenAutomations((id) => openAutos.current(id)), [])
   const showChat = useCallback(() => {
     pageChat.current = null
@@ -308,7 +313,7 @@ export function App() {
     setPanels((p) => {
       // First load: Basic opens nothing. Later layout changes (picker, Settings) open or close both.
       const saved = s.app.panels
-      return { ...saved, rightOpen: elite && saved.rightOpen, bottomOpen: elite && saved.bottomOpen, ...(p && { right: p.right, bottom: p.bottom }) }
+      return { ...saved, rightOpen: elite && saved.rightOpen, bottomOpen: elite && saved.bottomOpen, ...(p && { right: p.right, bottom: p.bottom, preview: p.preview }) }
     })
   }, [layout, layoutChosen, app === null])
   useEffect(() => {
@@ -414,13 +419,11 @@ export function App() {
 
   // Appearance settings → CSS.
   const appearance = app?.settings.appearance
+  useWearing(appearance)
   useEffect(() => {
     if (!appearance) return
     const root = document.documentElement
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
     setMotion(appearance.motion)
-    const apply = () => changeTheme(appearance.theme === 'system' ? (media.matches ? 'dark' : 'light') : appearance.theme)
-    apply()
     root.dataset.ready = ''
     root.dataset.density = appearance.density
     root.dataset.diff = appearance.diffColors ? 'color' : 'plain'
@@ -429,8 +432,6 @@ export function App() {
     root.style.setProperty('--mono', appearance.codeFontFamily)
     if (appearance.fontFamily) root.style.setProperty('--sans', appearance.fontFamily)
     else root.style.removeProperty('--sans')
-    media.addEventListener('change', apply)
-    return () => media.removeEventListener('change', apply)
   }, [appearance, app?.platform])
 
   const live = lives[activeId(app)] ?? emptyLive
@@ -586,7 +587,10 @@ export function App() {
   const anyReady = Object.values(app.ready).some(Boolean)
   const chat = !page
   const shownProject = page?.kind === 'project' ? app.projects.find((p) => p.id === page.id) : undefined
-  const showRight = chat && !inMain && !!app.workspace && !!panels?.rightOpen
+  const showPreview = chat && !!app.preview?.open && app.preview.chat === sessionId
+  const openPreview = (on: boolean) => void api.preview.open(on).then(setState, fail)
+  // One panel at a time on the right: the page takes the place of the files while it is open.
+  const showRight = chat && !inMain && !!app.workspace && !!panels?.rightOpen && !showPreview
   const showBottom = chat && !inMain && !!app.workspace && !!panels?.bottomOpen
   const bots = !!app.session?.meta.lobbyId || (isBotChat(app.settings, app.session?.meta ?? {}) && !!app.session)
   const dismiss = (id: number) => dispatch({ type: 'dismiss', id })
@@ -632,6 +636,7 @@ export function App() {
       .catch(fail)
   }
   openAutos.current = (id) => (setAutoOpen(id), chooseArea('automations'))
+  talk.current = (text) => (chooseArea('home'), startWriting(app.main.id, text))
   const home = inMain && !page
   const composer = (placeholder?: string) => <Composer key={activeId(app)} app={app} onState={setState} onError={fail} onOpenPicker={() => setPickerOpen(true)} onUndo={onUndo} placeholder={placeholder} />
 
@@ -701,7 +706,7 @@ export function App() {
               <Welcome app={app} onState={setState} onError={fail} onSettings={openSettings} />
             ) : (
               <WorkContext.Provider value={works}>
-                {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, hidden: home, onBottom: toggleBottom, onRight: toggleRight }} onProject={openProject} bare={bots} />}
+                {panels && <ChatHeader app={app} panels={{ bottom: showBottom, right: showRight, hidden: home, onBottom: toggleBottom, onRight: showPreview ? () => (openPreview(false), savePanels({ rightOpen: true })) : toggleRight, preview: showPreview, onPreview: () => openPreview(!showPreview) }} onProject={openProject} bare={bots} />}
                 {!bots && app.settings.appearance.nino.show && <TopNino key={`top-${sessionId}`} app={app} live={live} waiting={approval ? 'approval' : question ? 'question' : null} onState={setState} onError={fail} onTask={openTask} />}
                 <Chat
                   key={sessionId}
@@ -741,6 +746,14 @@ export function App() {
             </aside>
             )}</WithT>
           )}
+          {showPreview && panels && (
+            <WithT>{(t) => (
+            <aside className="side-right side-preview" style={{ width: panels.preview }} aria-label={t('preview.title')}>
+              <Resizer axis="x" label={t('preview.resize')} value={panels.preview} min={300} max={Math.max(300, Math.min(2000, window.innerWidth - 700))} onChange={(preview) => setPanels({ ...panels, preview })} onCommit={(preview) => savePanels({ preview })} />
+              <PreviewPanel key={app.preview!.chat} view={app.preview!} onState={setState} onError={fail} onClose={() => openPreview(false)} />
+            </aside>
+            )}</WithT>
+          )}
           {/* Stays mounted once used, so terminals keep running while the panel is closed. */}
           {bottomUsed && panels && (
             <WithT>{(t) => (
@@ -757,6 +770,8 @@ export function App() {
           return cp ? <UndoDialog key={`${undoAsk.sessionId}:${undoAsk.at}`} checkpoint={cp} cwd={app.session.meta.cwd} onCancel={() => setUndoAsk(null)} onConfirm={() => confirmUndo(cp.at)} /> : null
         })()}
         {pickerOpen && <ModelPicker app={app} onClose={() => setPickerOpen(false)} onState={setState} onError={fail} onPlans={() => openSettings('providers.accounts')} />}
+        <ThemeBar onState={setState} onError={fail} />
+        <ThemeOfferDialog onState={setState} onError={fail} />
         <ChatGptWelcome app={app} onState={setState} />
         {newProject && <NewProjectDialog onClose={() => setNewProject(false)} onState={setState} onError={fail} onMade={openProject} />}
         {lobbyDialog && <LobbyDialog key={lobbyDialog.lobbyId ?? 'new'} app={app} lobbyId={lobbyDialog.lobbyId} onClose={() => setLobbyDialog(null)} onState={setState} onError={fail} />}

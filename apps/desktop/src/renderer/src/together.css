@@ -1,0 +1,228 @@
+/* Jobs that Nino and Ali share, and the live preview beside a chat. Colors are the theme's. */
+
+/* ---------- jobs ---------- */
+
+.work-head > .helper-name {
+  flex: none;
+}
+.work-head > b {
+  max-width: 40%;
+  font-weight: 500;
+}
+.work-check {
+  color: var(--muted);
+}
+.preview-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- live preview ---------- */
+
+.side-preview {
+  max-width: calc(100vw - 700px);
+}
+/* No sidebar beside the main chat, so the page may take more. */
+.home-chat ~ .side-preview {
+  max-width: calc(100vw - 500px);
+}
+.head-preview {
+  position: relative;
+}
+.head-dot {
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid var(--bg);
+  box-sizing: content-box;
+}
+.preview {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.preview .preview-bar {
+  height: 58px;
+  gap: 4px;
+  padding: 0 10px 0 14px;
+  font-size: 1em;
+}
+.preview-bar .ptabs-title {
+  min-width: 0;
+  padding: 0 6px 0 0;
+}
+.preview-btn {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--text);
+}
+.preview-btn:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.preview-btn.on {
+  background: var(--selected);
+}
+.preview-btn:disabled {
+  opacity: 0.4;
+}
+.preview-pick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.preview-pick.on {
+  background: var(--text);
+  color: var(--bg);
+}
+.preview-hint {
+  position: absolute;
+  z-index: 2;
+  bottom: 18px;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  margin: 0;
+  padding: 9px 14px;
+  font-size: 0.9em;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+.preview-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+.preview-stage.phone {
+  background: var(--panel-2);
+  padding: 14px 0;
+}
+.preview-stage > iframe {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  border: none;
+  /* A page without a background of its own is made for a white one. */
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.preview-stage > iframe.in {
+  opacity: 1;
+}
+.preview-stage.phone > iframe {
+  flex: none;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+body.resizing iframe {
+  pointer-events: none;
+}
+.preview-empty {
+  margin: auto;
+  max-width: 320px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.preview-over {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.preview-mark {
+  position: absolute;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000, 0 0 0 200vmax rgb(0 0 0 / 0.32);
+  pointer-events: none;
+}
+.preview-ask {
+  position: absolute;
+  z-index: 1;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+  animation: rise-in 0.2s var(--spring);
+}
+.preview-ask label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.preview-ask textarea {
+  margin-top: 4px;
+  resize: none;
+  width: 100%;
+}
+.preview-ask footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+/* With a sidebar there's no room for both in a small window: the page covers the chat until it's closed. */
+@media (max-width: 1080px) {
+  .main:not(.home-chat) ~ .side-preview {
+    grid-column: 2 / -1;
+    z-index: 12;
+    width: auto !important;
+    max-width: none;
+    border-left: none;
+  }
+  .main:not(.home-chat) ~ .side-preview > .resizer {
+    display: none;
+  }
+}
+
+/* ---------- a chat squeezed between the sidebar and the preview ---------- */
+
+/* The chips keep only their icons there (names are in the menus and tooltips), so nothing reaches the send button. */
+@container (max-width: 400px) {
+  .composer textarea::placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .composer-tools {
+    gap: 4px;
+  }
+  .composer-tools .chip {
+    padding-inline: 9px;
+  }
+  .composer-tools :is(.model-chip, .mode-chip, .thinking-picker > .chip) > svg:last-child {
+    display: none;
+  }
+  .composer-tools > .thinking-picker {
+    flex: none;
+    min-width: 0;
+  }
+  .composer-tools .mode-chip-in {
+    gap: 0;
+    font-size: 0;
+  }
+}

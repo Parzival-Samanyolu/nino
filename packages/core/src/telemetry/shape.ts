@@ -138,7 +138,8 @@ export function appSnapshot(settings: Settings, system: SystemInfo, counts: Setu
     screen: screenBucket(system.screen),
     packaged: counts.packaged,
     layout: settings.appearance.layout,
-    theme: settings.appearance.theme,
+    // A theme somebody made is only "own": its name could say anything.
+    theme: settings.appearance.theme.startsWith('my:') ? 'own' : settings.appearance.theme,
     mode: settings.permissions.mode,
     provider: telemetryProvider(settings.models.default.providerId, settings.providers),
     providers: count(counts.connectedProviders),

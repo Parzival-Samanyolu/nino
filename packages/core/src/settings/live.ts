@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { BOT_PETS, BOT_SHAPES } from '../bots/faces.js'
-import { BotSchema, SettingsSchema, type Bot, type Settings } from './schema.js'
+import { BotSchema, SettingsSchema, ThemeIdSchema, type Bot, type Settings } from './schema.js'
 
 // A small, fixed slice of settings that an outside caller (a remote control, a plugin, a model)
 // may read and change while the app runs. It is an allowlist: a field that is not named here is
@@ -28,7 +28,8 @@ function protoKeyPath(v: unknown, path: string[] = []): string[] | undefined {
 
 const AppearancePatch = z
   .object({
-    theme: z.enum(['system', 'dark', 'light', 'oled', 'contrast']),
+    theme: ThemeIdSchema,
+    themeMode: z.enum(['system', 'light', 'dark']),
     fontSize: z.number().int().min(10).max(24),
     density: z.enum(['comfortable', 'compact']),
     expandToolCalls: z.boolean(),
@@ -128,7 +129,7 @@ export interface LiveBot {
 }
 
 export interface LiveSettings {
-  appearance: Pick<Settings['appearance'], 'theme' | 'fontSize' | 'density' | 'expandToolCalls' | 'showReasoning' | 'sendWithEnter' | 'motion' | 'layout' | 'language'>
+  appearance: Pick<Settings['appearance'], 'theme' | 'themeMode' | 'fontSize' | 'density' | 'expandToolCalls' | 'showReasoning' | 'sendWithEnter' | 'motion' | 'layout' | 'language'>
   app: Pick<Settings['app'], 'notifications' | 'notify' | 'resumeLastChat' | 'showResources'>
   usage: Pick<Settings['usage'], 'showCost' | 'showPerMessageUsage'>
   models: { picker: Pick<Settings['models']['picker'], 'freeOnly' | 'toolsOnly' | 'sort'> }
@@ -165,6 +166,7 @@ export function readLiveSettings(settings: Settings): LiveSettings {
   return structuredClone({
     appearance: {
       theme: a.theme,
+      themeMode: a.themeMode,
       fontSize: a.fontSize,
       density: a.density,
       expandToolCalls: a.expandToolCalls,

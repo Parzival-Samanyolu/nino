@@ -5,9 +5,11 @@ import { AppIcon } from './components/icons'
 import { Nino } from './components/Nino'
 import { CastContext, castOf, useCast } from './lib/cast'
 import { I18nProvider, useT } from './lib/i18n'
+import { wear } from './lib/wear'
 import './styles.css'
 import './shell.css'
 import './motion.css'
+import './themes.css'
 import './quick.css'
 
 const quick = (window as unknown as { quick: QuickApi }).quick
@@ -140,7 +142,7 @@ function Quick() {
   useEffect(() => {
     if (!state) return
     const root = document.documentElement
-    root.dataset.theme = state.theme
+    wear(state.theme, state.dress)
     root.dataset.motion = state.nino.move ? 'on' : 'off'
     if (state.fontFamily) root.style.setProperty('--sans', state.fontFamily)
   }, [state])

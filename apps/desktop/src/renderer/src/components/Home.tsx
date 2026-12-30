@@ -123,7 +123,7 @@ export function Earlier({ app, onError }: Omit<Acts, 'onState'>) {
       setNext(p.more ? p.next : null)
     }, onError)
   // What finished work told you counts as said by Nino.
-  const said = pages.map((m): ChatMessage => (m.role === 'user' && m.work && !m.work.stopped ? { role: 'assistant', content: m.work.report } : m)).filter((m) => (m.role === 'user' && !m.synthetic && m.content.trim()) || (m.role === 'assistant' && m.content.trim()))
+  const said = pages.map((m): ChatMessage => (m.role === 'user' && m.work && !m.work.stopped && !m.work.quiet ? { role: 'assistant', content: m.work.report } : m)).filter((m) => (m.role === 'user' && !m.synthetic && m.content.trim()) || (m.role === 'assistant' && m.content.trim()))
   return (
     <div className="earlier">
       {next !== null && (

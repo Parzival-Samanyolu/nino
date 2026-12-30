@@ -276,6 +276,7 @@ export const TABS: TabDef[] = [
           ['settings.safety.confirmDestructive', 'settings.kw.destructive'],
           ['settings.safety.allowOutside'],
           ['settings.safety.sandbox', 'settings.kw.sandbox'],
+          ['settings.safety.jobSandbox', 'settings.kw.jobSandbox'],
           ['settings.safety.afk', 'settings.kw.afk'],
           ['settings.safety.alwaysAllow', 'settings.kw.rules'],
           ['settings.safety.alwaysDeny', 'settings.kw.denyRules'],
@@ -527,7 +528,7 @@ export const TABS: TabDef[] = [
         label: 'settings.section.about.version',
         description: 'settings.section.about.version.desc',
         page: VersionPage,
-        rows: [['settings.data.version', 'settings.kw.version'], ['settings.data.autoUpdate', 'settings.kw.autoUpdate'], ['settings.data.sourceCode', 'settings.kw.source']],
+        rows: [['settings.data.version', 'settings.kw.version'], ['settings.data.autoUpdate', 'settings.kw.autoUpdate'], ['settings.data.sourceCode', 'settings.kw.source'], ['themes.credits']],
       },
       {
         id: 'extras',

@@ -22,13 +22,13 @@ describe('settings defaults', () => {
     expect(s.appearance.fontFamily).toBe('')
     expect(s.appearance.language).toBe('system')
     expect(parseSettings({ appearance: { language: 'ru' } }).appearance.language).toBe('ru')
-    expect(parseSettings({ appearance: { language: 'xx', theme: 'dark' } }).appearance).toMatchObject({ language: 'system', theme: 'dark' })
+    expect(parseSettings({ appearance: { language: 'xx', theme: 'dark', colorThemes: true } }).appearance).toMatchObject({ language: 'system', theme: 'dark' })
     expect(s.shortcuts).toEqual({})
     expect(s.app.onboarded).toBe(false)
     expect(s.privacy.shareUsage).toBe(true)
     expect(s.profile).toEqual({ name: '', role: null, experience: null, uses: [], language: '' })
     // A bad profile value falls back to the profile defaults, not the whole file.
-    const bad = parseSettings({ profile: { uses: ['juggling'] }, appearance: { theme: 'dark' } })
+    const bad = parseSettings({ profile: { uses: ['juggling'] }, appearance: { theme: 'dark', colorThemes: true } })
     expect(bad.profile.uses).toEqual([])
     expect(bad.appearance.theme).toBe('dark')
   })
@@ -102,7 +102,7 @@ describe('settings import, export and reset', () => {
 
   it('resets to defaults but keeps folders and plugin servers', () => {
     const s = resetSettings(withLocal())
-    expect(s.appearance.theme).toBe('system')
+    expect(s.appearance.theme).toBe('azerbaijan')
     expect(s.app.openWorkspaces).toEqual(['/work/a'])
     expect(s.app.layoutChosen).toBe(true)
     // Reset doesn't bring back first-run setup.

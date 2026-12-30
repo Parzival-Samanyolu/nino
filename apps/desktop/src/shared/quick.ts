@@ -1,6 +1,10 @@
+import type { Dress } from './themes'
+
 /** What the quick entry box needs to know, and all it can do. */
 export interface QuickState {
   theme: 'dark' | 'light' | 'oled' | 'contrast'
+  /** The color theme over it, if one is on. */
+  dress: Dress | null
   language: string
   systemLanguages: string[]
   platform: string

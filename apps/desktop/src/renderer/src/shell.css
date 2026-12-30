@@ -2369,6 +2369,24 @@ input[type='time'] {
     margin-top: 10px;
   }
 }
+/* The smallest window: all of it fits under her face, in every language. */
+@media (max-height: 620px) {
+  .home-hello {
+    margin-top: 0;
+  }
+  .home-hello .quick-replies {
+    gap: 6px;
+    margin: 6px 0 4px;
+  }
+  .home-hello .quick-replies .chip {
+    height: 30px;
+  }
+  .empty + .home-offer {
+    gap: 6px 14px;
+    margin-top: 2px;
+    padding: 10px 14px;
+  }
+}
 
 /* ---------- automations: the page, the cards in chats, the form ---------- */
 .auto-say {

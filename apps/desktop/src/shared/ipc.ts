@@ -1,4 +1,5 @@
 // Contract between the Electron main process and the renderer. Type-only imports from core.
+import type { ThemeInfo, ThemeOffer, ThemesNow } from './themes'
 import type { AutomationRun, MailDraft, Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState } from '@harness/core'
 import type { Project } from '@harness/core'
 export type { Fit, HfResult, LlamaRuntimeStatus, MachineInfo, ServerState }
@@ -126,6 +127,49 @@ export interface WorkView {
   undone?: boolean
   /** An automation's run that is told in this chat; listed only while it goes on. */
   run?: boolean
+  /** The command that proves it done runs right now. */
+  checking?: string
+}
+
+/** A page that runs beside a chat. */
+export interface PreviewView {
+  chat: string
+  title: string
+  url: string
+  open: boolean
+  /** It answered when it was last asked. */
+  up: boolean
+  /** What serves it is still starting. */
+  starting: boolean
+  /** The job of this chat that works on it. */
+  work?: string
+}
+
+/** Where something is in the window, or in a page. */
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** The part of a live preview that was clicked. All but `picture` comes from the page itself. */
+export interface PreviewPick {
+  url: string
+  /** What it is, in a few words: its tag, and what it says. */
+  label: string
+  selector: string
+  html: string
+  styles: string
+  /** The components it belongs to, innermost last, when the page is built with React, Vue or Svelte. */
+  component: string
+  source: string
+  rect: Box
+  /** Where in the part the click was, for a game or a drawing. */
+  point?: { x: number; y: number }
+  view: { width: number; height: number }
+  /** A picture of it and what is around it (PNG, base64). */
+  picture?: string
 }
 
 export interface WorkSteps {
@@ -492,6 +536,8 @@ export interface AppState {
   runningSessions: string[]
   /** Jobs in the background of chats: the ones of the chat on screen, and recent ones of others. Newest first. */
   works: WorkView[]
+  /** The live preview of the chat on screen. */
+  preview: PreviewView | null
   /** When another program runs the chat on screen: its state, sign-ins and settings. */
   external: AcpView | null
   /** Every plan whose program can run a chat, and how it stands. */
@@ -579,6 +625,10 @@ export type UiEvent =
   | { type: 'media'; jobs: MediaJobView[]; items?: MediaItem[] }
   /** Accounts, keys or models for media changed: ask `media.options` again. */
   | { type: 'media_options' }
+  /** A theme is being made, or yours changed. */
+  | { type: 'themes'; now: ThemesNow }
+  /** A theme file was opened with the app. */
+  | { type: 'theme_offer'; offer: ThemeOffer }
 
 /** A file on disk (`path`) or a pasted image (`data`, base64). Main reads and validates it. */
 export interface AttachmentInput {
@@ -586,6 +636,8 @@ export interface AttachmentInput {
   path?: string
   mediaType?: string
   data?: string
+  /** What it says, when it is no file (the part of a live preview you clicked). */
+  text?: string
   size?: number
 }
 
@@ -742,6 +794,29 @@ export interface HarnessApi {
     /** Validates a file and applies it; rejects with the invalid fields named (nothing changes). Null when cancelled. */
     import(): Promise<AppState | null>
   }
+  /** The color themes. The app's own and yours are both named by id; a theme that is gone is ignored. */
+  themes: {
+    now(): Promise<ThemesNow>
+    info(id: string): Promise<ThemeInfo | null>
+    /** Keeps the theme on show and puts it on. */
+    keep(): Promise<AppState>
+    drop(): Promise<void>
+    /** Shows one of yours to change it with Nino. */
+    edit(id: string): Promise<void>
+    rename(id: string, name: string): Promise<void>
+    copy(id: string, name: string): Promise<string | null>
+    remove(id: string): Promise<AppState>
+    /** Saves a theme as a file to share; false when cancelled. `name` is for the app's own, whose names are translated. */
+    export(id: string, name?: string): Promise<boolean>
+    /** Picks a theme file; null when cancelled. */
+    open(): Promise<ThemeOffer | null>
+    /** Reads a theme file that was dropped on the window. */
+    read(text: string): Promise<ThemeOffer>
+    /** Opened with the app and not answered yet. */
+    waiting(): Promise<ThemeOffer | null>
+    /** Adds an offered theme and puts it on, or forgets it. */
+    answer(ticket: string, yes: boolean): Promise<AppState | void>
+  }
   keys: {
     set(providerId: string, key: string | null): Promise<AppState>
   }
@@ -834,6 +909,21 @@ export interface HarnessApi {
     read(id: string): Promise<WorkSteps | null>
     /** Puts back every file it changed. */
     undo(id: string): Promise<AppState>
+  }
+  /** The live preview beside the chat on screen. */
+  preview: {
+    /** Opens or closes it; one that stopped starts again. */
+    open(on: boolean): Promise<AppState>
+    /** Brings back a page that the chat showed before. */
+    show(what: { title?: string; url?: string; path?: string; command?: string }): Promise<AppState>
+    /** Asks whether the page still answers. */
+    check(): Promise<AppState>
+    reload(): Promise<void>
+    /** Waits for a click on a part of the page. `box`: where the page is in the window. Null when it was given up. */
+    pick(box: Box): Promise<PreviewPick | null>
+    stopPick(): Promise<void>
+    /** Says in the chat what should change about a part. */
+    ask(text: string, pick: PreviewPick): Promise<void>
   }
   /** Plans whose own program runs the chats on their models, such as Google's. */
   plans: {

@@ -18,6 +18,7 @@ const api: HarnessApi = {
     export: call('settings.export') as any,
     import: call('settings.import') as any,
   },
+  themes: Object.fromEntries(['now', 'info', 'keep', 'drop', 'edit', 'rename', 'copy', 'remove', 'export', 'open', 'read', 'waiting', 'answer'].map((k) => [k, call(`themes.${k}`)])) as any,
   keys: { set: call('keys.set') as any },
   accounts: { add: call('accounts.add') as any, setKey: call('accounts.setKey') as any, remove: call('accounts.remove') as any },
   providers: { test: call('providers.test') as any, probe: call('providers.probe') as any, synapseAccount: call('providers.synapseAccount') as any },
@@ -63,6 +64,7 @@ const api: HarnessApi = {
     editMessage: call('agent.editMessage') as any,
   },
   works: { stop: call('works.stop') as any, read: call('works.read') as any, undo: call('works.undo') as any },
+  preview: { open: call('preview.open') as any, show: call('preview.show') as any, check: call('preview.check') as any, reload: call('preview.reload') as any, pick: call('preview.pick') as any, stopPick: call('preview.stopPick') as any, ask: call('preview.ask') as any },
   external: {
     signIn: call('external.signIn') as any,
     setOption: call('external.setOption') as any,
