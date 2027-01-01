@@ -89,7 +89,8 @@ export function readCommand(command: string, windowsShell = false, vars: Record<
   const variable = (at: number, quoted = false): number => {
     const m = /^\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})/.exec(text.slice(at, at + 200))
     if (!m) {
-      if (/^\$[({]/.test(text.slice(at))) return -1
+      // `$(…)`, and `$'…'` with its own way of writing characters.
+      if (/^\$[({]/.test(text.slice(at)) || (!quoted && /^\$['"]/.test(text.slice(at)))) return -1
       w().text += '$'
       // $?, $1 and the like.
       if (/^\$[\d?$!#@*-]/.test(text.slice(at))) w().open = true
@@ -171,7 +172,7 @@ export function readCommand(command: string, windowsShell = false, vars: Record<
       // In the background, the next command doesn't wait for this one.
       else if (c === '&') return null
       endStep(c === '|' && !two)
-    } else if (/\s/.test(c)) endWord()
+    } else if (/[ \t\r]/.test(c)) endWord()
     else {
       if (c === '*' || c === '?' || c === '[' || c === '{') w().glob = true
       if (windowsShell && /[%^*?[]/.test(c)) w().open = true
@@ -299,10 +300,12 @@ async function gitState(p: string): Promise<'none' | 'kept' | 'ignored' | 'chang
   const dir = path.dirname(p)
   // A name with * or : in it is a name, not a pattern.
   const spec = `:(literal)${path.basename(p)}`
-  const [status, tracked] = await Promise.all([git(dir, 'status', '--porcelain=v1', '-z', '-uall', '--ignored=matching', '--', spec), git(dir, 'ls-files', '-s', '-z', '--', spec)])
+  const [status, tracked, marked] = await Promise.all([git(dir, 'status', '--porcelain=v1', '-z', '-uall', '--ignored=matching', '--', spec), git(dir, 'ls-files', '-s', '-z', '--', spec), git(dir, 'ls-files', '-v', '-z', '--', spec)])
   if (status === null || tracked === null) return 'none'
   // Another repository, whose own history isn't in this one.
   if (/(^|\0)160000 /.test(tracked)) return 'changed'
+  // Files git was told not to look at: it wouldn't say that they changed.
+  if (/(^|\0)([a-z]|S) /.test(marked ?? '')) return 'changed'
   const marks = status.split('\0').filter(Boolean).map((l) => l.slice(0, 2))
   if (!marks.length) return tracked ? 'kept' : (await git(dir, 'check-ignore', '-q', '--', path.basename(p))) !== null ? 'ignored' : 'untracked'
   if (!tracked && marks.every((m) => m === '!!')) return 'ignored'
@@ -408,7 +411,7 @@ const cant: DeleteLook = { verdict: 'ask', why: "What it deletes can't be told f
 /** What a command that deletes or discards things would cost. */
 export async function lookAtDelete(command: string, c: DeleteContext, depth = 0): Promise<DeleteLook> {
   const home = c.home ?? os.homedir()
-  const vars: Record<string, string | undefined> = { HOME: home, TMPDIR: process.env.TMPDIR, PWD: c.sureOfCwd === false ? undefined : c.cwd }
+  const vars: Record<string, string | undefined> = { HOME: home, TMPDIR: process.env.TMPDIR, PWD: c.sureOfCwd === false || /\b(cd|pushd|popd)\b/.test(command) ? undefined : c.cwd }
   // `DIR=x; rm -r $DIR`: names given in the line itself, one value each.
   const given = new Map<string, string | null>()
   for (const m of command.matchAll(/(?:^|[;\n])\s*(?:export\s+)?([A-Za-z_]\w*)=("[^"$`\\\n]*"|'[^'\n]*'|[^\s;&|$`'"\\()<>*?]*)(?=\s*(?:[;&|\n]|$))/g)) given.set(m[1], /^["']~/.test(m[2]) ? null : m[2].replace(/^["']|["']$/g, ''))

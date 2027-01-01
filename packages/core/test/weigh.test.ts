@@ -72,7 +72,7 @@ describe('a delete the app can judge itself', () => {
   it('asks when the command leaves open what it deletes', async () => {
     repo()
     put('dist/a')
-    for (const c of ['rm -rf "$DIR"', 'rm -rf $(cat list)', 'rm -rf `cat list`', 'for f in a b; do rm $f; done', 'cat list | xargs rm', 'bash -c "rm -rf $X"', 'eval "rm -rf dist"', 'rm -rf "~/dist"', 'cd - && rm -rf dist', 'cd nowhere; rm -rf dist', 'echo x | cd src; rm -rf dist', 'rm -rf d{ist,oc}', 'HOME=/x; rm -rf ~/dist', 'D="a b"; rm -rf $D', 'D=dist; D=src; rm -rf $D', 'D=dist; read D; rm -rf $D', 'rm -rf src/../dist', 'rm -rf dist; git push --force', 'git -C .. reset --hard', 'docker volume rm data', 'git stash drop']) expect(await verdict(c), c).toBe('ask')
+    for (const c of ['rm -rf "$DIR"', 'rm -rf $(cat list)', 'rm -rf `cat list`', 'for f in a b; do rm $f; done', 'cat list | xargs rm', 'bash -c "rm -rf $X"', 'eval "rm -rf dist"', 'rm -rf "~/dist"', 'cd - && rm -rf dist', 'cd nowhere; rm -rf dist', 'echo x | cd src; rm -rf dist', 'rm -rf d{ist,oc}', 'HOME=/x; rm -rf ~/dist', 'D="a b"; rm -rf $D', 'D=dist; D=src; rm -rf $D', 'D=dist; read D; rm -rf $D', 'rm -rf src/../dist', "rm -rf $'\\x2f'", 'cd src && rm -rf "$PWD/x"', 'rm -rf dist; git push --force', 'git -C .. reset --hard', 'docker volume rm data', 'git stash drop']) expect(await verdict(c), c).toBe('ask')
   })
 
   it('fills in names the line gives itself', async () => {
@@ -118,6 +118,10 @@ describe('a delete the app can judge itself', () => {
     repo()
     for (const c of ['git reset --hard', 'git checkout -- .', 'git restore .', 'git clean -fd']) expect(await verdict(c), c).toBe('safe')
     expect(await verdict('git reset --hard HEAD~1')).toBe('unsure')
+    put('src/b.js', 'mine')
+    expect(await verdict('rm src/b.js')).toBe('unsure')
+    git('update-index', '--assume-unchanged', 'src/b.js')
+    expect(await verdict('rm src/b.js')).toBe('unsure')
     git('branch', 'done')
     expect(await verdict('git branch -D done')).toBe('safe')
   })
