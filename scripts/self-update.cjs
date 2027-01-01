@@ -19,7 +19,7 @@ async function main() {
   await until('the download', () => /Update downloaded|"level":"error"/.test(log()), 240_000)
   if (!/Update downloaded/.test(log())) throw new Error('It could not take the update')
   await sleep(3000)
-  const page = (await (await fetch('http://127.0.0.1:9371/json')).json()).find((t) => t.type === 'page' && !/quick|panel/.test(t.url))
+  const page = (await (await fetch('http://127.0.0.1:9371/json')).json()).find((t) => t.type === 'page' && !/quick|panel/.test(t.url.split('?')[0]))
   const ws = new WebSocket(page.webSocketDebuggerUrl)
   await new Promise((r) => (ws.onopen = r))
   // The same call that the app's own "Restart to update" button makes.
