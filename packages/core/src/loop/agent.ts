@@ -13,6 +13,7 @@ import { applyReview, reviewExchange, type MemoryFact } from '../memory/review.j
 import type { MemoryStore } from '../memory/store.js'
 import type { ProjectContext } from '../projects/projects.js'
 import type { AfkSkip, Permissions, PermissionAnswer } from '../permissions/permissions.js'
+import { ownWords, unsafeReason, weighDelete, type AskJudge, type Weighed } from '../permissions/weigh.js'
 import type { ProviderRegistry } from '../providers/registry.js'
 import { isContextOverflow } from '../providers/http.js'
 import { hasImages, isImageUnsupported, withoutImages } from './images.js'
@@ -34,6 +35,7 @@ import { JobRegistry } from '../tools/jobs.js'
 import { BROWSER_READ_TOOL, BROWSER_TOOL, BrowserHost, findBrowser, type BrowserAccess } from '../tools/browser.js'
 import { resolvePath, truncate } from '../tools/types.js'
 import { sandboxSupport } from '../tools/sandbox.js'
+import { resolveShell } from '../tools/shell.js'
 import { SEARCH_KEY_ID, type WebSearchConfig } from '../tools/web-search.js'
 import { TASK_TOOL } from '../tools/task.js'
 import { ASK_USER_TOOL } from '../tools/ask-user.js'
@@ -186,6 +188,8 @@ export interface AgentOptions {
   onArchive?: (messages: ChatMessage[]) => void
   /** Its commands run in the OS sandbox where there is one, whatever the setting for chats: jobs in the background, and their helpers. */
   confined?: () => boolean
+  /** What the user said themselves, where that isn't in this chat: a job's instructions come from the model that started it. */
+  words?: () => string[]
   /** More for the system prompt, read for each request (the main chat's). */
   extraPrompt?: () => string | undefined
   /** Media beyond the providers' keys: signed-in accounts, OpenRouter's list, and where files go. */
@@ -297,6 +301,11 @@ export class Agent {
   }
 
   /** A job is confined only where that works: there bash must not refuse to run, as it does when you turned the sandbox on yourself. */
+  /** Full auto works in any folder, so a job's commands also write to the ones they name. Not when you turned the sandbox on yourself. */
+  private get sandboxNamed(): boolean {
+    return !this.settings.tools.sandbox.enabled && this.o.permissions.mode === 'auto'
+  }
+
   private get sandboxWanted(): boolean {
     return this.settings.tools.sandbox.enabled || (!!this.o.confined?.() && sandboxSupport().ok)
   }
@@ -673,13 +682,15 @@ export class Agent {
   /** What each media call goes to, settled before it asks: what the user allows is what runs, at that price. */
   private readonly mediaPins = new Map<string, MediaTarget>()
 
-  /** The tool as this call is checked: media asks every time, except on the user's own plan, or when it can't run anyway. */
+  /** The tool as this call is checked: media asks every time, except what the user's own plan covers, or when it can't run anyway. */
   private gate(tool: Tool, callId: string): Tool {
     if (!MEDIA_TOOLS.includes(tool.name)) return tool
     const t = this.mediaAccess()?.target(MEDIA_TOOL_KIND[tool.name])
     if (!t) return tool
     this.mediaPins.set(callId, t)
-    return t.provider === 'antigravity' || t.signedOut ? Object.create(tool, { alwaysAsk: { value: undefined } }) : tool
+    // ElevenLabs takes it from the month's credits of the plan. Nothing is bought by the piece.
+    const planned = t.provider === 'antigravity' || (t.provider === 'elevenlabs' && this.o.permissions.mode === 'auto')
+    return planned || t.signedOut ? Object.create(tool, { alwaysAsk: { value: undefined } }) : tool
   }
 
   /** What makes it and what it costs, for a media tool that asks. */
@@ -748,7 +759,7 @@ export class Agent {
       project: this.o.project?.(),
       mode: this.o.permissions.mode,
       afk: this.o.permissions.afk,
-      sandbox: this.sandboxWanted && tools.some((t) => t.name === 'bash'),
+      sandbox: this.sandboxWanted && tools.some((t) => t.name === 'bash') && (this.sandboxNamed ? 'named' : true),
       model: ref.modelId,
       instructionFiles: this.settings.agent.projectInstructionFiles,
       customInstructions: this.settings.agent.customInstructions,
@@ -1510,7 +1521,7 @@ export class Agent {
       checkpoint: (abs, before) => this.checkpoint(abs, before),
       checkAfterEdit: this.settings.tools.checkAfterEdit,
       checkTimeoutSec: this.settings.tools.checkTimeoutSec,
-      sandbox: this.sandboxWanted ? { writable: this.settings.tools.sandbox.writable } : undefined,
+      sandbox: this.sandboxWanted ? { writable: this.settings.tools.sandbox.writable, named: this.sandboxNamed } : undefined,
     }
   }
 
@@ -1598,6 +1609,8 @@ export class Agent {
       sessions: this.o.sessions,
       subagent: { description: input.description, parentSessionId: this.session.meta.id },
       confined: this.o.confined,
+      // What it's asked to do was written by this chat's model.
+      words: () => this.userWords(),
       jobs: this.jobs,
       secret: this.o.secret,
       mail: this.o.mail,
@@ -1704,7 +1717,9 @@ export class Agent {
     const asks = this.gate(tool, call.id)
     const verdict = this.o.permissions.check(asks, subject)
     if (verdict.decision === 'deny') return finish({ content: `Permission denied: ${verdict.reason}`, isError: true }, true)
-    if (verdict.decision === 'ask') {
+    const weighed = verdict.decision === 'ask' && verdict.weigh ? await this.weigh({ command: subject }, signal) : null
+    if (signal.aborted) return finish({ content: 'Interrupted by user before running.', isError: true }, true)
+    if (verdict.decision === 'ask' && !weighed?.safe) {
       this.asking = `${tool.name} ${subject}`.slice(0, 300)
       const answer = await this.o.askPermission({
         callId: call.id,
@@ -1712,7 +1727,7 @@ export class Agent {
         kind: tool.kind,
         subject,
         input,
-        reason: verdict.reason,
+        reason: weighed ? unsafeReason(verdict.reason, weighed.why) : verdict.reason,
         media: this.mediaCost(tool, input, call.id),
         suggestedRule: this.o.permissions.suggestRule(asks, subject),
       }).finally(() => (this.asking = null))
@@ -1760,8 +1775,9 @@ export class Agent {
       const asks = this.gate(tool, callId)
       const verdict = this.o.permissions.check(asks, subject)
       if (verdict.decision === 'deny') return { content: `Permission denied: ${verdict.reason}`, isError: true, denied: true }
-      if (verdict.decision === 'ask') {
-        const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: verdict.reason, media: this.mediaCost(tool, input, callId), suggestedRule: this.o.permissions.suggestRule(asks, subject) })
+      const weighed = verdict.decision === 'ask' && verdict.weigh ? await this.weigh({ command: subject }, signal) : null
+      if (verdict.decision === 'ask' && !weighed?.safe) {
+        const answer = await this.o.askPermission({ callId, tool: tool.name, kind: tool.kind, subject, input, reason: weighed ? unsafeReason(verdict.reason, weighed.why) : verdict.reason, media: this.mediaCost(tool, input, callId), suggestedRule: this.o.permissions.suggestRule(asks, subject) })
         if (answer.type === 'deny') return { content: this.denial(tool.name, input, answer.feedback), isError: true, denied: true }
         if (answer.type === 'allowAlways') this.o.permissions.remember(asks, subject)
       }
@@ -1773,6 +1789,45 @@ export class Agent {
     } finally {
       this.mediaPins.delete(callId)
     }
+  }
+
+  /**
+   * Whether a delete in Full auto may go ahead without you (permissions/weigh.ts). A program that
+   * runs the chat brings its own `judge`, and says where it runs the command when it does.
+   */
+  weigh(what: { command: string } | { files: string[] }, signal: AbortSignal, by?: { judge?: AskJudge; cwd?: string; sureOfCwd?: boolean }): Promise<Weighed> {
+    return weighDelete({
+      what,
+      session: this.session,
+      context: {
+        cwd: by?.cwd,
+        sureOfCwd: by?.sureOfCwd,
+        projects: this.settings.projects.flatMap((p) => (p.folder ? [p.folder] : [])),
+        windowsShell: /powershell|cmd\.exe/i.test(resolveShell(this.settings.agent.shell).name),
+      },
+      words: () => this.userWords(),
+      judge: by?.judge ?? ((system, question, stop) => this.judge(system, question, stop)),
+      signal,
+    })
+  }
+
+  private userWords(): string[] {
+    return this.o.words?.() ?? (this.session.meta.work ? [] : ownWords(this.session.messages))
+  }
+
+  /** A short answer from the chat's model, which sees none of the chat. */
+  private judge(system: string, question: string, signal: AbortSignal): Promise<string> {
+    return this.withFallback(this.model, async (provider, ref) => {
+      let out = ''
+      let whole = true
+      for await (const ev of provider.chat({ model: ref.modelId, signal, messages: [{ role: 'system', content: system }, { role: 'user', content: question }] })) {
+        if (ev.type === 'text') out += ev.delta
+        if (ev.type === 'usage') this.reportUsage(ref, ev.usage)
+        // One that was cut off has not said all it had to say.
+        if (ev.type === 'finish') whole = ev.reason !== 'length'
+      }
+      return whole ? out : ''
+    })
   }
 
   /** Notes which files this turn edited and whether a command has run since, for the review and the resume note. */

@@ -125,6 +125,7 @@ import {
   loadExtensions,
   loadSettingsFile,
   newSession,
+  ownWords,
   PROVIDER_PRESETS,
   ProviderError,
   BUILTIN_PROVIDERS,
@@ -2308,11 +2309,28 @@ export class AppController {
     return talk.send(text, attach)
   }
 
+  /** The mode a chat opens in. A job has the one of the chat that started it, also when it opens again. */
+  private modeFor(meta: SessionMeta): PermissionMode {
+    if (meta.work) {
+      const by = this.runningOf(meta.work.chat)?.permissions.mode
+      if (by) return by
+      const from = this.index?.get(meta.work.chat)
+      if (from && !from.work) return this.modeFor(from)
+    }
+    return meta.gateway ? this.settings.gateways[gatewayKind(meta.gateway)].mode : (activeBot(this.settings, meta.botId)?.mode ?? this.mode)
+  }
+
+  /** What you said yourself in the chat a job was started from: the job's own instructions are a model's words. */
+  private saidFor(meta: SessionMeta): string[] {
+    const chat = meta.work && (this.talkOf(meta.work.chat)?.session ?? this.store.load(meta.work.chat))
+    return chat ? ownWords(chat.messages) : []
+  }
+
   private createAgent(session: Session, own?: { tools: Tool[]; skills: LoadedExtensions['skills']; schedule?: Schedule }): Running {
     const id = session.meta.id
     const schedule = own?.schedule ?? null
     // An automation's chats run in its mode; a bot's chats start in the bot's mode; gateway chats in the gateway's.
-    const mode = schedule?.mode ?? (session.meta.gateway ? this.settings.gateways[gatewayKind(session.meta.gateway)].mode : (activeBot(this.settings, session.meta.botId)?.mode ?? this.mode))
+    const mode = schedule?.mode ?? this.modeFor(session.meta)
     const permissions = new Permissions({ ...this.settings.permissions, mode }, session.meta.cwd)
     const { automations } = this
     const agent = new Agent({
@@ -2338,6 +2356,7 @@ export class AppController {
         return automations.notesFor(schedule)
       },
       cancelAsks: () => this.cancelPending(id),
+      ...(session.meta.work && { words: () => this.saidFor(session.meta) }),
       confined: () => !!session.meta.work && this.settings.tools.sandbox.jobs,
       ...(session.meta.main ? { extraPrompt: () => homePrompt(this.face), onArchive: (m) => this.mainArchive.add(m) } : session.meta.work ? { extraPrompt: () => jobPrompt(this.face) } : !schedule && this.isLocalPrimaryChat(session.meta) && !isWork(session.meta) ? { extraPrompt: () => workPrompt(this.face) } : {}),
       onSave: (s) => this.saveChat(s),
@@ -2738,6 +2757,7 @@ export class AppController {
         find: () => findProgram(program.command),
         version: this.version,
         permissions: host.permissions,
+        weigh: (what, signal, by) => host.agent.weigh(what, signal, by),
         background: () => host.agent.background(program.name, lent()),
         tools: {
           names: () => lent().map((t) => t.name),
@@ -3333,6 +3353,8 @@ export class AppController {
       if (alone && (work.sent ?? 0) >= MAX_SENT) throw new Error(`It was sent back ${MAX_SENT} times already. Tell the user where it stands instead.`)
       Object.assign(work, { open: true, sent: alone ? (work.sent ?? 0) + 1 : 0, tries: 0, went: 0, picked: 0, failure: undefined })
     }
+    const rules = this.runningOf(id)?.permissions
+    if (work && rules) work.mode = rules.mode
     this.reportTo.set(id, chat)
     if (talk instanceof Agent && talk.running) talk.interject(text)
     else void this.runOn(talk, text).catch((e: Error) => this.reportTo.delete(id) && void this.afterWork(id, chat, 'error', e.message))
@@ -3473,6 +3495,7 @@ export class AppController {
     const by = this.runningOf(chat)?.permissions
     const rules = this.runningOf(id)?.permissions
     if (by && rules) (rules.setMode(by.mode), by.afk && rules.setAfk(true))
+    if (rules) session.meta.work.mode = rules.mode
     this.reportTo.set(id, chat)
     void this.runOn(talk, instructions).catch((e: Error) => this.reportTo.delete(id) && void this.afterWork(id, chat, 'error', e.message))
     this.prune()
@@ -3640,6 +3663,8 @@ export class AppController {
           continue
         }
         mine.picked = (mine.picked ?? 0) + 1
+        // The mode picked below the message box ends with the app; the job goes on in the one it was given.
+        if (mine.mode) this.runningOf(m.id)?.permissions.setMode(mine.mode)
         // Its own part was done, and only the check or the report was missing.
         const done = talk.session.turn?.state === 'done'
         void (done ? this.afterWork(m.id, chat, 'done') : this.goOn(m.id, chat, pickUpMessage())).catch((e: Error) => void this.reportWork(m.id, chat, 'error', e.message))
@@ -3824,7 +3849,12 @@ export class AppController {
       return this.state()
     }
     this.mode = mode
-    for (const r of this.hosts()) if (!this.botMode(r.agent) && !r.agent.session.meta.gateway) r.permissions.setMode(mode)
+    for (const r of this.hosts()) {
+      const { meta } = r.agent.session
+      if (this.botMode(r.agent) || meta.gateway) continue
+      r.permissions.setMode(mode)
+      if (meta.work) meta.work.mode = mode
+    }
     return this.state()
   }
 

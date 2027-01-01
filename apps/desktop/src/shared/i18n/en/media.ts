@@ -144,7 +144,7 @@ export default {
   'media.tone.knowledgeable': 'Knowledgeable',
   'media.tone.warm': 'Warm',
   'settings.media.enabled': 'Make media in chats',
-  'settings.media.enabledHint': 'Asks first, unless the mode is Full auto. Videos ask every time.',
+  'settings.media.enabledHint': 'Asks first when it costs money. What your plan covers doesn’t ask in Full auto.',
   'settings.media.folder': 'Media folder',
   'settings.media.folderHint': 'Inside the chat’s folder.',
   'settings.media.accounts': 'Accounts',

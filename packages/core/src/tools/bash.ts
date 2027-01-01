@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { sandboxCommand, sandboxHint, sandboxSupport, writableRoots } from './sandbox.js'
+import { namedFolders, sandboxCommand, sandboxHint, sandboxSupport, writableRoots } from './sandbox.js'
 import { resolveShell } from './shell.js'
 import { runShell } from './spawn.js'
 import { defineTool, truncate } from './types.js'
@@ -14,7 +14,7 @@ export const bashTool = defineTool({
     '- Commands run in the shell named under Environment; write them for that shell. Quote paths that contain spaces, and chain dependent steps so a failure stops the rest.',
     '- Long-running processes (dev servers, watchers) go in the background with run_in_background; then check them with bash_output and stop them with kill_job.',
     '- The default timeout is set in Settings; raise it with timeout_sec for slow builds or test suites.',
-    '- Never run destructive commands (rm -rf, git reset --hard, force push) unless the user asked; they always need the user\'s approval.',
+    '- Never run destructive commands (rm -rf, git reset --hard, force push) unless the user asked or the work needs it; the user may be asked first. Name what you delete by its path, in a command of its own.',
     '- Commit only when the user asks. Never change git config, skip hooks, or force push unless explicitly told to.',
   ].join('\n'),
   input: z.object({
@@ -33,7 +33,7 @@ export const bashTool = defineTool({
       const s = sandboxSupport()
       // Fail closed: the user asked for the sandbox, so never run unconfined.
       if (!s.ok) return Promise.resolve({ content: `The sandbox is on but can't run here: ${s.reason}. The command was not run. Ask the user to fix this or turn the sandbox off in Settings.`, isError: true })
-      roots = writableRoots(ctx.cwd, ctx.sandbox.writable)
+      roots = writableRoots(ctx.cwd, [...ctx.sandbox.writable, ...(ctx.sandbox.named ? namedFolders(input.command) : [])])
     }
     if (input.run_in_background) {
       if (!ctx.jobs) return Promise.resolve({ content: 'Background jobs are not available here.', isError: true })
@@ -61,7 +61,7 @@ export const bashTool = defineTool({
           : r.killedFor === 'abort'
             ? '\n[interrupted by user]'
             : ''
-      const hint = roots && r.code !== 0 ? sandboxHint(r.out) : ''
+      const hint = roots && r.code !== 0 ? sandboxHint(r.out, ctx.sandbox?.named) : ''
       return {
         content: `${text || '(no output)'}${note}\n[exit code: ${r.code ?? 'killed'}]${hint}`,
         isError: r.code !== 0,

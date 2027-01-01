@@ -88,7 +88,7 @@ export default {
   'chat.mode.plan': 'Plan',
   'chat.mode.planHint': 'Salt okunur: inceler ve bir plan önerir',
   'chat.mode.auto': 'Tam otomatik',
-  'chat.mode.autoHint': 'Hiç sormaz (reddetme kuralları yine geçerlidir)',
+  'chat.mode.autoHint': 'Yalnızca güvenli olmayan silmelerden, zorla push’tan ve para harcamadan önce sorar',
   'chat.composer.attachFailed': '“{name}” eklenemedi.',
   'chat.composer.drop': 'Eklemek için bırakın',
   'chat.composer.attachments': 'Ekler',

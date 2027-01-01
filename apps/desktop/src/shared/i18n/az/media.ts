@@ -144,7 +144,7 @@ export default {
   'media.tone.knowledgeable': 'Bilikli',
   'media.tone.warm': 'İsti',
   'settings.media.enabled': 'Söhbətlərdə media yarat',
-  'settings.media.enabledHint': 'Əvvəlcə soruşur, Tam avtomatik rejim istisna. Videolar hər dəfə soruşur.',
+  'settings.media.enabledHint': 'Pul tələb edirsə, əvvəlcə soruşur. Planınızın əhatə etdikləri Tam avtomatik rejimdə soruşulmur.',
   'settings.media.folder': 'Media qovluğu',
   'settings.media.folderHint': 'Söhbətin qovluğunun içində.',
   'settings.media.accounts': 'Hesablar',

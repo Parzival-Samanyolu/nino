@@ -562,6 +562,21 @@ describe('media in the agent', () => {
     expect(calls).toHaveLength(0)
     expect(out.provider.requests[1].messages.find((m) => m.role === 'tool')?.content).toContain('signed out')
   })
+
+  it("the month's ElevenLabs credits are no purchase: Full auto doesn't ask for them, the other modes do", async () => {
+    const { f } = fakeFetch(() => json({}))
+    const made = vi.fn(async (): Promise<MediaOutput> => ({ bytes: new Uint8Array([1]), mediaType: 'audio/mpeg', model: 'elevenlabs', cost: null, paid: 'credits' }))
+    const media = { sources: () => ({ accounts: { elevenlabs: { name: 'ElevenLabs', ready: true } } }), accounts: { elevenlabs: made } }
+    const script = (): Parameters<typeof setup>[0] => [[call('1', 'generate_sound', { prompt: 'rain' })], [{ type: 'text', delta: 'Done.' }]]
+    const auto = await setup(script(), {}, f, { media })
+    await auto.agent.send('make rain')
+    expect(auto.asked).toEqual([])
+    expect(made).toHaveBeenCalledTimes(1)
+    const ask = await setup(script(), {}, f, { media })
+    ask.permissions.setMode('acceptEdits')
+    await ask.agent.send('make rain')
+    expect(ask.asked).toHaveLength(1)
+  })
 })
 
 describe("OpenRouter's list", () => {

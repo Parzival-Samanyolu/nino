@@ -306,7 +306,7 @@ export const ScheduleSchema = z.object({
   ended: z.object({ at: z.number(), why: z.enum(['done', 'found', 'over']) }).nullable().default(null),
   /** null = the default model. */
   model: ModelRefSchema.nullable().default(null),
-  /** The permission mode its chats run in. auto lets it run unattended; destructive commands and writes outside the folder still ask. */
+  /** The permission mode its chats run in. auto lets it run unattended; deletes that aren't safe, and force pushes, still ask. */
   mode: z.enum(PERMISSION_MODES).default('ask'),
   /** What starts a run: the timer in `when`, or new mail in `mailTrigger.account`. "Run now" works for both. */
   trigger: z.enum(['time', 'mail']).default('time'),
@@ -462,7 +462,7 @@ export const BotSchema = z.preprocess(
     model: ModelRefSchema.optional(),
     /** Unset = the model's own thinking setting. */
     thinking: z.enum(EFFORT_LEVELS).optional(),
-    /** The permission mode its chats start in. Bots are autonomous by default; destructive commands and writes outside the folder still ask. */
+    /** The permission mode its chats start in. Bots are autonomous by default; deletes that aren't safe, and force pushes, still ask. */
     mode: z.enum(PERMISSION_MODES).default('auto'),
     /** Tool names it may use ('all', or a list; a trailing * matches a prefix such as mcp__github__*). Memory and skill tools follow `memory` and `skills`. */
     tools: z.union([z.literal('all'), z.array(z.string())]).default('all'),
@@ -665,8 +665,10 @@ export const SettingsSchema = z.object({
       allow: z.array(z.string()).default([]),
       deny: z.array(z.string()).default(['bash(rm -rf /*)']),
       allowOutsideWorkspace: z.boolean().default(false),
-      /** Ask before deleting files or discarding git history, even in auto mode. */
+      /** Watch for commands that delete files or discard git history. */
       confirmDestructive: z.boolean().default(true),
+      /** In Full auto, ask about every one of those too. Off: each is looked at first, and only one that isn't safe asks. */
+      alwaysConfirm: z.boolean().default(false),
     })
     .prefault({}),
 

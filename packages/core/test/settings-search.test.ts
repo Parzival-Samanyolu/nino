@@ -24,7 +24,8 @@ beforeAll(async () => {
   ;(globalThis as { window?: unknown }).window ??= { harness: {} }
   tree = (await import(/* @vite-ignore */ TREE)) as Tree
   fold = ((await import(/* @vite-ignore */ TEXT)) as { fold: typeof fold }).fold
-})
+  // It compiles the whole settings page, which takes a slow computer more than the usual ten seconds.
+}, 120_000)
 
 const labels = (q: string, lang: Lang) => tree.searchSettings(q, lang, 50).map((h) => h.label)
 

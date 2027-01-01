@@ -117,7 +117,7 @@ export default {
   'chat.mode.plan': 'План',
   'chat.mode.planHint': 'Только чтение: изучает и предлагает план',
   'chat.mode.auto': 'Полностью автоматически',
-  'chat.mode.autoHint': 'Никогда не спрашивает (правила запрета всё равно действуют)',
+  'chat.mode.autoHint': 'Спрашивает только перед небезопасным удалением, принудительным push и тратой денег',
   'chat.composer.attachFailed': 'Не удалось прикрепить «{name}».',
   'chat.composer.drop': 'Отпустите, чтобы прикрепить',
   'chat.composer.attachments': 'Вложения',

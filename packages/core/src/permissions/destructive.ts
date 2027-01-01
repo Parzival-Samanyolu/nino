@@ -6,8 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 
 const WRAPPERS = new Set(['sudo', 'doas', 'command', 'nohup', 'time', 'nice', 'env', 'exec'])
-const DELETE = new Set(['rm', 'rmdir', 'unlink', 'shred', 'srm', 'trash', 'remove-item', 'ri', 'del', 'erase', 'rd'])
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'fish'])
+export const DELETE = new Set(['rm', 'rmdir', 'unlink', 'shred', 'srm', 'trash', 'remove-item', 'ri', 'del', 'erase', 'rd'])
+export const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'fish'])
 const POWERSHELLS = new Set(['powershell', 'pwsh'])
 
 /** Splits a command line into segments, respecting quotes. */
@@ -48,7 +48,7 @@ function words(segment: string): string[] {
   return out
 }
 
-const baseName = (w: string) => w.replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase()
+export const baseName = (w: string) => w.replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase()
 const operands = (args: string[]) => args.filter((a) => !a.startsWith('-') || a === '-')
 
 function describe(targets: string[], verb: string): string {
@@ -88,6 +88,9 @@ function gitReason(args: string[]): string | null {
       return null
   }
 }
+
+/** Changes what others have: a server's history or branches. No look at this computer tells whether that is safe. */
+export const reachesRemote = (reason: string): boolean => reason.includes('Force push or remote delete')
 
 /** Skips leading options, including the value of those in `valued` (`-f file`, `--host=x` needs no skip). */
 function skipOptions(args: string[], valued: Set<string>): number {
@@ -134,7 +137,11 @@ function dockerReason(args: string[]): string | null {
 }
 
 function segmentReason(segment: string, depth: number): string | null {
-  let w = words(segment)
+  return wordsReason(words(segment), depth)
+}
+
+/** The same for a command that is split into its words already. */
+export function wordsReason(w: string[], depth = 0): string | null {
   // Drop env assignments and wrappers (sudo, xargs and their flags).
   for (;;) {
     if (!w.length) return null
@@ -154,6 +161,12 @@ function segmentReason(segment: string, depth: number): string | null {
   if (cmd === 'find' && args.some((a) => a === '-delete' || ((a === '-exec' || a === '-execdir') && /^(rm|shred|unlink)$/.test(baseName(args[args.indexOf(a) + 1] ?? ''))))) {
     return 'Deletes files found by find'
   }
+  // `find … -exec sh -c 'rm …'`
+  const run = cmd === 'find' ? args.findIndex((a) => a === '-exec' || a === '-execdir') : -1
+  if (run >= 0 && depth < 2) {
+    const ran = wordsReason(args.slice(run + 1), depth + 1)
+    if (ran) return ran
+  }
   if (cmd === 'git') return gitReason(args)
   if (cmd === 'docker' || cmd === 'podman') return dockerReason(args)
   if (cmd === 'docker-compose' || cmd === 'podman-compose') return composeReason(args)
@@ -163,7 +176,7 @@ function segmentReason(segment: string, depth: number): string | null {
 }
 
 /** The command passed to `bash -c …`, `cmd /c …` or `powershell -Command …`, if any. */
-function nestedCommand(cmd: string, args: string[]): string | null {
+export function nestedCommand(cmd: string, args: string[]): string | null {
   const flag =
     SHELLS.has(cmd) ? (a: string) => a === '-c'
     : cmd === 'cmd' ? (a: string) => /^\/[ck]$/i.test(a)

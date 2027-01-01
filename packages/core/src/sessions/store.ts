@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { chatPreview } from '../bots/preview.js'
+import type { PermissionMode } from '../types.js'
 import type { ChatMessage, ModelRef, TodoItem } from '../types.js'
 import type { ToolDisplay } from '../tools/types.js'
 import type { TurnEndReason } from '../loop/agent.js'
@@ -54,6 +55,8 @@ export interface SessionMeta {
 /** What the app keeps about a job, so it can go on after the app was closed. */
 export interface WorkMeta {
   chat: string
+  /** The permission mode it works in, kept so it goes on in the same one after the app was closed. */
+  mode?: PermissionMode
   /** Its changes were put back. */
   undone?: boolean
   /** Not told yet to the chat that started it. */

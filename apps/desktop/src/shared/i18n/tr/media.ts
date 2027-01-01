@@ -144,7 +144,7 @@ export default {
   'media.tone.knowledgeable': 'Bilgili',
   'media.tone.warm': 'Sıcak',
   'settings.media.enabled': 'Sohbetlerde medya yap',
-  'settings.media.enabledHint': 'Önce sorar, Tam otomatik modu hariç. Videolar her seferinde sorar.',
+  'settings.media.enabledHint': 'Para tutuyorsa önce sorar. Planınızın karşıladıkları Tam otomatik modda sorulmaz.',
   'settings.media.folder': 'Medya klasörü',
   'settings.media.folderHint': 'Sohbetin klasörünün içinde.',
   'settings.media.accounts': 'Hesaplar',

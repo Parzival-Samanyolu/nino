@@ -138,13 +138,17 @@ const handlers = {
     out({ method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'an old message' } } } })
     return { configOptions: options() }
   },
-  'session/set_config_option': ({ configId, value }) => ((config[configId] = value), { configOptions: options() }),
+  // A second conversation's choices are its own.
+  'session/set_config_option': ({ sessionId, configId, value }) => ((!busy || sessionId === busyIn) && (config[configId] = value), { configOptions: options() }),
   'session/prompt': async ({ sessionId, prompt }) => {
     // A second conversation beside the running turn.
     if (busy && sessionId !== busyIn) {
       if (process.env.ACP_NO_SIDE) throw { code: -32603, message: 'Busy' }
-      const asked = prompt.map((b) => b.text ?? '').join(' ').split('# What the user just wrote').at(-1).trim()
-      for (const part of `On it: ${asked}`.match(/.{1,12}/gs)) (out({ method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: part } } } }), await wait(pace / 8))
+      const text = prompt.map((b) => b.text ?? '').join(' ')
+      const judging = text.startsWith("You guard a person's files")
+      if (judging && process.env.ACP_JUDGE_LOG) fs.appendFileSync(process.env.ACP_JUDGE_LOG, text)
+      const asked = text.split('# What the user just wrote').at(-1).trim()
+      for (const part of (judging ? (process.env.ACP_JUDGE ?? 'ASK: it may be the only copy') : `On it: ${asked}`).match(/.{1,12}/gs)) (out({ method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: part } } } }), await wait(pace / 8))
       return { stopReason: 'end_turn', usage: { inputTokens: 100, outputTokens: 10, totalTokens: 110 } }
     }
     if (busy) {

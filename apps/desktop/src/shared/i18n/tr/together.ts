@@ -4,7 +4,7 @@ export default {
   'work.checkOk': 'Geçti: {command}',
   'work.checkFailed': 'Henüz geçmedi: {command}',
   'settings.safety.jobSandbox': 'Arka plandaki işler kendi proje klasöründe kalsın',
-  'settings.safety.jobSandboxHint': 'Arka planda bir iş sürerken komutları yalnızca proje klasörüne, geçici klasörlere ve paket önbelleklerine yazabilir. Böylece her seferinde size sormadan çalışabilir. Bir şey silmek yine sorulur.',
+  'settings.safety.jobSandboxHint': 'Arka planda bir iş sürerken komutları yalnızca proje klasörüne, geçici klasörlere ve paket önbelleklerine yazabilir. Tam otomatik modda, komutun adını verdiği klasörlere de yazabilir. Güvenli olmayan silmeler yine sorulur.',
   'settings.kw.jobSandbox': 'arka plan iş klasör korumalı alan sandbox ali',
   'chat.tool.reviewWork': 'İşi gözden geçirdi',
   'chat.tool.setCheck': 'İşin nasıl sınanacağını belirledi',

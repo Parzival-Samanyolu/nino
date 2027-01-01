@@ -56,7 +56,7 @@ export interface ToolContext {
   /** How long that check may run. */
   checkTimeoutSec?: number
   /** Run shell commands in the OS sandbox: writes only to the workspace, temp folders, tool caches and `writable`. */
-  sandbox?: { writable: string[] }
+  sandbox?: { writable: string[]; /** And to the folders the command names: a job in Full auto. */ named?: boolean }
 }
 
 export interface MediaAccess {
@@ -141,6 +141,8 @@ export interface Tool<I = any> {
   askReason?: string
   /** Asks every time, in every mode, and is allowed once at a time only (no rule or "always allow" skips it). The text is the reason shown. */
   alwaysAsk?: string
+  /** Deletes files by itself, without a command. The text is the reason shown. */
+  deletes?: string
   /** Validates/normalizes raw model input; throw to reject. */
   parse(input: unknown): I
   /** Short human label, also the subject for permission rules (a path or a command). */

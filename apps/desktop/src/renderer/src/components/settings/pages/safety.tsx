@@ -25,6 +25,11 @@ export function SafetyPage({ app, save, onState, onError }: PageProps) {
         <Row label={t('settings.safety.confirmDestructive')} search="Confirm destructive commands" hint={t('settings.safety.confirmDestructiveHint')}>
           <Toggle label={t('settings.safety.confirmDestructive')} value={p.confirmDestructive} onChange={(v) => save((s) => ((s.permissions.confirmDestructive = v), s))} />
         </Row>
+        {p.confirmDestructive && (
+          <Row label={t('settings.safety.alwaysConfirm')} search="Always ask before deleting" hint={t('settings.safety.alwaysConfirmHint')}>
+            <Toggle label={t('settings.safety.alwaysConfirm')} value={p.alwaysConfirm} onChange={(v) => save((s) => ((s.permissions.alwaysConfirm = v), s))} />
+          </Row>
+        )}
         <Row label={t('settings.safety.allowOutside')} search="Allow edits outside the project folder" hint={t('settings.safety.allowOutsideHint')}>
           <Toggle label={t('settings.safety.allowOutside')} value={p.allowOutsideWorkspace} onChange={(v) => save((s) => ((s.permissions.allowOutsideWorkspace = v), s))} />
         </Row>

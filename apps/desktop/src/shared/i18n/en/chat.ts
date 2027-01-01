@@ -85,7 +85,7 @@ export default {
   'chat.mode.plan': 'Plan',
   'chat.mode.planHint': 'Read-only: investigate and propose a plan',
   'chat.mode.auto': 'Full auto',
-  'chat.mode.autoHint': 'Never ask (deny rules still apply)',
+  'chat.mode.autoHint': 'Asks only before unsafe deletes, force pushes and spending money',
   'chat.composer.attachFailed': 'Couldn\'t attach "{name}".',
   'chat.composer.drop': 'Drop to attach',
   'chat.composer.attachments': 'Attachments',

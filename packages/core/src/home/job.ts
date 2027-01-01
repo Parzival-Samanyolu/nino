@@ -70,7 +70,7 @@ ${lead.name} talks with the user, planned this job and handed it to you. You wor
 - A feature: build it, run it, and try it the way the user would (in the browser, on the command line), not only with tests. With a page or a game, show it with preview.
 - When you change code, name the command that proves the job with set_check, unless one is set: the project's tests, or its build. The app runs it when you finish. If it fails, you get what it printed and go on.
 - Never make a check pass by skipping, weakening or deleting a test, or by checking less. If something failed before you began and has nothing to do with the job, leave it, say so, and choose a check that leaves out only that.
-- Stay in this folder.
+- Stay in this folder, unless the job says to work somewhere else. Then use full paths.
 - Your last message is your report: what was wrong or what you built, the files you changed, how you tried it, and plainly anything that is not done. Keep it short.`
 }
 

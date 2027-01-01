@@ -87,7 +87,7 @@ export default {
   'shell.project.choose': 'Choose…',
   'shell.project.view': 'View',
   'shell.project.showFolder': 'Open {path}',
-  'shell.project.folderAsks': 'Nino asks before leaving this folder.',
+  'shell.project.folderAsks': 'Nino asks before leaving this folder, except in Full auto.',
   'shell.project.folderOpen': 'Nino may also work outside this folder.',
   'shell.project.noFolderAct': 'Use no folder',
   'shell.project.confirmNoFolder': 'Take the code folder off this project? The folder and its files stay as they are, and so do the chats.',

@@ -274,6 +274,7 @@ export const TABS: TabDef[] = [
         rows: [
           ['settings.safety.defaultMode', 'settings.kw.safetyMode'],
           ['settings.safety.confirmDestructive', 'settings.kw.destructive'],
+          ['settings.safety.alwaysConfirm', 'settings.kw.alwaysConfirm'],
           ['settings.safety.allowOutside'],
           ['settings.safety.sandbox', 'settings.kw.sandbox'],
           ['settings.safety.jobSandbox', 'settings.kw.jobSandbox'],

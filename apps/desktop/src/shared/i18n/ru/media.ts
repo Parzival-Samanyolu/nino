@@ -144,7 +144,7 @@ export default {
   'media.tone.knowledgeable': 'Знающий',
   'media.tone.warm': 'Тёплый',
   'settings.media.enabled': 'Создавать медиа в чатах',
-  'settings.media.enabledHint': 'Сначала спрашивает, кроме режима «Полный автомат». Для видео спрашивает всегда.',
+  'settings.media.enabledHint': 'Сначала спрашивает, если это стоит денег. О том, что покрывает ваш план, в режиме «Полностью автоматически» не спрашивает.',
   'settings.media.folder': 'Папка для медиа',
   'settings.media.folderHint': 'Внутри папки чата.',
   'settings.media.accounts': 'Аккаунты',

@@ -58,7 +58,10 @@ describe('permissions edge cases', () => {
   it('asks before destructive commands even in Full auto, and never offers "always"', () => {
     for (const cmd of ['rm -rf build', 'git reset --hard HEAD~1', 'git push --force origin main', 'sudo rm x', 'bash -c "git clean -fd"']) {
       const perms = p('auto')
-      expect(perms.check(bashTool, cmd).decision, cmd).toBe('ask')
+      // All but a force push are looked at first, and only ask when they aren't safe.
+      expect(perms.check(bashTool, cmd), cmd).toMatchObject({ decision: 'ask', ...(!cmd.includes('push') && { weigh: true }) })
+      expect(p('auto', { alwaysConfirm: true }).check(bashTool, cmd)).not.toHaveProperty('weigh')
+      expect(p('acceptEdits').check(bashTool, cmd)).not.toHaveProperty('weigh')
       expect(perms.suggestRule(bashTool, cmd), cmd).toBe('')
       perms.remember(bashTool, cmd)
       expect(perms.check(bashTool, cmd).decision, `${cmd} after remember`).toBe('ask')
@@ -75,14 +78,17 @@ describe('permissions edge cases', () => {
     expect(p('plan').check(readFileTool, '/etc/hosts').decision).toBe('allow')
   })
 
-  it('asks for writes outside the project in every mode', () => {
-    expect(p('auto').check(writeFileTool, '/etc/hosts').decision).toBe('ask')
+  it('asks for writes outside the project, except in Full auto', () => {
+    const outside = ['echo hi > /etc/motd', 'npm test | tee ~/log.txt', 'cp dist/app /usr/local/bin/app']
+    for (const cmd of outside) {
+      expect(p('auto').check(bashTool, cmd).decision, cmd).toBe('allow')
+      expect(p('ask', { allow: ['bash'] }).suggestRule(bashTool, cmd), cmd).toBe('')
+      expect(p('ask').check(bashTool, cmd), cmd).toMatchObject({ decision: 'ask', reason: expect.stringContaining('outside') })
+      expect(p('auto', { deny: ['bash(*)'] }).check(bashTool, cmd).decision, cmd).toBe('deny')
+    }
+    expect(p('auto').check(writeFileTool, '/etc/hosts').decision).toBe('allow')
+    expect(p('auto', { deny: ['write_file(/etc/**)'] }).check(writeFileTool, '/etc/hosts').decision).toBe('deny')
     expect(p('acceptEdits').check(editFileTool, '../other/x.ts').decision).toBe('ask')
-    expect(p('auto').check(bashTool, 'echo hi > /etc/motd').decision).toBe('ask')
-    expect(p('auto').check(bashTool, 'npm test | tee ~/log.txt').decision).toBe('ask')
-    expect(p('auto').check(bashTool, 'cp dist/app /usr/local/bin/app').decision).toBe('ask')
-    expect(p('auto').suggestRule(bashTool, 'echo hi > /etc/motd')).toBe('')
-    expect(p('auto', { allowOutsideWorkspace: true }).check(bashTool, 'echo hi > /etc/motd').decision).toBe('allow')
   })
 
   it('does not flag writes inside the project or to scratch locations', () => {

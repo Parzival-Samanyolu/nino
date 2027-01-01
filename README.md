@@ -17,7 +17,7 @@ Nino grew out of [Xarı](https://github.com/Parzival-Samanyolu/xari-bulbul). It 
 - **Plans you already pay for.** Connect a Gemini plan and its models join the model list, in any chat. Google's own Antigravity runs them on your computer. Your own Claude Code opens in Nino's terminal. Nino never sees either sign-in.
 - **Projects.** A project keeps its instructions, files, memory and chats together. Its code folder is one setting, and chats work without a project too.
 - **Nino or Ali.** Choose who answers you in **Settings › Appearance**. The name and the logo change with them, and stay after you quit: the app in Finder and the Dock, the Start menu and desktop shortcuts on Windows, and an installed launcher on Linux. On a Mac the app takes the new name when you quit, and the bold name in its menu bar stays Nino, because it is part of the signed app.
-- **You stay in control.** Four permission modes (Ask, Auto-edit, Plan, Full auto). Destructive commands such as `rm` or `git reset --hard` always ask, even in Full auto. You can **undo a turn's changes** in one step.
+- **You stay in control.** Four permission modes (Ask, Auto-edit, Plan, Full auto). In Full auto, a delete goes ahead only when it is safe, and asks you when it isn't or might not be. You can **undo a turn's changes** in one step.
 - **Your data stays yours.** Chats, files and keys are kept on your computer. What you send goes to the model you pick and the tools you connect. Anonymous usage counts and error reports are on at first, never with your prompts, code or file names. Turn them off during setup or in **Settings › System**.
 - **Open source, MIT.** The engine is small, readable TypeScript with no agent framework and no AI SDK. Built to be owned and extended.
 
@@ -48,7 +48,7 @@ The apps aren't signed by Apple or Microsoft yet, so each system asks the first 
 - **Claude Code-style loop:** tools for read, edit (exact-match replace), write, list, glob, grep, shell, web search, web fetch, a todo list, and pictures, voice, video, music and sounds. A diff for every edit, live streaming, Stop / Esc, resumable chats.
 - **Model switching:** ⌘/Ctrl+K, even mid-conversation. Opens on free models only by default; favorites and recents on top; sort by newest, name, context or price. The default model is `openrouter/free`.
 - **Whole jobs:** Nino hands a job to Ali with what must be true at the end and, for code, the command that proves it. When he says he's done, the app runs that command itself and gives the job back with its output until it passes; it stops when he gets nowhere, and says so. Then Nino reads the changes, sends him back or tells you. A job that closing the app cut off goes on when it opens again. Pick Ali as the one who answers, and he hands the jobs to Nino.
-- **Kept in its folder:** a job's commands can write only to the project folder, temp folders and package caches, on macOS and on Linux with bubblewrap (**Settings › Permissions**). Destructive commands still ask.
+- **Kept in its folder:** a job's commands can write only to the project folder, temp folders and package caches, on macOS and on Linux with bubblewrap (**Settings › Permissions**). In Full auto they can also write to folders a command names itself. Unsafe deletes still ask.
 - **Live preview:** the `preview` tool starts a project's dev server, or shows a plain HTML file, beside the chat. **Change a part** marks what is under the pointer; a click asks what should change and sends it to the chat with the element, its component and a picture. The page loads again when its files change, and its server stops a minute after you close it. Only pages of your own computer are shown.
 - **Subagents:** wide searches and independent jobs go to Ali, who starts each one as a subagent with a fresh context, in parallel. Only their reports come back. Set their model, how many run at once, and whether they may edit.
 - **Memory:** `remember` / `forget` tools keep facts across chats. Review or delete them in **Settings › Agent › Memory**.
@@ -83,15 +83,15 @@ These run the makers' own programs, unchanged, on your computer.
 - **ElevenLabs:** voice, music and sounds with your own account. Press **Connect** and sign in on their page; no key to copy.
 - **OpenAI and Google AI Studio keys** work too. A ChatGPT plan is for chat only: OpenAI doesn't make pictures on that sign-in.
 - **Costs stay visible:** everything made is counted in usage and budgets, from the provider's reported cost or list prices.
-- **Nothing paid starts without your yes.** Every picture, voice, song, sound and video asks first, with what makes it and the price, in Full auto too. Nino never moves from one source to a paid one by herself. Subagents can't make media.
+- **Nothing paid starts without your yes.** Every picture, voice, song, sound and video that costs money asks first, with what makes it and the price, in Full auto too. What a plan covers, such as pictures on your Gemini plan or ElevenLabs credits, doesn't ask in Full auto. Nino never moves from one source to a paid one by herself. Subagents can't make media.
 - **Seeing images:** models that take images see your attachments, browser screenshots and the pictures they made.
 </details>
 
 <details>
 <summary><b>Permissions and safety</b></summary>
 
-- **Modes:** Ask / Auto-edit / Plan (read-only) / Full auto. Add allow and deny rules like `bash(npm test*)` or `edit_file(src/**)`. Writes outside the project folder always ask.
-- **Destructive commands always ask:** `rm`, `git reset --hard`, force pushes and similar need approval even in Full auto, and are allowed once only.
+- **Modes:** Ask / Auto-edit / Plan (read-only) / Full auto. Add allow and deny rules like `bash(npm test*)` or `edit_file(src/**)`. Writes outside the project folder ask, except in Full auto, which works in any folder.
+- **Deletes are looked at first:** `rm`, `git reset --hard` and similar need approval, and are allowed once only. In Full auto the app checks each one: what can be made again, is in the last commit or was made for this job goes ahead. A whole project, a disk, your home folder and things outside the folders it works in always ask. For the rest, the model is asked in a separate conversation that sees only the command, your own words and what the app saw on the disk, and anything but a clear yes asks you. Force pushes always ask. **Always ask before deleting** in Settings turns the question back on for every delete.
 - **Finish check:** before a turn ends, the agent checks for unfinished checklist steps and failed tool calls and must report anything it skipped.
 - **Keys** are stored in the OS keychain (macOS Keychain, libsecret on Linux) or encrypted with your Windows account (DPAPI).
 </details>

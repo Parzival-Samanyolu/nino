@@ -69,6 +69,32 @@ export function writableRoots(cwd: string, extra: string[] = [], home = os.homed
   return [...out]
 }
 
+/**
+ * The folders a command names itself, for Full auto: work there was asked for, so it isn't blocked.
+ * What a program does elsewhere without the command saying so still is. A file stands for its
+ * folder, and something that isn't there yet for the nearest folder that is.
+ */
+export function namedFolders(command: string, home = os.homedir()): string[] {
+  const out = new Set<string>()
+  for (const m of command.matchAll(/(?:^|[\s=:;&|<>(])((?:~|\$HOME|\$\{HOME\})?\/(?:\\.|[^\s;&|<>()"'`$*?])*|(?:~|\$HOME|\$\{HOME\})(?=[\s;&|<>()"']|$))|(["'])((?:~|\$HOME|\$\{HOME\})?\/[^"'`$*?\n]*)\2/g)) {
+    const said = (m[3] ?? m[1].replace(/\\(.)/g, '$1')).replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, home)
+    let dir = path.resolve(said)
+    for (;;) {
+      const up = path.dirname(dir)
+      let folder = false
+      try {
+        folder = fs.statSync(dir).isDirectory()
+      } catch {
+        /* Not there yet. */
+      }
+      if (folder || up === dir) break
+      dir = up
+    }
+    if (dir !== path.parse(dir).root) out.add(dir)
+  }
+  return [...out]
+}
+
 const sbplString = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
 /** A Seatbelt profile that allows everything except writing files outside `roots`. Last matching rule wins. */
@@ -90,9 +116,11 @@ export function sandboxCommand(cmd: string, args: string[], roots: string[], pla
 }
 
 /** Appended to the output of a sandboxed command that failed on a blocked write. */
-export function sandboxHint(out: string): string {
+export function sandboxHint(out: string, named = false): string {
   return /Operation not permitted|Read-only file system/i.test(out)
-    ? '\n[sandbox: writes outside the workspace, temp folders and tool caches are blocked. Work inside the workspace, or ask the user to turn the sandbox off or add the folder in Settings.]'
+    ? named
+      ? '\n[sandbox: this job may write to its own folder, temp folders, tool caches and any folder the command itself names. To work in another folder, name its full path in the command, for example by changing into it first.]'
+      : '\n[sandbox: writes outside the workspace, temp folders and tool caches are blocked. Work inside the workspace, or ask the user to turn the sandbox off or add the folder in Settings.]'
     : ''
 }
 

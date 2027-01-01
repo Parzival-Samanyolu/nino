@@ -78,7 +78,7 @@ export interface SystemPromptInput {
   mode: PermissionMode
   /** AFK mode: the user is away and nothing may wait for them. */
   afk?: boolean
-  sandbox?: boolean
+  sandbox?: boolean | 'named'
   model: string
   instructionFiles: string[]
   customInstructions: string

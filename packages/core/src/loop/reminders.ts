@@ -7,7 +7,7 @@ const MODE_NAMES: Record<PermissionMode, string> = {
   ask: 'Ask (every edit and command needs approval)',
   acceptEdits: 'Auto-edit (edits apply without asking; commands still ask)',
   plan: 'Plan (read-only: investigate and present a plan, change nothing)',
-  auto: 'Full auto (edits and commands run without asking; destructive ones still ask)',
+  auto: 'Full auto (edits and commands run without asking; a delete that is not plainly safe still asks)',
 }
 
 /** Steps without a todo update, while items are open, before a nudge. */

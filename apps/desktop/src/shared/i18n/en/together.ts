@@ -4,7 +4,7 @@ export default {
   'work.checkOk': 'Passed: {command}',
   'work.checkFailed': 'Didn’t pass yet: {command}',
   'settings.safety.jobSandbox': 'Keep background jobs in their project folder',
-  'settings.safety.jobSandboxHint': 'While a job runs in the background, its commands can write only to the project folder, temp folders and package caches, so it can work without asking you each time. Deleting things still asks.',
+  'settings.safety.jobSandboxHint': 'While a job runs in the background, its commands can write only to the project folder, temp folders and package caches. In Full auto, also to folders a command names. Unsafe deletes still ask.',
   'settings.kw.jobSandbox': 'background job folder sandbox confine ali',
   'chat.tool.reviewWork': 'Looked the work over',
   'chat.tool.setCheck': 'Set how the job proves it works',

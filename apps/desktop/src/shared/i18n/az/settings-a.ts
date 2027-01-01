@@ -713,7 +713,7 @@ export default {
   'settings.bots.mute': 'Bütün botları səssizləşdir',
   'settings.bots.muteHint': 'Siz başqa söhbətdə olanda bot cavabını bitirsə, bildiriş gəlmir. Təsdiqlər və suallar yenə bildirilir.',
   'settings.bots.yourBots': 'Botlarınız',
-  'settings.bots.yourBotsDesc': 'Hər bot bütün alətlərlə tam avtomatik işləyir, əgər bunu redaktorundakı “Qabiliyyətlər” bölməsində dəyişməmisinizsə. Faylların silinməsi, məcburi push və qovluqdan kənara yazma yenə təsdiq istəyir.',
+  'settings.bots.yourBotsDesc': 'Hər bot bütün alətlərlə tam avtomatik işləyir, əgər bunu redaktorundakı “Qabiliyyətlər” bölməsində dəyişməmisinizsə. Təhlükəsiz olmaya bilən silmələr və məcburi push yenə təsdiq istəyir.',
   'settings.bots.none': 'Hələ bot yoxdur',
   'settings.bots.list': 'Botlar',
   'settings.bots.toggle': '{name} yandırılıb',

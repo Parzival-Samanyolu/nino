@@ -88,7 +88,7 @@ export default {
   'chat.mode.plan': 'Plan',
   'chat.mode.planHint': 'Yalnız oxuma: araşdırır və plan təklif edir',
   'chat.mode.auto': 'Tam avtomatik',
-  'chat.mode.autoHint': 'Heç vaxt soruşmur (qadağa qaydaları yenə də işləyir)',
+  'chat.mode.autoHint': 'Yalnız təhlükəsiz olmayan silmələrdən, məcburi push-dan və pul xərcləməkdən əvvəl soruşur',
   'chat.composer.attachFailed': '“{name}” əlavə edilmədi.',
   'chat.composer.drop': 'Əlavə etmək üçün buraxın',
   'chat.composer.attachments': 'Əlavələr',

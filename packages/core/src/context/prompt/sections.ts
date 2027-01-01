@@ -18,8 +18,8 @@ export interface PromptContext {
   project?: Omit<ProjectContext, 'memoryKey'>
   mode: PermissionMode
   afk?: boolean
-  /** bash runs in the OS sandbox. */
-  sandbox?: boolean
+  /** bash runs in the OS sandbox. `named`: it may also write to the folders a command names. */
+  sandbox?: boolean | 'named'
   model: string
   contextLength?: number
   toolNames: string[]
@@ -263,9 +263,9 @@ File edits inside the project are applied without asking. Shell commands still n
       case 'auto':
         return c.afk
           ? `# Mode: Full auto, user away (AFK)
-The user is away and nobody is watching. Nothing asks for approval, including destructive commands and writes outside the project, and nobody can answer questions. Never ask and never wait: when a choice is open, pick the most reasonable option and keep going. Still avoid destructive or irreversible actions you do not need for the task, and prefer the reversible way. Deny rules still apply; a call they block stays blocked, so do not look for a way around it. Verify your work. At the end of your final reply, list every assumption you made and every risky action you took, under "Assumptions and skipped approvals".`
+The user is away and nobody is watching. Nothing asks for approval, including destructive commands, and nobody can answer questions. Never ask and never wait: when a choice is open, pick the most reasonable option and keep going. Still avoid destructive or irreversible actions you do not need for the task, and prefer the reversible way. Deny rules still apply; a call they block stays blocked, so do not look for a way around it. Verify your work. At the end of your final reply, list every assumption you made and every risky action you took, under "Assumptions and skipped approvals".`
           : `# Mode: Full auto
-Edits and commands run without asking, so be careful: you are trusted to act. Destructive commands and writes outside the project still ask the user. Verify your work before you report it.`
+Edits and commands run without asking, in any folder, so be careful: you are trusted to act. Before something is deleted or discarded, the app checks whether that is safe. If it is not plainly safe the user is asked, so delete only what the work needs gone, and name it by its path in a command of its own. Force pushes and anything that costs money always ask. Verify your work before you report it.`
       default:
         return `# Mode: Ask
 The user approves each edit and command before it runs. A denial comes back with their reason when they give one; follow it.`
@@ -301,7 +301,7 @@ export const environment: PromptSection = {
       `Platform: ${c.env.platform} (${c.env.osRelease})`,
       `Shell: ${c.env.shell}`,
       ...shellNotes(c.env.platform, c.env.shell),
-      ...(c.sandbox ? ['Sandbox: bash commands can write only inside the working directory, temp folders and package-manager caches; writes elsewhere fail with "Operation not permitted". The network is open.'] : []),
+      ...(c.sandbox ? [`Sandbox: bash commands can write only inside the working directory, temp folders${c.sandbox === 'named' ? ', package-manager caches and any folder the command itself names by its full path (cd there first)' : ' and package-manager caches'}; writes elsewhere fail with "Operation not permitted". The network is open.`] : []),
       `Date: ${c.env.date}`,
       `Model: ${c.model}${c.contextLength ? ` (context window ${c.contextLength.toLocaleString('en-US')} tokens)` : ''}`,
     ]

@@ -87,7 +87,7 @@ export default {
   'shell.project.choose': 'Выбрать…',
   'shell.project.view': 'Показать',
   'shell.project.showFolder': 'Открыть: {path}',
-  'shell.project.folderAsks': 'Nino спрашивает, прежде чем выйти за пределы этой папки.',
+  'shell.project.folderAsks': 'Nino спрашивает, прежде чем выйти за пределы этой папки, кроме режима «Полностью автоматически».',
   'shell.project.folderOpen': 'Nino может работать и за пределами этой папки.',
   'shell.project.noFolderAct': 'Без папки',
   'shell.project.confirmNoFolder': 'Убрать папку с кодом из проекта? Папка, её файлы и чаты останутся как есть.',

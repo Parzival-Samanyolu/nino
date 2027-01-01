@@ -712,7 +712,7 @@ export default {
   'settings.bots.mute': 'Mute all bots',
   'settings.bots.muteHint': 'No notification when a bot finishes replying while you’re in another chat. Approvals and questions still notify.',
   'settings.bots.yourBots': 'Your bots',
-  'settings.bots.yourBotsDesc': 'Each bot works in full auto with every tool, unless you change that under Abilities in its editor. Deleting files, force pushes and writes outside the folder still ask.',
+  'settings.bots.yourBotsDesc': 'Each bot works in full auto with every tool, unless you change that under Abilities in its editor. Deletes that may not be safe, and force pushes, still ask.',
   'settings.bots.none': 'No bots yet',
   'settings.bots.list': 'Bots',
   'settings.bots.toggle': '{name} on',

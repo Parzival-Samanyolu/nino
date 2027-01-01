@@ -87,7 +87,7 @@ export default {
   'shell.project.choose': 'Seç…',
   'shell.project.view': 'Bax',
   'shell.project.showFolder': 'Aç: {path}',
-  'shell.project.folderAsks': 'Nino bu qovluqdan kənara çıxmazdan əvvəl soruşur.',
+  'shell.project.folderAsks': 'Nino bu qovluqdan kənara çıxmazdan əvvəl soruşur, Tam avtomatik rejim istisna.',
   'shell.project.folderOpen': 'Nino bu qovluqdan kənarda da işləyə bilər.',
   'shell.project.noFolderAct': 'Qovluqsuz istifadə et',
   'shell.project.confirmNoFolder': 'Kod qovluğu bu layihədən çıxarılsın? Qovluq, faylları və söhbətlər olduğu kimi qalır.',

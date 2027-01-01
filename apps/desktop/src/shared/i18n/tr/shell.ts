@@ -87,7 +87,7 @@ export default {
   'shell.project.choose': 'Seç…',
   'shell.project.view': 'Görüntüle',
   'shell.project.showFolder': 'Aç: {path}',
-  'shell.project.folderAsks': 'Nino bu klasörün dışına çıkmadan önce sorar.',
+  'shell.project.folderAsks': 'Nino bu klasörün dışına çıkmadan önce sorar, Tam otomatik mod hariç.',
   'shell.project.folderOpen': 'Nino bu klasörün dışında da çalışabilir.',
   'shell.project.noFolderAct': 'Klasör kullanma',
   'shell.project.confirmNoFolder': 'Kod klasörü bu projeden çıkarılsın mı? Klasör, dosyaları ve sohbetler olduğu gibi kalır.',

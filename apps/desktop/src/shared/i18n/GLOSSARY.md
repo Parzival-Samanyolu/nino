@@ -55,7 +55,7 @@ The chosen translation of each recurring term in the app. Use these every time, 
 | mode: Ask | Soruş | Sor | Спрашивать | Asks before edits and commands. |
 | mode: Auto-edit | Avto-redaktə | Otomatik düzenleme | Автоправки | Edits files freely and asks before commands. |
 | mode: Plan | Plan | Plan | План | Read-only: investigates and proposes a plan. |
-| mode: Full auto | Tam avtomatik | Tam otomatik | Полностью автоматически | Never asks. Deny rules still apply. |
+| mode: Full auto | Tam avtomatik | Tam otomatik | Полностью автоматически | Works in any folder without asking. Asks only before a delete that isn't safe (or can't be told), a force push, and spending money. Deny rules still apply. |
 | settings | Ayarlar | Ayarlar | Настройки | |
 | general | Ümumi | Genel | Общие | Settings page. |
 | advanced | Qabaqcıl | Gelişmiş | Дополнительно | Settings page. Not az *Əlavə*, which reads as "appendix". |

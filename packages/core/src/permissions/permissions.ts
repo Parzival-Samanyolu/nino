@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type { PermissionMode } from '../types.js'
-import { destructiveReason, outsideWriteReason } from './destructive.js'
+import { destructiveReason, outsideWriteReason, reachesRemote } from './destructive.js'
 import { ASK_REASON } from './reasons.js'
 import { isInside, resolvePath, toPosix, type Tool } from '../tools/types.js'
 
@@ -11,9 +11,11 @@ export interface PermissionConfig {
   allowOutsideWorkspace: boolean
   /** Ask before destructive shell commands (rm, git reset --hard, …) in every mode. Default true. */
   confirmDestructive?: boolean
+  /** In Full auto too, ask about every destructive command instead of looking first whether it's safe. Default false. */
+  alwaysConfirm?: boolean
 }
 
-export type Verdict = { decision: 'allow' } | { decision: 'deny'; reason: string } | { decision: 'ask'; reason: string }
+export type Verdict = { decision: 'allow' } | { decision: 'deny'; reason: string } | { decision: 'ask'; reason: string; /** A delete in Full auto: it only asks when it isn't safe (weigh.ts). */ weigh?: true }
 
 /** What the user answers when asked. */
 export type PermissionAnswer =
@@ -155,26 +157,35 @@ export class Permissions {
       return { decision: 'deny', reason: 'Plan mode is read-only. Present a plan instead of making changes.' }
     }
     if (tool.autoAllow) return { decision: 'allow' }
+    // A program's own delete, without a command: the same as `rm`.
+    if (tool.deletes) {
+      if (mode === 'auto' && this.config.confirmDestructive === false) return { decision: 'allow' }
+      if (this.afk) return { decision: 'deny', reason: 'Deleting a file this way needs the user, and nobody is watching. Skip it and say so in your final reply.' }
+      return { decision: 'ask', reason: tool.deletes, ...(mode === 'auto' && !this.config.alwaysConfirm && { weigh: true as const }) }
+    }
     // Costly tools (media) ask each time whatever the mode or rules; AFK mode can't ask, so it refuses.
     if (tool.alwaysAsk) {
       return this.afk
         ? { decision: 'deny', reason: `${tool.name} needs the user's approval every time, and nobody is watching. Skip it and say so in your final reply.` }
         : { decision: 'ask', reason: tool.alwaysAsk }
     }
+    // In Full auto any folder will do. While you're away it's noted for the report.
+    const anywhere = mode === 'auto' && !this.afk
     const outside =
-      tool.kind === 'edit' && !this.config.allowOutsideWorkspace && !isInside(this.cwd, resolvePath(this.cwd, subject))
+      !anywhere && tool.kind === 'edit' && !this.config.allowOutsideWorkspace && !isInside(this.cwd, resolvePath(this.cwd, subject))
     if (outside) return this.afk ? this.skipAsk(tool, subject, 'Writes outside the workspace folder') : { decision: 'ask', reason: 'Writes outside the workspace folder.' }
-    // Shell commands that write outside the project ask too, in every mode, once at a time.
+    // Shell commands that write outside the project ask too, once at a time. Not in Full auto.
     const outsideExec = this.outsideExec(tool, subject)
     if (outsideExec) {
       if (allow.some((r) => ruleMatches(r, tool, subject, this.cwd))) return { decision: 'allow' }
       return this.afk ? this.skipAsk(tool, subject, outsideExec) : { decision: 'ask', reason: `${outsideExec}.` }
     }
-    // Destructive commands ask even in auto mode; only a rule the user wrote in Settings skips that.
+    // Destructive commands ask; only a rule the user wrote in Settings skips that. In Full auto
+    // they ask when they turn out not to be safe, and always when they change what others have.
     const destructive = this.destructive(tool, subject)
     if (destructive) {
       if (allow.some((r) => ruleMatches(r, tool, subject, this.cwd))) return { decision: 'allow' }
-      return this.afk ? this.skipAsk(tool, subject, destructive) : { decision: 'ask', reason: `${destructive}. This can't be undone.` }
+      return this.afk ? this.skipAsk(tool, subject, destructive) : { decision: 'ask', reason: `${destructive}. This can't be undone.`, ...(mode === 'auto' && !this.config.alwaysConfirm && !reachesRemote(destructive) && { weigh: true as const }) }
     }
     if ([...allow, ...this.sessionAllow].some((r) => ruleMatches(r, tool, subject, this.cwd))) return { decision: 'allow' }
     if (mode === 'auto') return { decision: 'allow' }
@@ -188,14 +199,14 @@ export class Permissions {
   }
 
   private outsideExec(tool: Tool, subject: string): string | null {
-    if (tool.kind !== 'exec' || this.config.allowOutsideWorkspace) return null
+    if (tool.kind !== 'exec' || this.config.allowOutsideWorkspace || (this.config.mode === 'auto' && !this.afk)) return null
     if (this.sandboxed && tool.name === 'bash') return null
     return outsideWriteReason(subject, this.cwd)
   }
 
   /** Allowed once at a time only: always-ask tools, destructive commands and shell writes outside the project. */
   private onceOnly(tool: Tool, subject: string): boolean {
-    return !!(tool.alwaysAsk || this.destructive(tool, subject) || this.outsideExec(tool, subject))
+    return !!(tool.alwaysAsk || tool.deletes || this.destructive(tool, subject) || this.outsideExec(tool, subject))
   }
 
   /** The rule "always allow" would add, or '' when only a one-time allow is offered. */

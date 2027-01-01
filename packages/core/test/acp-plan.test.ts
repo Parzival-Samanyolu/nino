@@ -21,7 +21,7 @@ beforeEach(() => (dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'p
 afterEach(() => {
   for (const c of open) c.dispose()
   open = []
-  for (const k of ['ACP_SIGNED_OUT', 'ACP_NO_HTTP', 'ACP_NO_STEER', 'ACP_NO_SIDE']) delete process.env[k]
+  for (const k of ['ACP_SIGNED_OUT', 'ACP_NO_HTTP', 'ACP_NO_STEER', 'ACP_NO_SIDE', 'ACP_JUDGE', 'ACP_JUDGE_LOG']) delete process.env[k]
 })
 
 function start(o: { mode?: PermissionMode; answer?: PermissionAnswer; session?: Session; background?: string } = {}) {
@@ -38,6 +38,7 @@ function start(o: { mode?: PermissionMode; answer?: PermissionAnswer; session?: 
   const chat = new AcpChat({
     session, program, find: () => file, version: 'test', permissions, askPermission,
     onEvent: (e) => void events.push(e), onSave: () => {}, onView: () => {},
+    weigh: (what, signal, by) => host.weigh(what, signal, by),
     background: () => o.background ?? '',
     tools: {
       names: () => host.lent(LENT_TOOLS).map((t) => t.name),
@@ -75,10 +76,9 @@ describe('a plan as a normal model', () => {
     await auto.chat.send('run this: npm test')
     expect(last(auto.session)).toBe('answer: yes, mode: default')
     expect(auto.asked).toEqual([])
-    // Full auto still asks before what can't be undone, and before deleting.
-    await auto.chat.send('run this: rm -rf dist')
-    await auto.chat.send('run this: delete old.txt')
-    expect(auto.asked.map((a) => [a.tool, a.suggestedRule])).toEqual([['bash', ''], ['delete', '']])
+    // In any folder.
+    await auto.chat.send('run this: echo hi > /etc/motd')
+    expect(auto.asked).toEqual([])
     const ask = start({ answer: { type: 'allowAlways' } })
     await ask.chat.send('run this: npm test')
     await ask.chat.send('run this: npm test')
@@ -88,6 +88,35 @@ describe('a plan as a normal model', () => {
     const plan = start({ mode: 'plan' })
     await plan.chat.send('run this: npm test')
     expect(last(plan.session)).toBe('answer: no, mode: plan')
+  })
+
+  it('looks at a delete in Full auto first, and asks when it is not safe', async () => {
+    fs.writeFileSync(path.join(dir, 'old.txt'), 'x')
+    fs.mkdirSync(path.join(dir, '__pycache__'))
+    process.env.ACP_JUDGE_LOG = path.join(dir, 'judge.log')
+    const a = start({ mode: 'auto' })
+    await a.chat.send('run this: rm -rf __pycache__')
+    expect(last(a.session)).toBe('answer: yes, mode: default')
+    expect(fs.existsSync(process.env.ACP_JUDGE_LOG)).toBe(false)
+    await a.chat.send('run this: rm old.txt')
+    await a.chat.send('run this: delete old.txt')
+    await a.chat.send('run this: rm -rf ~')
+    await a.chat.send('run this: git push --force')
+    expect(a.asked.map((x) => [x.tool, x.suggestedRule, x.reason])).toEqual([
+      ['bash', '', "Deletes files: old.txt. This can't be undone. it may be the only copy."],
+      ['delete', '', 'It deletes a file. it may be the only copy.'],
+      ['bash', '', "Deletes files: ~. This can't be undone. ~ holds your home folder."],
+      ['bash', '', "Force push or remote delete (rewrites remote history). This can't be undone."],
+    ])
+    // Your words, never what it said itself.
+    expect(fs.readFileSync(process.env.ACP_JUDGE_LOG, 'utf8')).toContain('run this: rm old.txt')
+    expect(fs.readFileSync(process.env.ACP_JUDGE_LOG, 'utf8')).not.toContain('answer: yes')
+    process.env.ACP_JUDGE = 'SAFE: you asked for it'
+    const b = start({ mode: 'auto' })
+    await b.chat.send('run this: rm old.txt')
+    await b.chat.send('run this: delete old.txt')
+    expect(b.asked).toEqual([])
+    expect(last(b.session)).toBe('answer: yes, mode: default')
   })
 
   it('takes up what you write while it works', async () => {

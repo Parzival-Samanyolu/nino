@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { Permissions } from '../src/permissions/permissions.js'
 import { defaultSettings } from '../src/settings/schema.js'
 import { bashTool } from '../src/tools/bash.js'
-import { macProfile, sandboxCommand, sandboxSupport, writableRoots } from '../src/tools/sandbox.js'
+import { namedFolders, macProfile, sandboxCommand, sandboxSupport, writableRoots } from '../src/tools/sandbox.js'
 import { ctx, tmpDir } from './helpers.js'
 
 // sandbox-exec can't nest, e.g. when these tests run from a sandboxed agent.
@@ -30,11 +30,21 @@ describe('sandbox', () => {
     expect(roots.some((r) => r.includes('relative'))).toBe(false)
   })
 
+  it.skipIf(process.platform === 'win32')('finds the folders a command names', () => {
+    const home = tmpDir()
+    fs.mkdirSync(path.join(home, 'my shop', 'src'), { recursive: true })
+    fs.writeFileSync(path.join(home, 'my shop', 'a.txt'), '')
+    const shop = path.join(home, 'my shop')
+    for (const c of [`cd ~/my\\ shop && npm test`, `cd "$HOME/my shop"`, `cat '${shop}/a.txt'`, `npm run build --prefix="${shop}"`, `echo x >"${shop}/new/file.txt"`]) expect(namedFolders(c, home), c).toEqual([shop])
+    expect(namedFolders('npm test && curl https://example.com/a', home)).toEqual([])
+    expect(namedFolders('ls /', home)).toEqual([])
+  })
+
   it('skips the outside-write prompt for bash only when sandboxed', () => {
-    const p = new Permissions({ ...defaultSettings().permissions, mode: 'auto' }, '/w')
-    expect(p.check(bashTool, 'echo hi > /etc/motd').decision).toBe('ask')
+    const p = new Permissions({ ...defaultSettings().permissions, mode: 'acceptEdits' }, '/w')
+    expect(p.check(bashTool, 'echo hi > /etc/motd')).toMatchObject({ reason: expect.stringContaining('outside') })
     p.setSandboxed(true)
-    expect(p.check(bashTool, 'echo hi > /etc/motd').decision).toBe('allow')
+    expect(p.check(bashTool, 'echo hi > /etc/motd')).toMatchObject({ reason: 'Runs a shell command.' })
     expect(p.check(bashTool, 'rm -rf build').decision).toBe('ask')
   })
 

@@ -6,6 +6,7 @@ import type { AgentEvent, PermissionRequest, TurnEndReason } from '../loop/agent
 import { ASIDE_NOTE, ASIDE_TAIL, asideRequest, nothingLeft, type Aside } from '../loop/aside.js'
 import { mixtureTranscript } from '../moa/mixture.js'
 import type { PermissionAnswer, Permissions } from '../permissions/permissions.js'
+import { unsafeReason, type AskJudge, type Weighed } from '../permissions/weigh.js'
 import { titleFrom, type Session } from '../sessions/store.js'
 import { keepForUndo, revertTurn, rewind } from '../sessions/undo.js'
 import { makeDiff } from '../tools/diff.js'
@@ -72,6 +73,8 @@ export interface AcpChatOptions {
   onUsage?: (modelId: string, usage: Usage | undefined) => void
   /** Nino's mode and rules for this chat. Without them every request comes to you. */
   permissions?: Permissions
+  /** Looks whether a delete in Full auto is safe (Agent.weigh), with the program's model as the judge. */
+  weigh?: (what: { command: string } | { files: string[] }, signal: AbortSignal, by: { judge: AskJudge; cwd?: string; sureOfCwd: boolean }) => Promise<Weighed>
   /** What a chat here should know from the start (who answers, the project, memory), read before each message. */
   background?: () => string
   /** Nino's own tools for the program, once it says how it connects to servers. `names` are theirs, so they aren't asked about twice. */
@@ -122,6 +125,19 @@ export function turnUsage(r: Json | undefined): Usage | undefined {
     ...(write && { cacheWriteTokens: write }),
   }
 }
+/** A command line from a call's input; programs name it in their own ways, and some send its words one by one. */
+function commandOf(input: Json): string {
+  for (const k of ['command', 'CommandLine', 'commandLine', 'cmd']) {
+    const v = input[k]
+    if (typeof v === 'string' && v) return v
+    if (!Array.isArray(v) || !v.length || !v.every((x) => typeof x === 'string')) continue
+    const words = v as string[]
+    return /(^|[\\/])(ba|z|da)?sh$/.test(words[0]) && /^-l?c$/.test(words[1] ?? '') && words.length === 3 ? words[2] : words.map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, `'\\''`)}'`)).join(' ')
+  }
+  return ''
+}
+/** The folder a call says its command runs in, when it says so. */
+const folderOf = (input: Json): string => ['cwd', 'Cwd', 'workdir', 'working_directory', 'workingDirectory', 'directory', 'dir_path'].map((k) => text(input[k])).find(Boolean) ?? ''
 const tokensOf = (u: Usage | undefined) => (u ? u.promptTokens + u.completionTokens : 0)
 
 /** How the program's kinds of tools show here: as the card and approval of Nino's nearest tool. */
@@ -630,6 +646,7 @@ export class AcpChat {
   stop(): void {
     if (!this.turn || this.stopped) return
     this.stopped = true
+    for (const w of this.weighing) w.abort()
     this.client?.notify('session/cancel', { sessionId: this.remote })
   }
 
@@ -655,6 +672,8 @@ export class AcpChat {
       if (u.sessionUpdate === 'agent_message_chunk') this.side.hear(text((u.content as Json | undefined)?.text))
       return
     }
+    const judge = this.judges.get(text(params.sessionId))
+    if (judge) return void (u.sessionUpdate === 'agent_message_chunk' && judge(text((u.content as Json | undefined)?.text)))
     if (this.replaying || (this.remote && params.sessionId !== this.remote)) return
     switch (u.sessionUpdate) {
       case 'agent_message_chunk':
@@ -756,13 +775,14 @@ export class AcpChat {
   }
 
   private subject(c: Call): string {
-    return text(c.input.command) || (c.paths[0] && path.relative(this.session.meta.cwd, c.paths[0])) || c.title
+    return commandOf(c.input) || (c.paths[0] && path.relative(this.session.meta.cwd, c.paths[0])) || c.title
   }
 
   private asCall(c: Call): ToolCall {
     const name = KINDS[c.kind]?.tool ?? 'tool'
     const file = c.paths[0]
-    const args = name === 'grep' ? { pattern: c.title } : name === 'tool' ? { description: c.title } : { ...c.input, ...(file && { path: file }), ...(!file && !Object.keys(c.input).length && { description: c.title }) }
+    const command = name === 'bash' ? commandOf(c.input) : ''
+    const args = name === 'grep' ? { pattern: c.title } : name === 'tool' ? { description: c.title } : { ...c.input, ...(command && { command }), ...(file && { path: file }), ...(!file && !Object.keys(c.input).length && { description: c.title }) }
     return { id: c.id, name, arguments: JSON.stringify(args) }
   }
 
@@ -777,7 +797,17 @@ export class AcpChat {
         if (d.oldText == null) before = null
         else if (now !== null && text(d.newText) && now.includes(text(d.newText))) before = now.replace(text(d.newText), () => text(d.oldText))
       }
-      if (before !== now) keepForUndo(this.session, this.turnAt, file, before)
+      if (before === now) continue
+      keepForUndo(this.session, this.turnAt, file, before)
+      // As it was left, so a later change by somebody else shows.
+      const touched = (this.session.touched ??= {})
+      delete touched[file]
+      try {
+        touched[file] = fs.statSync(file).mtimeMs
+      } catch {
+        /* It deleted it. */
+      }
+      for (const old of Object.keys(touched).slice(0, -200)) delete touched[old]
     }
   }
 
@@ -842,15 +872,17 @@ export class AcpChat {
     const always = pick('allow_always')
     const near = KINDS[c.kind]
     const diff = c.content.find((x) => x.type === 'diff')
-    const command = text(c.input.command)
+    const command = commandOf(c.input)
     const choose = (o: (typeof options)[number] | undefined) => (o ? { outcome: { outcome: 'selected', optionId: o.id } } : cancelled)
     // Nino's own tools ask by themselves when they need to.
     if (this.lent(c)) return choose(pick('allow_once'))
     const rules = this.o.permissions
     const name = diff ? (diff.oldText == null ? 'write_file' : 'edit_file') : near?.tool === 'bash' && !command ? c.title : (near?.tool ?? c.title)
-    const tool = { name: near?.tool === 'bash' ? 'bash' : name, kind: near?.kind ?? 'other', readOnly: near?.kind === 'read', ...(c.kind === 'delete' && { alwaysAsk: 'It deletes a file.' }) } as Tool
+    const tool = { name: near?.tool === 'bash' ? 'bash' : name, kind: near?.kind ?? 'other', readOnly: near?.kind === 'read', ...(c.kind === 'delete' && { deletes: 'It deletes a file.' }) } as Tool
     const verdict = rules?.check(tool, this.subject(c))
-    if (verdict?.decision === 'allow') return choose(pick('allow_once'))
+    const weighed = verdict?.decision === 'ask' && verdict.weigh ? await this.weigh(c) : null
+    if (this.stopped) return cancelled
+    if (verdict?.decision === 'allow' || weighed?.safe) return choose(pick('allow_once'))
     if (verdict?.decision === 'deny') {
       c.denied = true
       return choose(pick('reject_once', 'reject_always'))
@@ -861,8 +893,8 @@ export class AcpChat {
       tool: name,
       kind: near?.kind ?? 'other',
       subject: this.subject(c),
-      input: diff ? { path: text(diff.path), ...(diff.oldText == null ? { content: text(diff.newText) } : { old_string: text(diff.oldText), new_string: text(diff.newText) }) } : c.input,
-      reason: verdict?.reason ?? '',
+      input: diff ? { path: text(diff.path), ...(diff.oldText == null ? { content: text(diff.newText) } : { old_string: text(diff.oldText), new_string: text(diff.newText) }) } : { ...c.input, ...(command && { command }) },
+      reason: verdict && weighed ? unsafeReason(verdict.reason, weighed.why) : (verdict?.reason ?? ''),
       suggestedRule: rules ? rules.suggestRule(tool, this.subject(c)) : (always?.name ?? ''),
       ...(!rules && { by: this.o.program.name }),
     }).finally(() => (this.asking = null))
@@ -874,6 +906,55 @@ export class AcpChat {
     if (answer.type === 'deny') c.denied = true
     return choose(chosen)
   }
+
+  /** Whether something the program wants to delete may go without asking you. */
+  private async weigh(c: Call): Promise<Weighed> {
+    const no = { safe: false, why: 'It could not check whether this is safe' }
+    if (!this.o.weigh) return no
+    const stop = new AbortController()
+    this.weighing.add(stop)
+    const command = commandOf(c.input)
+    const cwd = folderOf(c.input)
+    try {
+      return await this.o.weigh(c.kind === 'delete' ? { files: c.paths } : { command: command || c.title }, stop.signal, {
+        judge: (system, question, signal) => this.judge(`${system}\n\n${question}`, signal),
+        ...(cwd && { cwd: path.resolve(this.session.meta.cwd, cwd) }),
+        sureOfCwd: !!cwd,
+      })
+    } catch {
+      return no
+    } finally {
+      this.weighing.delete(stop)
+    }
+  }
+  private readonly weighing = new Set<AbortController>()
+
+  /** Asks the program's model, in a new conversation of its own that may only read and knows nothing of this one. */
+  private async judge(prompt: string, signal: AbortSignal): Promise<string> {
+    const client = this.client
+    if (!client) return ''
+    const made = await client.request('session/new', { cwd: this.session.meta.cwd, mcpServers: [] }, START_MS)
+    const sessionId = text(made.sessionId)
+    if (!sessionId || signal.aborted) return ''
+    let said = ''
+    this.judges.set(sessionId, (delta) => (said += delta))
+    const cancel = () => client.notify('session/cancel', { sessionId })
+    signal.addEventListener('abort', cancel, { once: true })
+    try {
+      for (const [o, value] of [
+        [this.option('model'), this.option('model')?.value],
+        [this.option('mode'), this.option('mode')?.choices.find((x) => /plan/i.test(x.value))?.value],
+      ] as const)
+        if (o && value) await client.request('session/set_config_option', { sessionId, configId: o.id, value }, START_MS).catch(() => {})
+      const r = await client.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: prompt }] })
+      this.o.onUsage?.(this.session.meta.model.modelId, turnUsage(r))
+      return text(r.stopReason) === 'end_turn' ? said : ''
+    } finally {
+      signal.removeEventListener('abort', cancel)
+      this.judges.delete(sessionId)
+    }
+  }
+  private readonly judges = new Map<string, (delta: string) => void>()
 
   /** A call of one of the tools Nino lends the program. */
   private lent(c: Call): boolean {

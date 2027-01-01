@@ -713,7 +713,7 @@ export default {
   'settings.bots.mute': 'Tüm botların sesini kapat',
   'settings.bots.muteHint': 'Siz başka bir sohbetteyken bir bot yanıtını bitirdiğinde bildirim gelmez. Onaylar ve sorular yine bildirilir.',
   'settings.bots.yourBots': 'Botlarınız',
-  'settings.bots.yourBotsDesc': 'Her bot, düzenleyicisindeki Yetenekler bölümünden değiştirmediğiniz sürece tüm araçlarla tam otomatik çalışır. Dosya silme, zorla push ve klasör dışına yazma yine onay ister.',
+  'settings.bots.yourBotsDesc': 'Her bot, düzenleyicisindeki Yetenekler bölümünden değiştirmediğiniz sürece tüm araçlarla tam otomatik çalışır. Güvenli olmayabilecek silmeler ve zorla push yine onay ister.',
   'settings.bots.none': 'Henüz bot yok',
   'settings.bots.list': 'Botlar',
   'settings.bots.toggle': '{name} açık',
