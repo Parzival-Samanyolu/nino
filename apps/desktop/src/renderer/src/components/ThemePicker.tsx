@@ -25,7 +25,9 @@ const Plain = ({ theme }: { theme: string }) => (
 
 /** A small drawing of the app in a color theme: its own colors, border and scene. */
 export const LookShot = ({ look }: { look: Look }) => {
-  const { vars, parts } = dress('shot', look)
+  // A card is as wide as a thumb: the scene in full would take about 10 MB of memory for each.
+  const small = look.scene?.image.startsWith('nino-media://theme/') ? { ...look, scene: { image: `${look.scene.image}&small` } } : look
+  const { vars, parts } = dress('shot', small)
   return (
     <span className="look-shot" data-shot-parts={parts} style={vars as React.CSSProperties}>
       <i className="ls-rail" />

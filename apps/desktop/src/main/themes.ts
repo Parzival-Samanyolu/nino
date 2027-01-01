@@ -146,8 +146,16 @@ export class ThemeStore {
   }
 
   /** One picture, for the window's `nino-media://theme/…` addresses. */
-  picture(id: string, mode: string, part: string): Picture | null {
+  picture(id: string, mode: string, part: string, small = false): Picture | null {
     if ((mode !== 'light' && mode !== 'dark') || !(PARTS as readonly string[]).includes(part)) return null
+    // The app's own scenes come small too, for the cards to pick a theme from.
+    if (small && part === 'scene' && isBuiltinTheme(id)) {
+      try {
+        return { type: 'image/webp', bytes: fs.readFileSync(path.join(this.own, 'small', `${id}-${mode}.webp`)) }
+      } catch {
+        /* The whole one will do. */
+      }
+    }
     const offer = this.offers.get(id)
     const image = (offer ?? this.get(id))?.[mode as Mode]?.[part as Part]?.image
     return image ? pictureOf(image) : null

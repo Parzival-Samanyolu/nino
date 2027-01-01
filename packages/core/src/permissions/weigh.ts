@@ -55,7 +55,8 @@ export function readJudge(answer: string): Weighed {
     const m = /^(SAFE|ASK)\b\**\s*(?:[:.,–—-]\s*(.*))?$/.exec(l)
     return m ? [m] : []
   })
-  const why = (verdicts[0]?.[2] ?? '').replace(/\s+/g, ' ').trim().slice(0, 160)
+  // A sentence of its own on the card. A file's name stays as it is.
+  const why = (verdicts[0]?.[2] ?? '').replace(/\s+/g, ' ').trim().slice(0, 160).replace(/^\p{Ll}(?=[\p{L}']*(\s|$))/u, (c) => c.toUpperCase())
   return { safe: verdicts.length === 1 && verdicts[0][1] === 'SAFE', why: verdicts.length ? why : 'It could not tell whether this is safe' }
 }
 

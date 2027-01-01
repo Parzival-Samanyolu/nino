@@ -31,6 +31,19 @@ describe('the theme store', () => {
     expect(store.picture('carpet', 'light', 'border')!.type).toBe('image/png')
     for (const [id, mode, part] of [['carpet', 'dark', 'scene'], ['carpet', 'light', 'colors'], ['carpet', '__proto__', 'scene'], ['../carpet', 'light', 'scene'], ['nope', 'light', 'scene']]) expect(store.picture(id, mode, part)).toBeNull()
   })
+  it('has a small picture of every scene of its own, and gives the whole one where there is none', () => {
+    for (const file of fs.readdirSync(OWN).filter((f) => f.endsWith('.ninotheme'))) {
+      const id = file.slice(0, -'.ninotheme'.length)
+      for (const mode of ['light', 'dark'] as const) {
+        const whole = store.picture(id, mode, 'scene')
+        const small = store.picture(id, mode, 'scene', true)
+        if (!whole) expect(small, id).toBeNull()
+        else expect(small!.bytes.length, `${id} ${mode}`).toBeLessThan(whole.bytes.length / 4)
+      }
+    }
+    const mine = add('goygol')
+    expect(store.picture(mine, 'dark', 'scene', true)).toEqual(store.picture(mine, 'dark', 'scene'))
+  })
   it('adds a file only once it is accepted, under a safe name', () => {
     const offer = store.offer(JSON.stringify({ ...JSON.parse(own('sheki')), name: 'Şəki / ../ gecə' }))
     expect(store.mine()).toEqual([])

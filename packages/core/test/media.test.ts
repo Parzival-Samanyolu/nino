@@ -455,6 +455,7 @@ describe('media in the agent', () => {
     registry.seedCache('mock', await provider.listModels())
     const settings = defaultSettings()
     settings.permissions.mode = 'auto'
+    const permissions = new Permissions(settings.permissions, dir)
     const asked: string[] = []
     const costs: unknown[] = []
     const events: AgentEvent[] = []
@@ -465,7 +466,7 @@ describe('media in the agent', () => {
       tools: builtinTools(),
       settings,
       usage,
-      permissions: new Permissions(settings.permissions, dir),
+      permissions,
       askPermission: async (req) => {
         asked.push(req.tool)
         costs.push(req.media)
@@ -478,7 +479,7 @@ describe('media in the agent', () => {
       mediaPollMs: 1,
       media: more.media,
     })
-    return { dir, agent, provider, asked, costs, usage, settings, events }
+    return { dir, agent, provider, permissions, asked, costs, usage, settings, events }
   }
 
   const names = (p: MockProvider, i = 0) => (p.requests[i].tools ?? []).map((t) => t.name)

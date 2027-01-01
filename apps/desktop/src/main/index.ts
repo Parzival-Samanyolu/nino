@@ -52,7 +52,7 @@ function serveMedia() {
       const u = new URL(req.url)
       if (u.hostname === 'theme') {
         const [id = '', mode = '', part = ''] = u.pathname.slice(1).split('/').map(decodeURIComponent)
-        const got = themes?.picture(id, mode, part)
+        const got = themes?.picture(id, mode, part, u.searchParams.has('small'))
         // Its address changes with the theme, so the page may keep it.
         return got ? new Response(new Uint8Array(got.bytes), { headers: { 'content-type': got.type, 'x-content-type-options': 'nosniff', 'cache-control': 'max-age=31536000, immutable' } }) : new Response('Not found', { status: 404 })
       }
