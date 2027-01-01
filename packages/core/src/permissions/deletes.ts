@@ -539,7 +539,6 @@ async function lookAtStep(cmd: string, args: Word[], c: DeleteContext, at: { cwd
       if (x.open) return cant
       const abs = resolve(x.text, at.cwd, home, c.windowsShell)
       if (!abs) return cant
-      if (!path.isAbsolute(untilde(x.text, home)) && !at.sureOfCwd && !stat(abs)) return cant
       if (!x.glob) {
         looks.push(await lookAt(abs, x.text, c, at.sure))
         continue

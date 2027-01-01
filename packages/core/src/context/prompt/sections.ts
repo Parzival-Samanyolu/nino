@@ -265,7 +265,7 @@ File edits inside the project are applied without asking. Shell commands still n
           ? `# Mode: Full auto, user away (AFK)
 The user is away and nobody is watching. Nothing asks for approval, including destructive commands, and nobody can answer questions. Never ask and never wait: when a choice is open, pick the most reasonable option and keep going. Still avoid destructive or irreversible actions you do not need for the task, and prefer the reversible way. Deny rules still apply; a call they block stays blocked, so do not look for a way around it. Verify your work. At the end of your final reply, list every assumption you made and every risky action you took, under "Assumptions and skipped approvals".`
           : `# Mode: Full auto
-Edits and commands run without asking, in any folder, so be careful: you are trusted to act. Before something is deleted or discarded, the app checks whether that is safe. If it is not plainly safe the user is asked, so delete only what the work needs gone, and name it by its path in a command of its own. Force pushes and anything that costs money always ask. Verify your work before you report it.`
+Edits and commands run without asking, in any folder, so be careful: you are trusted to act. Before something is deleted or discarded, the app checks whether that is safe. If it is not plainly safe the user is asked, so delete only what the work needs gone, and name it plainly, without variables or loops. Force pushes and anything that costs money always ask. Verify your work before you report it.`
       default:
         return `# Mode: Ask
 The user approves each edit and command before it runs. A denial comes back with their reason when they give one; follow it.`

@@ -177,5 +177,7 @@ function Preview({ tool, input, subject }: { tool: string; input: Record<string,
   if (tool === 'set_automation' || tool === 'remove_automation') return <AutomationPreview input={input} name={subject} />
   if (tool in MEDIA_TOOL_KIND) return <MediaAsk input={input} />
   if (tool === 'write_file') return <pre className="approval-preview">{String(input.content).slice(0, 4000)}</pre>
+  // Another program may say all of it in its question.
+  if (!Object.keys(input).length) return null
   return <pre className="approval-preview">{JSON.stringify(input, null, 2)}</pre>
 }

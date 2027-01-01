@@ -104,7 +104,7 @@ describe('a plan as a normal model', () => {
     await a.chat.send('run this: git push --force')
     expect(a.asked.map((x) => [x.tool, x.suggestedRule, x.reason])).toEqual([
       ['bash', '', "Deletes files: old.txt. This can't be undone. It may be the only copy."],
-      ['delete', '', 'It deletes a file. It may be the only copy.'],
+      ['delete', '', 'Deletes files: old.txt. It may be the only copy.'],
       ['bash', '', "Deletes files: ~. This can't be undone. ~ holds your home folder."],
       ['bash', '', "Force push or remote delete (rewrites remote history). This can't be undone."],
     ])

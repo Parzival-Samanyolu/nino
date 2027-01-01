@@ -14,7 +14,7 @@ export const bashTool = defineTool({
     '- Commands run in the shell named under Environment; write them for that shell. Quote paths that contain spaces, and chain dependent steps so a failure stops the rest.',
     '- Long-running processes (dev servers, watchers) go in the background with run_in_background; then check them with bash_output and stop them with kill_job.',
     '- The default timeout is set in Settings; raise it with timeout_sec for slow builds or test suites.',
-    '- Never run destructive commands (rm -rf, git reset --hard, force push) unless the user asked or the work needs it; the user may be asked first. Name what you delete by its path, in a command of its own.',
+    '- Never run destructive commands (rm -rf, git reset --hard, force push) unless the user asked or the work needs it; the user may be asked first. Name plainly what you delete, without variables or loops, so the app can see whether it is safe.',
     '- Commit only when the user asks. Never change git config, skip hooks, or force push unless explicitly told to.',
   ].join('\n'),
   input: z.object({

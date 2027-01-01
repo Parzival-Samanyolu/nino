@@ -878,7 +878,7 @@ export class AcpChat {
     if (this.lent(c)) return choose(pick('allow_once'))
     const rules = this.o.permissions
     const name = diff ? (diff.oldText == null ? 'write_file' : 'edit_file') : near?.tool === 'bash' && !command ? c.title : (near?.tool ?? c.title)
-    const tool = { name: near?.tool === 'bash' ? 'bash' : name, kind: near?.kind ?? 'other', readOnly: near?.kind === 'read', ...(c.kind === 'delete' && { deletes: 'It deletes a file.' }) } as Tool
+    const tool = { name: near?.tool === 'bash' ? 'bash' : name, kind: near?.kind ?? 'other', readOnly: near?.kind === 'read', ...(c.kind === 'delete' && { deletes: `Deletes files: ${c.paths.slice(0, 6).map((p) => path.relative(this.session.meta.cwd, p) || p).join(', ') || c.title}${c.paths.length > 6 ? ', …' : ''}.` }) } as Tool
     const verdict = rules?.check(tool, this.subject(c))
     const weighed = verdict?.decision === 'ask' && verdict.weigh ? await this.weigh(c) : null
     if (this.stopped) return cancelled

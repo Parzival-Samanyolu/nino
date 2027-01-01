@@ -10,7 +10,7 @@ import { namedFolders, macProfile, sandboxCommand, sandboxSupport, writableRoots
 import { ctx, tmpDir } from './helpers.js'
 
 // sandbox-exec can't nest, e.g. when these tests run from a sandboxed agent.
-const canSandbox = process.platform === 'darwin' && sandboxSupport().ok && spawnSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true']).status === 0
+const canSandbox = process.platform !== 'win32' && sandboxSupport().ok
 
 describe('sandbox', () => {
   it('escapes paths in the macOS profile', () => {
@@ -48,7 +48,7 @@ describe('sandbox', () => {
     expect(p.check(bashTool, 'rm -rf build').decision).toBe('ask')
   })
 
-  it.skipIf(!canSandbox)('blocks writes outside the workspace on macOS', async () => {
+  it.skipIf(!canSandbox)('blocks writes outside the workspace', async () => {
     const cwd = tmpDir()
     const outside = fs.mkdtempSync(path.join(os.homedir(), '.harness-sbx-'))
     try {
@@ -62,6 +62,14 @@ describe('sandbox', () => {
       expect(fs.existsSync(path.join(outside, 'x.txt'))).toBe(false)
       const allowed = await bashTool.execute({ command: `echo yes > ${JSON.stringify(path.join(outside, 'y.txt'))}` }, ctx(cwd, { sandbox: { writable: [outside] } }))
       expect(allowed.isError).toBe(false)
+      // A job in Full auto: the folder a command names is open to it, the ones it keeps quiet about aren't.
+      const job = ctx(cwd, { sandbox: { writable: [], named: true } })
+      expect((await bashTool.execute({ command: `cd ${JSON.stringify(outside)} && echo yes > z.txt` }, job)).isError).toBe(false)
+      fs.writeFileSync(path.join(cwd, 'quiet.sh'), `echo no > ${JSON.stringify(path.join(outside, 'q.txt'))}`)
+      const quiet = await bashTool.execute({ command: 'sh quiet.sh' }, job)
+      expect(quiet.isError).toBe(true)
+      expect(quiet.content).toMatch(/name its full path/)
+      expect(fs.existsSync(path.join(outside, 'q.txt'))).toBe(false)
     } finally {
       fs.rmSync(outside, { recursive: true, force: true })
     }

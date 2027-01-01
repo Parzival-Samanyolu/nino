@@ -55,7 +55,8 @@ describe('colors', () => {
 
 describe("the app's own themes", () => {
   it('are all there, in the same format as anybody else\'s', () => {
-    expect(fs.readdirSync(DIR).sort()).toEqual(BUILTIN_THEMES.map((id) => `${id}.ninotheme`).sort())
+    // `small` holds their scenes at the size of a card.
+    expect(fs.readdirSync(DIR).filter((f) => f !== 'small').sort()).toEqual(BUILTIN_THEMES.map((id) => `${id}.ninotheme`).sort())
   })
   it.each([...BUILTIN_THEMES])('%s can be read, and needs no change', (id) => {
     const { theme: t, changed } = readTheme(file(id))
