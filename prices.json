@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "providers": {
     "anthropic": {
       "claude-fable-5": {"in":10,"out":50,"cached":1,"write":12.5},
@@ -118,7 +118,7 @@
       "gemini-3.5-flash": {"in":1.5,"out":9,"cached":0.15,"fast":1.8},
       "gemini-3.5-flash-lite": {"in":0.3,"out":2.5,"cached":0.03},
       "gemini-3.6-flash": {"in":1.5,"out":7.5,"cached":0.15,"fast":1.8},
-      "gemini-3.7-flash": {"in":0.75,"out":3.75,"cached":0.075,"fast":1.8},
+      "gemini-3.7-flash": {"in":1.5,"out":7.5,"cached":0.15,"fast":1.8},
       "gemini-3.8-flash": {"in":1.5,"out":7.5,"cached":0.15,"fast":1.8},
       "gemini-4-argon": {"in":4,"out":20,"cached":0.2,"fast":1.8},
       "gemini-4-carbon": {"in":4,"out":20,"cached":0.2},
